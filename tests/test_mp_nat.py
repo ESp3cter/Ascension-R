@@ -387,6 +387,43 @@ class Routers(unittest.TestCase):
         self.assertNotIn(c.id, n.peers)
         self.assertEqual(sent, [(b.id, "hello")])
 
+    def test_failed_punch_skips_non_relaying_introducer_and_keeps_working_relay(self):
+        n = mp_p2p.Node("A", node_port=0, lan=False, dht=False)
+        sent = []
+        n.send_to = lambda p, /, **m: sent.append((p.id, p.via.id if p.via else None, m["t"]))
+        r_no, r_yes = mp_p2p.Peer("1" * 16, ("127.0.0.1", 1001)), mp_p2p.Peer("2" * 16, ("127.0.0.1", 1002))
+        r_no.relays = False
+        r_yes.relays = True
+        n.peers[r_no.id] = r_no
+        n.peers[r_yes.id] = r_yes
+        bid = "b" * 16
+
+        # No relaying node knows B: a failed punch through r_no must not add a phantom peer.
+        n.punching[bid] = {"addrs": [("127.0.0.1", 2001)], "until": 0.0, "next": 0.0, "via": r_no,
+                           "name": "PlayerB", "public": ("127.0.0.1", 2001)}
+        n.punch_tick(1.0)
+        self.assertNotIn(bid, n.peers)
+        self.assertEqual(sent, [])
+
+        # r_yes does relay and knows B: fall back to r_yes instead of r_no.
+        r_yes.knows = {bid: {}}
+        n.punching[bid] = {"addrs": [("127.0.0.1", 2001)], "until": 0.0, "next": 0.0, "via": r_no,
+                           "name": "PlayerB", "public": ("127.0.0.1", 2001)}
+        n.punch_tick(1.0)
+        self.assertIn(bid, n.peers)
+        self.assertIs(n.peers[bid].via, r_yes)
+        self.assertEqual(sent, [(bid, r_yes.id, "hello")])
+
+        # A failed punch introduced by another node must not replace the working r_yes relay.
+        r_other = mp_p2p.Peer("3" * 16, ("127.0.0.1", 1003))
+        r_other.relays = True
+        n.peers[r_other.id] = r_other
+        n.punching[bid] = {"addrs": [("127.0.0.1", 2002)], "until": 0.0, "next": 0.0, "via": r_other,
+                           "name": "PlayerB", "public": ("127.0.0.1", 2002)}
+        n.punch_tick(1.0)
+        self.assertIs(n.peers[bid].via, r_yes)
+        self.assertEqual(len(sent), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
