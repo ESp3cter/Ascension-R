@@ -199,6 +199,7 @@ shows `[cellVdec] Close`. Times above count from that line.
 | Switch | What it gives |
 |---|---|
 | `GOWA_THREADS=<s>` | flips and presents per second, CPU per named host thread, threads started/ended (cheap; keep it on) |
+| `RSX_LOAD_LOG=<s>` | the stats panel's numbers as a `[load]` line, panel or not: fps, longest frame, GPU ms a frame, its share and how long a frame waited for it and stood in Present (the two that tell whether the GPU is the limit), CPU, PPU main, SPU, RSX and render threads, VRAM. On in the port, every 10 s; problem reports sum it up as "Load:" |
 | `SPURS_WID_PROF=<s>` | policy-module time per workload: busy, runs/s, us/run, empty runs |
 | `SPU_INTERP_STATS=<s>` | interpreted SPU steps per second, hottest pages and entries |
 | `PS3_FTRACE=<start>:<secs>:<file>` + `ps3recomp/tools/ftrace_report.py` | per-frame timeline: PPU blocking by call site, SPU busy by workload, RSX drain |

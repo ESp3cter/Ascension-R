@@ -12,6 +12,8 @@
  *    closed by force says nothing otherwise.
  *  - How a session ended, read back from its log, so the launcher can offer a report for one that
  *    did not end normally.
+ *  - What held the frame rate back: the GPU's and the game's threads' loads, from the log's "[load]"
+ *    lines (one every 10 s, RSX_LOAD_LOG), summed up in the report as "Load:".
  *  - The report: a zip beside the logs, for the player to attach to an issue. Nothing is sent from
  *    here. It holds no file of the game. Folder paths and the account's name are hidden. Saves come
  *    only when asked for, without the game's own images and sounds. missed_code.txt stays out: its
@@ -586,6 +588,37 @@ static std::string audio_of(const std::string& log)
     while (!s.empty() && (s.back() == '\r' || s.back() == ' ')) s.pop_back();
     return s + " (gaps: blocks the game had not filled in time; running / waiting / not asked: what its audio work "
                "on the SPUs was doing then)";
+}
+
+/* What held the frame rate back, from the session's "[load]" lines (rsx_d3d12_backend.c), one every 10 s: the loads over
+ * the slowest quarter of them, beside the frame rate of all. One with a second or more in a frame is a load or a pause
+ * and is left out. "" with under a minute of them. */
+static std::string load_of(const std::string& log)
+{
+    struct Row { double fps, gpu, wait, pres, cpu, ppu, spu, rsx, render; };
+    std::vector<Row> rows;
+    for (size_t at = log.find("[load] t="); at != std::string::npos; at = log.find("[load] t=", at + 9)) {
+        Row r;
+        double longest, ms;
+        if (sscanf(log.c_str() + at, "[load] t=%*u s: %lf fps, the longest frame %lf ms; GPU %lf ms a frame, %lf%%, "
+                   "waited for %lf ms, Present %lf ms; CPU %lf%%; PPU main %lf%%, SPU %lf%%, RSX %lf%%, render %lf%%", &r.fps, &longest, &ms, &r.gpu, &r.wait,
+                   &r.pres, &r.cpu, &r.ppu, &r.spu, &r.rsx, &r.render) == 11 && longest < 1000.0)
+            rows.push_back(r);
+    }
+    if (rows.size() < 6) return std::string();
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.fps < b.fps; });
+    double all = 0;
+    for (const Row& r : rows) all += r.fps;
+    const size_t n = (rows.size() + 3) / 4;
+    Row s = {};
+    for (size_t i = 0; i < n; i++) {
+        s.fps += rows[i].fps; s.gpu += rows[i].gpu; s.wait += rows[i].wait + rows[i].pres;
+        s.cpu += rows[i].cpu; s.ppu += rows[i].ppu; s.spu += rows[i].spu; s.rsx += rows[i].rsx; s.render += rows[i].render;
+    }
+    return strf("%.1f fps on average; in the slowest quarter %.1f fps, %.1f of a frame's %.1f ms spent waiting for the GPU; "
+                "GPU %.0f%%, CPU %.0f%%, PPU main %.0f%%, SPU %.0f%%, RSX %.0f%%, render %.0f%%", all / rows.size(), s.fps / n,
+                s.wait / n, s.fps > 0 ? 1000.0 * n / s.fps : 0.0, s.gpu / n, s.cpu / n, s.ppu / n, s.spu / n, s.rsx / n,
+                s.render / n);
 }
 
 static std::string anr_of(const std::string& log)
@@ -1344,6 +1377,8 @@ int gowa_report_create(int with_saves, char* out, size_t n)
             if (!anr.empty()) note += "  ANR FG: " + anr + "\n";
             const std::string audio = audio_of(log);
             if (!audio.empty()) note += "  Audio: " + audio + "\n";
+            const std::string load = load_of(log);
+            if (!load.empty()) note += "  Load: " + load + "\n";
             hide_in(log);
             name_frames(log);
             zip_add(z, "logs/" + name, log);

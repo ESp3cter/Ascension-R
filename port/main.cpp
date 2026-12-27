@@ -1748,6 +1748,9 @@ static void title_environment(int pack_mods)
     /* Record a frame's draws into the command list as the drain captures them,
      * in time it otherwise spends idle, rather than all at the frame's end. */
     env_default("D3D12_RECORD_AHEAD", "1");
+    /* The GPU's and the game's threads' loads every 10 s, so that a problem report says what held the frame rate back
+     * (report.cpp sums them up). */
+    env_default("RSX_LOAD_LOG", "10");
     /* The runtime logs every lv2 wait and SPURS poll whenever stderr is not a
      * terminal; the diagnostics have their own switches. */
     env_default("PS3_VERBOSE", "0");
