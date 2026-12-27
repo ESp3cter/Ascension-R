@@ -591,16 +591,25 @@ std::string changed_in(const std::wstring& dir)
     return s;
 }
 
-/* The mods' USRDIR folders that have an archive in place of one of the disc's. */
-std::vector<std::wstring> archive_folders(const ModList& l)
+/* The mods' USRDIR folders that have an archive in place of one of the disc's or the update's; those of the update's
+ * into *updates too, each with its size and time. */
+std::vector<std::wstring> archive_folders(const ModList& l, std::string* updates)
 {
     std::vector<std::wstring> out;
     if (!l.use) return out;
     for (const ModInfo& m : l.mods) {
         if (!m.on || !m.error.empty()) continue;
-        for (const std::wstring& u : m.usrdirs)
-            for (const ArchiveSizes& a : k_sizes)
-                if (is_file(u + L"\\" + wide(a.name))) { out.push_back(u); break; }
+        for (const std::wstring& u : m.usrdirs) {
+            bool has = false;
+            for (const ArchiveSizes& a : k_sizes) has |= is_file(u + L"\\" + wide(a.name));
+            for (int k = 0; k <= 9; k++) {
+                const std::wstring p = u + (k ? L"\\TPPS" + std::to_wstring(k) + L".PSARC" : std::wstring(L"\\TPPS.PSARC"));
+                if (!is_file(p)) continue;
+                has = true;
+                *updates += "update " + u8(p) + " " + stamp_of(p) + "\n";
+            }
+            if (has) out.push_back(u);
+        }
     }
     return out;
 }
@@ -907,10 +916,12 @@ void mods_pack(ModList* l, const std::wstring& usrdir, const std::wstring& disc)
     bool any = false;
     for (const ModInfo& m : l->mods) any |= l->use && packs(m);
     /* The archives that are not as the game has them: the disc's, and those the mods bring. */
-    const std::vector<std::wstring> over = archive_folders(*l);
+    std::string updates;
+    const std::vector<std::wstring> over = archive_folders(*l, &updates);
     std::string changed = usrdir.empty() || disc.empty() ? std::string() : changed_in(disc);
     if (!usrdir.empty()) for (const std::wstring& u : over) changed += changed_in(u);
     if (!any && changed.empty()) return;
+    if (!changed.empty()) changed += updates;
     std::wstring py, script;
     if (!find_packer(&py, &script)) {
         l->pack_error = any ? "no Python to pack the mods' archive and text with (the Kit's kit\\python)"

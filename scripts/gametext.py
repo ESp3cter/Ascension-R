@@ -290,8 +290,9 @@ def with_entry(raw, eid, text):
 
 def merged_table(changed, updated):
     """The updated MSGS_TXT with the entries of changed, a table of the disc's version (1.00) that a mod has changed:
-    (table, entries taken from changed, entries left as the update has them). One whose [..] tokens are not the
-    update's stays the update's: the game would look for a button or a subtitle that is not there."""
+    (table, entries with the words of changed, entries left as the update has them). Where the update has other [..]
+    tokens (a subtitle's time, a button), only the lines of text whose own tokens are the same are taken, and the
+    entry stays the update's when it has another number of them."""
     def entries(lines):
         at, out = None, {}
         for i, ln in enumerate(lines[1:], 1):
@@ -302,6 +303,9 @@ def merged_table(changed, updated):
                 at = (int(m.group(1)), i + 1) if m else None
         return out
 
+    def texts(body):
+        return [i for i, ln in enumerate(body) if LETTER.search(TOKEN.sub("", ln).replace("\\n", " "))]
+
     old, new = changed.decode("utf-8", "replace").split("\r\n"), updated.decode("utf-8").split("\r\n")
     mine, theirs = entries(old), entries(new)
     out, last, taken, extra = [], 0, 0, 0
@@ -311,7 +315,14 @@ def merged_table(changed, updated):
         c, d = mine[eid]
         body, own = old[c:d], new[a:b]
         if sorted(TOKEN.findall("\n".join(body))) != sorted(TOKEN.findall("\n".join(own))):
-            continue
+            here, there = texts(body), texts(own)
+            same = [(i, k) for i, k in zip(there, here) if sorted(TOKEN.findall(own[i])) == sorted(TOKEN.findall(body[k]))]
+            if len(here) != len(there) or not same:
+                continue
+            mixed = list(own)
+            for i, k in same:
+                mixed[i] = body[k]
+            body = mixed
         out += new[last:a] + body
         last = b
         taken += 1

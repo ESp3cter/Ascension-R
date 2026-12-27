@@ -31,7 +31,7 @@ input.txt, UTF-8, a tab between the fields:
     usrdir  <folder>              the game's folder of its updates: PATCHES, TPPS.PSARC, TPPS1.PSARC...
     disc    <folder>              the disc's USRDIR, its archives (for the files a mod's .PATCH.base names)
     updates <n>                   the updates the game reads before this one (PATCHES, or a mod's own PATCHES)
-    over    <folder>              a USRDIR folder of a mod with archives in place of the disc's, in the list's order
+    over    <folder>              a USRDIR folder of a mod with archives in place of the game's, in the list's order
     mod     <id> <archive folder or -> <text folder or ->   in the list's order
 
 <out>\\result.txt, what each mod gave, a tab between the fields:
@@ -42,7 +42,6 @@ input.txt, UTF-8, a tab between the fields:
     fitted  <entry> <archive> <what was done with it>       a changed file of the disc's archives
     error   <id or -> <message>
 """
-import hashlib
 import os
 import re
 import struct
@@ -88,26 +87,6 @@ SIZES = {gt.WAD_DIR + n: size for n, size in (
     ("R_W_SPARTANSWORDO.WAD", 1419488),
     ("R_W_SPARTANSWORDP.WAD", 1145152),
     ("SHELL.WAD", 19865424),
-)}
-# And the SHA-1 of its language files, of the EU disc too.
-LANG_SHA1 = {gt.WAD_DIR + "R_LANG_%s.WAD" % n: sha1 for n, sha1 in (
-    ("DE", "e2ac4b8f557e1f3e5f78614b15406974631e753f"),
-    ("EL", "ed059633d198c81b9241f83a866f8c4b3843f968"),
-    ("EN-GB", "a236defa9641d91900c995b116031e66981cd3fc"),
-    ("EN", "67f31c2dc5e83af38d71a6295c3cdc59b0f12dcf"),
-    ("ES-LA", "7ac4af026ebfa4a326b8ee949e7c20ba42a5d55e"),
-    ("ES", "334a468f646af23344ef05bb17514abe143f830d"),
-    ("FR", "78652755ed6aa9dce4ee722593b4962fa5bc0f08"),
-    ("IT", "8a823198018fd772878e5b42488fc16c93dc6c35"),
-    ("JA", "638a1fae82549706ec924e834897c4c7d8e8435b"),
-    ("KO", "4dc4250bff0349602ef9669590a390e927d39c3d"),
-    ("NL", "ea2b6779002ad2fdca7547658bf7030011d88557"),
-    ("PL", "09a17233020e2be1d7ca37813329e8f34861c7c2"),
-    ("PT-BR", "42130571cdf3db05c01f3f1b1f9aa9427d167910"),
-    ("PT", "2f4669ed39fda0790f6d1d3ac71ba502d0b7ef03"),
-    ("RU", "a31204db9731f8f6ee2fcff4ef5f07cd203819fa"),
-    ("TR", "1e16a8d84835484dce8a2edf20d59570324dfaf8"),
-    ("ZH", "193df7d04d083c9ddae1f7947888592b0afec508"),
 )}
 # What Windows and other systems leave in folders, which no mod means as a file of the game's.
 LITTER = {"desktop.ini", "thumbs.db", ".ds_store"}
@@ -410,8 +389,10 @@ def fit_changed(disc, over, usrdir, owner, files, results):
     update's part put into it, into files; owner gets their .PATCH names. Nothing with archives as the game has them."""
     newest = {}
     for k in range(gt.patch_count(usrdir), -1, -1):
-        arc = os.path.join(usrdir, "TPPS%s.PSARC" % (k or ""))
-        if os.path.isfile(arc):
+        # A mod's own TPPS<n>.PSARC stands for the update's: one made for 1.12 may fit where the game's does not.
+        arc = next((p for p in (os.path.join(d, "TPPS%s.PSARC" % (k or "")) for d in [*over, usrdir])
+                    if os.path.isfile(p)), None)
+        if arc:
             for n in gt.psarc_names(arc):
                 newest.setdefault(n, arc)
     steps = {}   # entry -> where the newest .PATCH's ranges of the disc's file end
@@ -427,14 +408,10 @@ def fit_changed(disc, over, usrdir, owner, files, results):
         sizes = {n: s for n, s in gt.psarc_sizes(path).items() if n in steps and n not in seen}
         seen.update(sizes)
         wrong = {n for n, s in sizes.items() if steps[n] and s != steps[n] and s != SIZES.get(n)}
-        if not wrong:
-            continue
-        # A language file can be changed and have its size: in an archive that was changed, by its checksum.
-        langs = {n for n in sizes if n not in wrong and n in LANG_SHA1}
-        for n in sorted(wrong | langs):
+        for n in sorted(wrong):
             data = gt.psarc_read(path, {n})[n]
             entry = n + ".PATCH"
-            if entry in owner or (n in langs and hashlib.sha1(data).hexdigest() == LANG_SHA1[n]):
+            if entry in owner:
                 continue
             patch = gt.psarc_read(newest[entry], {entry})[entry]
             if n.startswith(gt.WAD_DIR + "R_LANG_"):

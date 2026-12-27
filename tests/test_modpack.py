@@ -245,7 +245,7 @@ class Pack(unittest.TestCase):
         ents = [(bytes(h[8:64]).split(b"\0")[0], b) for h, b in gt._wad_entries(got[SP])]
         self.assertEqual(ents[1], (b"SMF_0", b"the mod's letters"))
         text = ents[0][1].decode()
-        # The mod's words; the update's where the tokens are others (2) or the disc's version has no such entry (9).
+        # The mod's words; the update's in a line with other tokens (2), or where the disc's version has no such entry (9).
         self.assertTrue(text.startswith("4 1 1 10\r\n*1*\r\n\u0648\u0642\u0641\r\nx\r\n*2*T\r\nPress [XButton] to jump"))
         self.assertTrue(text.endswith("*9*\r\n[[F:2]]\r\n[*]\r\nBreakable!\r\n\0"))
         self.assertNotIn("*8000*", text)
@@ -267,6 +267,24 @@ class Pack(unittest.TestCase):
                                               ["/WAD/PS3_BE/R_A.WAD.PATCH"]), b"a whole one")
         # Lines of text are for the game's own English: not over a changed one.
         self.assertIn(["text", "M", "EN", "0", "1", "RESOURCES.PSARC brings the EN text whole"], res)
+
+    def test_a_mod_s_own_update_that_fits_the_changed_disc(self):
+        _, mod = self.changed_disc()
+        put(os.path.join(self.disc, "RESOURCES.PSARC"), gt.psarc_pack({SP[:-6]: mod[SP[:-6]]}))
+        over = os.path.join(self.d, "mods", "Arabic", "files")
+        # its .PATCH has all of the file in its own data, and takes nothing of the disc's
+        put(os.path.join(over, "TPPS5.PSARC"), gt.psarc_pack({SP: modpack.one_step(b"the 1.12 text")}))
+        cfg = {"usrdir": self.usr, "disc": self.disc, "updates": 5, "mods": []}
+        self.assertEqual(modpack.pack({**cfg, "over": [over]}, self.out, log=lambda s: None), [["update", 0, 0]])
+        self.assertEqual(modpack.pack({**cfg, "over": []}, self.out, log=lambda s: None)[0], ["update", 6, 1])
+
+    def test_a_subtitle_the_update_times_anew_keeps_the_mod_s_words(self):
+        mod = b"3 1 0 3\r\n*1*\r\n[[S:A:*]]\r\nMine\r\n*2*\r\nPress [XButton] mine\r\nMine too\r\n*3*\r\nOne\r\nTwo\r\n\0"
+        new = (b"3 2 0 4\r\n*1*\r\n[[S:A:0-90]]\r\nYours\r\n*2*\r\nPress [OButton]\r\nYours too\r\n"
+               b"*3*\r\n[[S:B:*]]\r\nOne only\r\n\0")
+        self.assertEqual(gt.merged_table(mod, new), (
+            b"3 2 0 4\r\n*1*\r\n[[S:A:0-90]]\r\nMine\r\n*2*\r\nPress [OButton]\r\nMine too\r\n"
+            b"*3*\r\n[[S:B:*]]\r\nOne only\r\n\0", 2, 1))
 
     def test_the_start_of_an_entry_and_the_sizes(self):
         data = bytes(range(256)) * 600
