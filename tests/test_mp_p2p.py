@@ -423,6 +423,7 @@ class P2P(unittest.TestCase):
 
         def end_match_and_tick():
             a.node.mm.session_closed(None, mp_sam.GAME_TRACKER)
+            a.node.peers[b.node.id].last = time.monotonic() - (mp_p2p.PEER_TIMEOUT + 5)
             a.node.tick()
             return b.node.id in a.node.peers
 
