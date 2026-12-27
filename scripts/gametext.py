@@ -64,9 +64,9 @@ def _be(b):
     return int.from_bytes(b, "big")
 
 
-def _psarc_entries(f, wanted, what):
-    """{name: bytes} of the entries named in wanted that the archive open in f has; wanted None: the names alone, as
-    a list."""
+def _psarc_entries(f, wanted, what, limit=None, sizes=False):
+    """{name: bytes} of the entries named in wanted that the archive open in f has, their first limit bytes alone when
+    given; wanted None: the names alone, as a list; sizes: {name: size} of every entry."""
     h = f.read(32)
     if h[:4] != b"PSAR" or h[8:12] != b"zlib":
         raise TextError("%s is not a zlib PSARC" % what)
@@ -79,11 +79,13 @@ def _psarc_entries(f, wanted, what):
 
     def read(ent):
         first, size, off = ent
+        if limit is not None and ent is not ents[0]:
+            size = min(size, limit)
         data = bytearray()
         f.seek(off)
         b = first
         while len(data) < size:
-            want = min(block, size - len(data))
+            want = min(block, ent[1] - len(data))
             z = zs[b] if b < len(zs) else 0
             take = z if z else block
             s = f.read(take)
@@ -93,17 +95,25 @@ def _psarc_entries(f, wanted, what):
             else:
                 data += zlib.decompress(s)
             b += 1
-        return bytes(data)
+        return bytes(data[:size])
 
     names = read(ents[0]).decode("utf-8", "replace").split("\n")
+    if sizes:
+        return {name: ent[1] for name, ent in zip(names, ents[1:])}
     if wanted is None:
         return names[:len(ents) - 1]
     return {name: read(ent) for name, ent in zip(names, ents[1:]) if name in wanted}
 
 
-def psarc_read(path, wanted):
+def psarc_read(path, wanted, limit=None):
     with open(path, "rb") as f:
-        return _psarc_entries(f, wanted, path)
+        return _psarc_entries(f, wanted, path, limit)
+
+
+def psarc_sizes(path):
+    """{name: size} of an archive's entries."""
+    with open(path, "rb") as f:
+        return _psarc_entries(f, None, path, sizes=True)
 
 
 def psarc_names(path):
@@ -276,6 +286,41 @@ def with_entry(raw, eid, text):
     lines[at:end] = ["*%d*" % eid, text]
     lines[0] = " ".join(str(c) for c in counts)
     return "\r\n".join(lines).encode("utf-8")
+
+
+def merged_table(changed, updated):
+    """The updated MSGS_TXT with the entries of changed, a table of the disc's version (1.00) that a mod has changed:
+    (table, entries taken from changed, entries left as the update has them). One whose [..] tokens are not the
+    update's stays the update's: the game would look for a button or a subtitle that is not there."""
+    def entries(lines):
+        at, out = None, {}
+        for i, ln in enumerate(lines[1:], 1):
+            m = ID_LINE.fullmatch(ln)
+            if m or ln == "\0" or (i == len(lines) - 1 and not ln):
+                if at:
+                    out[at[0]] = (at[1], i)
+                at = (int(m.group(1)), i + 1) if m else None
+        return out
+
+    old, new = changed.decode("utf-8", "replace").split("\r\n"), updated.decode("utf-8").split("\r\n")
+    mine, theirs = entries(old), entries(new)
+    out, last, taken, extra = [], 0, 0, 0
+    for eid, (a, b) in theirs.items():
+        if eid not in mine:
+            continue
+        c, d = mine[eid]
+        body, own = old[c:d], new[a:b]
+        if sorted(TOKEN.findall("\n".join(body))) != sorted(TOKEN.findall("\n".join(own))):
+            continue
+        out += new[last:a] + body
+        last = b
+        taken += 1
+        extra += len(body) - len(own)
+    out += new[last:]
+    counts = out[0].split()
+    counts[-1] = str(int(counts[-1]) + extra)
+    out[0] = " ".join(counts)
+    return "\r\n".join(out).encode("utf-8"), taken, len(theirs) - taken
 
 
 # ---------------------------------------------------------------------------

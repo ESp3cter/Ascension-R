@@ -1,0 +1,16 @@
+/* An archive of the disc's USRDIR, and the FNV-1a of its files' sizes in its table of contents (mods.cpp, changed_archive):
+ * the EU disc's. GAME.PSARC and STAT.PSARC are not here, as the US disc's are not the same. */
+{ "CRTN.PSARC", 0x956949b83f8a6d3cull },
+{ "CYN.PSARC", 0x6c38140c20972077ull },
+{ "FURY.PSARC", 0xeeecff4638ed88d4ull },
+{ "HECA.PSARC", 0x68133b13827f55d5ull },
+{ "HRTN.PSARC", 0x5d629e2f85259f55ull },
+{ "INTROCIN.PSARC", 0x6b775e86ab3296f8ull },
+{ "LAN.PSARC", 0x3dbee21548bcba76ull },
+{ "MP-RESOURCES.PSARC", 0x68ed8196630a3128ull },
+{ "MULTIPLAYER.PSARC", 0x9e4ecf36b9ca3598ull },
+{ "PHI.PSARC", 0x669ef1b1b36a8ca0ull },
+{ "RESOURCES.PSARC", 0x0d6112b82955d6cbull },
+{ "SHELL.PSARC", 0x407a7e31e99a3ec5ull },
+{ "STINT.PSARC", 0x3d6a35cb57291269ull },
+{ "TEM.PSARC", 0x1f294959965e7c85ull },

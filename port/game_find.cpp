@@ -522,7 +522,7 @@ void game_changed_text(const GameInfo* g, wchar_t* out, size_t n)
 {
     out[0] = 0;
     if (g->archives_changed)
-        swprintf(out, n, TW(L"%hs is not the game's own (a mod or a repack): the game may stop at a black screen"),
+        swprintf(out, n, TW(L"%hs is not the game's own (a mod or a repack): if something is wrong in the game, put the original back"),
                  name_shown(g->changed));
 }
 

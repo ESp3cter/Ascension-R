@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import gametext as gt  # noqa: E402
 import modpack  # noqa: E402
 import modtools  # noqa: E402
-from test_gametext import MSGS, MP, SP, patch  # noqa: E402
+from test_gametext import MSGS, MP, SP, patch, wad_entry  # noqa: E402
 
 SP_GB = gt.WAD_DIR + "R_LANG_EN-GB.WAD.PATCH"
 MP_GB = gt.WAD_DIR + "R_LANG_EN-GB_MP.WAD.PATCH"
@@ -157,8 +157,9 @@ class Pack(unittest.TestCase):
         Path(self.disc, "GAME.PSARC").write_bytes(gt.psarc_pack({
             "/WAD/PS3_BE/LANGS_BCES01741.TXT": self.lists, "/WAD/PS3_BE/LANGS_BCUS98232.TXT": b"1 en ENGLISH\r\n",
             "/MOTD/MOTD_EN-GB.TXT": b"the news"}))
-        base = bytes(0x200000)
-        Path(self.disc, "RESOURCES.PSARC").write_bytes(gt.psarc_pack({SP_GB[:-6]: base, MP_GB[:-6]: base}))
+        # Of the size the patches are for: their last range ends where the file does.
+        Path(self.disc, "RESOURCES.PSARC").write_bytes(gt.psarc_pack({SP_GB[:-6]: bytes(0xBBA20 + 0xC630),
+                                                                      MP_GB[:-6]: bytes(0xCCE40 + 0xC630)}))
 
     def test_a_language_the_game_does_not_have(self):
         self.game_with_lists()
@@ -196,6 +197,84 @@ class Pack(unittest.TestCase):
                          b"3 1 0 3\r\n*1*\r\nPause\r\n*5*\r\nName\r\n*9*T\r\nEnd\r\n\0")
         self.assertEqual(gt.with_entry(raw, 12, "Name"),
                          b"4 1 0 5\r\n*1*\r\nPause\r\n*5*\r\nA\r\nB\r\n*9*T\r\nEnd\r\n*12*\r\nName\r\n\0")
+
+    # --- a mod built into the disc's archives: the updates' patches do not fit its files (issue #113) ---
+
+    def changed_disc(self):
+        """An update that patches two WADs, a texture stream and the English, and the disc's archives as they are and
+        with a mod built in: {name: bytes} of each."""
+        e = [wad_entry(n, b, 1) for n, b in (("first", b"1" * 40), ("camera", b"c" * 100), ("last", b"z" * 50))]
+        wad, new = b"".join(e), wad_entry("camera", b"the update's", 1)
+        # the update's camera in place of the disc's, by the places of what is around it
+        steps = [(0, len(e[0])), (0x80000000, len(new)), (len(e[0] + e[1]), len(e[2]))]
+        whole = struct.pack(">HH", 4, 3) + b"".join(struct.pack(">II", *s) for s in steps) + new
+        # one whose own data starts inside an entry
+        cut = struct.pack(">HHIIII", 4, 2, 0, 80, 0x80000000, 7) + b"x" * 7
+        cut = cut[:4] + struct.pack(">IIIIII", 0, 80, 0x80000000, 7, 87, len(wad) - 87) + b"x" * 7
+        cut = struct.pack(">HH", 4, 3) + cut[4:]
+        lang = bytearray(0xBBA20 + 0xC630)
+        put(os.path.join(self.usr, "TPPS5.PSARC"), gt.psarc_pack({
+            "/WAD/PS3_BE/R_A.WAD.PATCH": whole, "/WAD/PS3_BE/R_B.WAD.PATCH": cut, SP: self.sp,
+            "/WAD/PS3_BE/R_A.TS.PATCH": struct.pack(">HHIIII", 4, 2, 0, 90, 0x80000000, 2) + b"ts"}))
+        game = {"/WAD/PS3_BE/R_A.WAD": wad, "/WAD/PS3_BE/R_B.WAD": wad, "/WAD/PS3_BE/R_A.TS": b"t" * 90,
+                SP[:-6]: bytes(lang), "/WAD/PS3_BE/R_C.WAD": b"no update changes it"}
+        bigger = wad_entry("first", b"1" * 40 + b"mod" * 40, 1)
+        msgs = MSGS.replace(b"Pause", "\u0648\u0642\u0641\r\nx".encode()).replace(b"[XButton]", b"[OButton]")
+        msgs = msgs.replace(b"*9*", b"*8000*")
+        mod = dict(game)
+        mod["/WAD/PS3_BE/R_A.WAD"] = bigger + e[1] + e[2]
+        mod["/WAD/PS3_BE/R_B.WAD"] = bigger + e[1] + e[2]
+        mod[SP[:-6]] = wad_entry("MSGS_TXT", msgs) + wad_entry("SMF_0", b"the mod's letters")
+        self.fitted = {"/WAD/PS3_BE/R_A.WAD.PATCH": bigger + new + e[2], "/WAD/PS3_BE/R_B.WAD.PATCH": bigger + e[1] + e[2]}
+        return game, mod
+
+    def test_the_disc_as_it_is_needs_nothing(self):
+        game, _ = self.changed_disc()
+        put(os.path.join(self.disc, "RESOURCES.PSARC"), gt.psarc_pack(game))
+        self.assertEqual(self.pack()[0], [["update", 0, 0]])
+
+    def test_files_changed_in_the_disc_s_archive(self):
+        _, mod = self.changed_disc()
+        put(os.path.join(self.disc, "RESOURCES.PSARC"), gt.psarc_pack(mod))
+        res, names, arc = self.pack()
+        self.assertEqual(sorted(r[1] for r in res if r[0] == "fitted"), ["R_A.WAD", "R_B.WAD", "R_LANG_EN.WAD"])
+        self.assertEqual(sorted(names), sorted([*self.fitted, SP]))   # not the texture stream, which fits
+        got = {n: modtools.apply_patch(b"", d) for n, d in gt.psarc_read(arc, set(names)).items()}
+        for n, want in self.fitted.items():
+            self.assertEqual(got[n], want, n)
+        ents = [(bytes(h[8:64]).split(b"\0")[0], b) for h, b in gt._wad_entries(got[SP])]
+        self.assertEqual(ents[1], (b"SMF_0", b"the mod's letters"))
+        text = ents[0][1].decode()
+        # The mod's words; the update's where the tokens are others (2) or the disc's version has no such entry (9).
+        self.assertTrue(text.startswith("4 1 1 10\r\n*1*\r\n\u0648\u0642\u0641\r\nx\r\n*2*T\r\nPress [XButton] to jump"))
+        self.assertTrue(text.endswith("*9*\r\n[[F:2]]\r\n[*]\r\nBreakable!\r\n\0"))
+        self.assertNotIn("*8000*", text)
+
+    def test_a_changed_archive_a_mod_brings(self):
+        game, mod = self.changed_disc()
+        put(os.path.join(self.disc, "RESOURCES.PSARC"), gt.psarc_pack(game))
+        over = os.path.join(self.d, "mods", "Arabic", "files")
+        put(os.path.join(over, "resources.psarc"), gt.psarc_pack(mod))
+        m = self.mod("M", {"archive/WAD/PS3_BE/R_A.WAD": b"a whole one", "text/en.tsv": "1.1\tJeda\n"})
+        inp = os.path.join(self.d, "input.txt")
+        put(inp, "usrdir\t%s\ndisc\t%s\nupdates\t5\nover\t%s\nmod\tM\t%s\t%s\n"
+            % (self.usr, self.disc, over, m["archive"], m["text"]))
+        self.assertEqual(modpack.main(["modpack.py", inp, self.out]), 0)
+        res = [r.split("\t") for r in Path(self.out, "result.txt").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(sorted(r[1] for r in res if r[0] == "fitted"), ["R_B.WAD", "R_LANG_EN.WAD"])   # R_A is M's
+        arc = os.path.join(self.out, "files", "TPPS6.PSARC")
+        self.assertEqual(modtools.apply_patch(b"", gt.psarc_read(arc, {"/WAD/PS3_BE/R_A.WAD.PATCH"})
+                                              ["/WAD/PS3_BE/R_A.WAD.PATCH"]), b"a whole one")
+        # Lines of text are for the game's own English: not over a changed one.
+        self.assertIn(["text", "M", "EN", "0", "1", "RESOURCES.PSARC brings the EN text whole"], res)
+
+    def test_the_start_of_an_entry_and_the_sizes(self):
+        data = bytes(range(256)) * 600
+        p = os.path.join(self.d, "A.PSARC")
+        put(p, gt.psarc_pack({"/A": data, "/B": b"b"}))
+        self.assertEqual(gt.psarc_sizes(p), {"/A": len(data), "/B": 1})
+        for n in (10, 65536, 70000, len(data) + 5):
+            self.assertEqual(gt.psarc_read(p, {"/A"}, limit=n), {"/A": data[:n]})
 
     def test_languages_by_name(self):
         self.assertEqual([modpack.lang_of(n) for n in ("en", "EN-GB-story", "en-story", "es-la", "es_menus", "pt-br.x",

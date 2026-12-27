@@ -1801,6 +1801,7 @@ static void title_environment(int pack_mods)
             if (!mods.built.empty() || !mods.pack_error.empty())
                 printf("[mods] pack: %s (%.1f s)\n", mods.pack_error.empty() ? "one more update" : mods.pack_error.c_str(),
                        (double)(GetTickCount64() - t0) / 1000.0);
+            for (const std::string& f : mods.fitted) printf("[mods] %s\n", f.c_str());
             /* The languages they add: system.language by the code, or "mod" for the first. */
             for (size_t i = 0; i < mods.languages.size(); i++) {
                 if (!i) cellSysutil_add_language("mod", mods.languages[i].second);

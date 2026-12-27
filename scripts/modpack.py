@@ -23,11 +23,15 @@ game reads before any mod's own files (docs/notes/2026-11-18-mods-archive-and-te
   adds it (docs/notes/2026-12-23-added-language.md). Its text is the game's English with the mod's lines in it, whole
   R_LANG_<code>.WAD and _MP files; a line in each LANGS_<title>.TXT puts it on the game's list, with the English voices.
 - The first mod in the list wins: an entry or a line a mod above has is left out.
+- The disc's archives, where a mod was built into one (issue #113). An update's .PATCH takes ranges of the disc's file by
+  their places, so over a file of another size it makes a broken one, and the game stops at a black screen. Such a file
+  goes in as a .PATCH of one step with the update's part put into it (fit_changed), mods on or off.
 
 input.txt, UTF-8, a tab between the fields:
     usrdir  <folder>              the game's folder of its updates: PATCHES, TPPS.PSARC, TPPS1.PSARC...
     disc    <folder>              the disc's USRDIR, its archives (for the files a mod's .PATCH.base names)
     updates <n>                   the updates the game reads before this one (PATCHES, or a mod's own PATCHES)
+    over    <folder>              a USRDIR folder of a mod with archives in place of the disc's, in the list's order
     mod     <id> <archive folder or -> <text folder or ->   in the list's order
 
 <out>\\result.txt, what each mod gave, a tab between the fields:
@@ -35,8 +39,10 @@ input.txt, UTF-8, a tab between the fields:
     archive <id> <entries> <of them as a .PATCH> <left out> <the first one left out, or ->
     text    <id> <lang> <lines> <left out> <why the first one was, or ->
     language <id> <code> <number> <name>    a language added, and its number in the game's list (cellSysutil.h's too)
+    fitted  <entry> <archive> <what was done with it>       a changed file of the disc's archives
     error   <id or -> <message>
 """
+import hashlib
 import os
 import re
 import struct
@@ -59,12 +65,56 @@ FREE_NUMBERS = (11, 12, 13, 14, 15)
 # The code the game itself has for each. At a first start it takes the news by it, before it reads its list.
 OWN_CODES = {11: "ZH", 12: "FI", 13: "SV", 14: "DA", 15: "NO"}
 NAME_ENTRY = 15286   # the entry of the game's text with language 0's name; language n's is n further on
+# The game's own files whose size a .PATCH does not tell: its ranges end short of it. Of the EU disc.
+SIZES = {gt.WAD_DIR + n: size for n, size in (
+    ("R_DUMMYHERO.AS", 6650416),
+    ("R_SPARTANAVS00.WAD", 16374272),
+    ("R_W_MAGHADESGIANT.TS", 1556480),
+    ("R_W_MAGHADESTHROW.TS", 409600),
+    ("R_W_MAGHADESTHROW.WAD", 122176),
+    ("R_W_SPARTANGAUNTLETA.TS", 4669440),
+    ("R_W_SPARTANGAUNTLETA.WAD", 1282864),
+    ("R_W_SPARTANHAMMERL.WAD", 973776),
+    ("R_W_SPARTANHAMMERM.TS", 5160960),
+    ("R_W_SPARTANHAMMERM.WAD", 1125424),
+    ("R_W_SPARTANHAMMERP.WAD", 809952),
+    ("R_W_SPARTANSPEARJ.WAD", 1185936),
+    ("R_W_SPARTANSPEARK.WAD", 1275872),
+    ("R_W_SPARTANSPEARM.TS", 3112960),
+    ("R_W_SPARTANSWORDL.TS", 7127040),
+    ("R_W_SPARTANSWORDL.WAD", 1115472),
+    ("R_W_SPARTANSWORDN.WAD", 1238832),
+    ("R_W_SPARTANSWORDO.TS", 10158080),
+    ("R_W_SPARTANSWORDO.WAD", 1419488),
+    ("R_W_SPARTANSWORDP.WAD", 1145152),
+    ("SHELL.WAD", 19865424),
+)}
+# And the SHA-1 of its language files, of the EU disc too.
+LANG_SHA1 = {gt.WAD_DIR + "R_LANG_%s.WAD" % n: sha1 for n, sha1 in (
+    ("DE", "e2ac4b8f557e1f3e5f78614b15406974631e753f"),
+    ("EL", "ed059633d198c81b9241f83a866f8c4b3843f968"),
+    ("EN-GB", "a236defa9641d91900c995b116031e66981cd3fc"),
+    ("EN", "67f31c2dc5e83af38d71a6295c3cdc59b0f12dcf"),
+    ("ES-LA", "7ac4af026ebfa4a326b8ee949e7c20ba42a5d55e"),
+    ("ES", "334a468f646af23344ef05bb17514abe143f830d"),
+    ("FR", "78652755ed6aa9dce4ee722593b4962fa5bc0f08"),
+    ("IT", "8a823198018fd772878e5b42488fc16c93dc6c35"),
+    ("JA", "638a1fae82549706ec924e834897c4c7d8e8435b"),
+    ("KO", "4dc4250bff0349602ef9669590a390e927d39c3d"),
+    ("NL", "ea2b6779002ad2fdca7547658bf7030011d88557"),
+    ("PL", "09a17233020e2be1d7ca37813329e8f34861c7c2"),
+    ("PT-BR", "42130571cdf3db05c01f3f1b1f9aa9427d167910"),
+    ("PT", "2f4669ed39fda0790f6d1d3ac71ba502d0b7ef03"),
+    ("RU", "a31204db9731f8f6ee2fcff4ef5f07cd203819fa"),
+    ("TR", "1e16a8d84835484dce8a2edf20d59570324dfaf8"),
+    ("ZH", "193df7d04d083c9ddae1f7947888592b0afec508"),
+)}
 # What Windows and other systems leave in folders, which no mod means as a file of the game's.
 LITTER = {"desktop.ini", "thumbs.db", ".ds_store"}
 
 
 def read_input(path):
-    cfg = {"usrdir": None, "disc": None, "updates": 0, "mods": []}
+    cfg = {"usrdir": None, "disc": None, "updates": 0, "over": [], "mods": []}
     with open(path, encoding="utf-8-sig") as f:
         for ln in f.read().splitlines():
             c = ln.split("\t")
@@ -74,6 +124,8 @@ def read_input(path):
                 cfg["disc"] = c[1] or None
             elif c[0] == "updates" and len(c) > 1:
                 cfg["updates"] = int(c[1])
+            elif c[0] == "over" and len(c) > 1:
+                cfg["over"].append(c[1])
             elif c[0] == "mod" and len(c) > 3:
                 cfg["mods"].append({"id": c[1], "archive": None if c[2] == "-" else c[2],
                                     "text": None if c[3] == "-" else c[3]})
@@ -280,6 +332,124 @@ def list_language(raw, number, code):
     return ("\r\n".join(lines) + "\r\n").encode("ascii", "replace")
 
 
+def disc_archives(disc, over=()):
+    """{name: path} of the disc's archives as the game opens them: the first mod's that brings one, else the disc's."""
+    out = {}
+    for d in [*over, disc]:
+        if d and os.path.isdir(d):
+            for f in sorted(os.listdir(d)):
+                if f.upper().endswith(".PSARC") and not f.upper().startswith("TPPS"):
+                    out.setdefault(f.upper(), os.path.join(d, f))
+    return out
+
+
+def patch_steps(patch):
+    n = struct.unpack(">H", patch[2:4])[0]
+    return [struct.unpack(">II", patch[4 + 8 * i:12 + 8 * i]) for i in range(n)]
+
+
+def put_entries(wad, patch):
+    """The entries a .PATCH brings, in their places in another WAD of that name; None when they cannot be told: its own
+    data is not whole entries, or one of them is not in the WAD exactly once."""
+    def entries(d):
+        """[(tag, flags and name, start, end)], or None when d is not whole entries from end to end."""
+        out, o = [], 0
+        while o + 64 <= len(d):
+            size = struct.unpack(">I", d[o + 4:o + 8])[0]
+            end = o + 64 + size
+            if end > len(d):
+                return None
+            out.append((bytes(d[o:o + 4] + d[o + 8:o + 64]), o, min((end + 15) & ~15, len(d))))
+            o = (end + 15) & ~15
+        return out if o >= len(d) or not any(d[o:]) else None
+
+    steps, theirs = patch_steps(patch), entries(wad)
+    start = 4 + 8 * len(steps)
+    if theirs is None:
+        return None
+    place = {}
+    for key, a, b in theirs:
+        place.setdefault(key, []).append((a, b))
+    swaps = {}
+    for off, size in steps:
+        if not off & 0x80000000:
+            continue
+        a = start + (off & 0x7FFFFFFF)
+        own = patch[a:a + size]
+        got = entries(own)
+        if got is None:
+            return None
+        for key, p, q in got:
+            if len(place.get(key, ())) != 1 or place[key][0] in swaps:
+                return None
+            swaps[place[key][0]] = own[p:q] + b"\0" * (-(q - p) & 15)
+    out, last = bytearray(), 0
+    for (a, b), data in sorted(swaps.items()):
+        out += wad[last:a] + data
+        last = b
+    return bytes(out + wad[last:])
+
+
+def fit_text(wad, patch):
+    """A changed language file (R_LANG_<lang>.WAD of the disc's version) with the update's text under its own: its
+    letters and lines stay, what the update added comes in the update's words. (bytes, entries kept, the update's)."""
+    out, told = bytearray(), None
+    for hdr, body in gt._wad_entries(wad):
+        hdr = bytearray(hdr)
+        if hdr[8:17] == b"MSGS_TXT\0":
+            body, kept, new = gt.merged_table(body, gt.patch_msgs(patch))
+            struct.pack_into(">I", hdr, 4, len(body))
+            told = kept, new
+        out += hdr + body
+        out += b"\0" * (-len(out) & 15)
+    return (bytes(out), *told) if told else None
+
+
+def fit_changed(disc, over, usrdir, owner, files, results):
+    """The files of the disc's archives that are not the ones the updates' .PATCH files were made for, each with the
+    update's part put into it, into files; owner gets their .PATCH names. Nothing with archives as the game has them."""
+    newest = {}
+    for k in range(gt.patch_count(usrdir), -1, -1):
+        arc = os.path.join(usrdir, "TPPS%s.PSARC" % (k or ""))
+        if os.path.isfile(arc):
+            for n in gt.psarc_names(arc):
+                newest.setdefault(n, arc)
+    steps = {}   # entry -> where the newest .PATCH's ranges of the disc's file end
+    for arc in sorted(set(newest.values())):
+        want = {n for n, a in newest.items() if a == arc and n.endswith(".PATCH") and n[:-6] not in newest}
+        for n, head in gt.psarc_read(arc, want, limit=gt.BLOCK).items():
+            if len(head) >= 4 and head[:2] == struct.pack(">H", PATCH_VERSION):
+                if len(head) < 4 + 8 * struct.unpack(">H", head[2:4])[0]:
+                    head = gt.psarc_read(arc, {n})[n]
+                steps[n[:-6]] = max((a + b for a, b in patch_steps(head) if not a & 0x80000000), default=0)
+    seen = set()
+    for name, path in disc_archives(disc, over).items():
+        sizes = {n: s for n, s in gt.psarc_sizes(path).items() if n in steps and n not in seen}
+        seen.update(sizes)
+        wrong = {n for n, s in sizes.items() if steps[n] and s != steps[n] and s != SIZES.get(n)}
+        if not wrong:
+            continue
+        # A language file can be changed and have its size: in an archive that was changed, by its checksum.
+        langs = {n for n in sizes if n not in wrong and n in LANG_SHA1}
+        for n in sorted(wrong | langs):
+            data = gt.psarc_read(path, {n})[n]
+            entry = n + ".PATCH"
+            if entry in owner or (n in langs and hashlib.sha1(data).hexdigest() == LANG_SHA1[n]):
+                continue
+            patch = gt.psarc_read(newest[entry], {entry})[entry]
+            if n.startswith(gt.WAD_DIR + "R_LANG_"):
+                got = fit_text(data, patch)
+                how = "%d of its texts kept, %d are the update's" % got[1:] if got else "taken as it is"
+                data = got[0] if got else data
+            else:
+                got = put_entries(data, patch) if n.endswith(".WAD") else None
+                how = "the update's part was put into it" if got else "taken as it is, without the update's part"
+                data = got or data
+            files[entry] = one_step(data)
+            owner[entry] = name
+            results.append(["fitted", n.rsplit("/", 1)[1], name, how])
+
+
 def add_languages(added, usrdir, disc, owner, files, results):
     """The languages the game does not have, {code: (name, [(mod, paths, _)])}: each one's text and its place in the
     game's list."""
@@ -309,6 +479,8 @@ def add_languages(added, usrdir, disc, owner, files, results):
         return fail("the game's English text was not found")
     bases = {}
     for nm in found:
+        if nm in owner and owner[nm].upper().endswith(".PSARC"):   # fit_changed's: not the text the .PATCH is for
+            return fail("the English text in %s was changed" % owner[nm])
         whole = modtools.newest_whole(nm[:-len(".PATCH")], disc, usrdir)
         if not whole:
             return fail("the game has no %s" % nm.rsplit("/", 1)[1][:-len(".PATCH")])
@@ -351,6 +523,8 @@ def pack(cfg, out_dir, log=print):
     usrdir = cfg["usrdir"]
     official = official_names(usrdir) if usrdir and os.path.isdir(usrdir) else set()
     owner = pack_archive(cfg["mods"], official, files, results, usrdir, cfg.get("disc"))
+    if official:
+        fit_changed(cfg.get("disc"), cfg.get("over", ()), usrdir, owner, files, results)
     pack_text(cfg["mods"], usrdir, owner, files, results, cfg.get("disc"))
     n = cfg["updates"]
     dst = os.path.join(out_dir, "files")

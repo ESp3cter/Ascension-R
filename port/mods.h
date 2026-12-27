@@ -56,6 +56,7 @@ struct ModList {
     std::vector<ModInfo> mods;      /* in order: the first one wins */
     std::wstring built;             /* the pack's files\ (TPPS<n+1>.PSARC, PATCHES) when it is the mods' as they are */
     std::string pack_error;         /* why the pack could not be made, or "" */
+    std::vector<std::string> fitted;   /* what the pack did with changed files of the disc's archives, a line each */
     std::vector<std::pair<std::string, int>> languages;   /* the ones the pack adds: the code, the game's number */
 };
 
@@ -72,12 +73,14 @@ void mods_store(const ModList& l);
 /* The archive\ and text\ folders of the mods that are on, as one more update in mods\.built\files\ (modpack.py, run
  * with the Kit's Python, else the build tree's): made again only when they, the game's updates (usrdir: the folder of
  * its PATCHES and TPPS<n>.PSARC) or the update number before it have changed. disc: the disc's USRDIR, whose archives
- * have the game's own files a mod's .PATCH with a .PATCH.base is checked against. Sets l->built, l->languages,
- * each mod's packed, and l->pack_error when it could not be made. */
+ * have the game's own files a mod's .PATCH with a .PATCH.base is checked against. It is made without such a mod too,
+ * and with mods off, when one of the disc's archives, or one a mod has in its place, was changed: the update's .PATCH
+ * files do not fit a file of another size, and the game stops at a black screen (issue #113). Sets l->built,
+ * l->languages, l->fitted, each mod's packed, and l->pack_error when it could not be made. */
 void mods_pack(ModList* l, const std::wstring& usrdir, const std::wstring& disc = std::wstring());
 
 /* PS3_MODS_DIRS: the pack's folder first, then the USRDIR folders of the mods that are on, the first one's first, '|'
- * between them. "" when mods are off or none is on. */
+ * between them. With mods off or none on, the pack's alone, or "". */
 std::string mods_dirs(const ModList& l);
 
 /* GOWA_MOD_PROPORTIONS: the proportions files of the mods that are on, the first one's first, '|' between them. */

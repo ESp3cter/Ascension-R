@@ -2884,8 +2884,8 @@ msgid "Playable, but no behind-the-scenes films: %hs is broken (%llu bytes)"
 msgstr "Dá para jogar, mas sem os vídeos de bastidores: %hs está corrompido (%llu bytes)"
 
 #: game_find.cpp:525
-msgid "%hs is not the game's own (a mod or a repack): the game may stop at a black screen"
-msgstr "%hs não é o original do jogo (um mod ou repack): o jogo pode parar em uma tela preta"
+msgid "%hs is not the game's own (a mod or a repack): if something is wrong in the game, put the original back"
+msgstr "%hs não é o original do jogo (um mod ou repack): se algo der errado no jogo, coloque o original de volta"
 
 #: game_find.cpp:556
 msgid "The disc (%hs) without its update to 1.12: install the updates 1.04 to 1.12 in RPCS3 (File, Install Packages, in that order), then Auto detect"

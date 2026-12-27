@@ -550,6 +550,61 @@ std::string hash_hex(const std::string& s)
 
 bool packs(const ModInfo& m) { return m.on && m.error.empty() && (m.archive_files || m.text_files); }
 
+/* The disc's archives an update patches files of, with their files' sizes as the game has them. */
+struct ArchiveSizes { const char* name; unsigned long long sizes; };
+const ArchiveSizes k_sizes[] = {
+#include "archive_sizes.inc"
+};
+
+/* An archive of USRDIR whose files are not of the sizes the game's own has: a mod was built into it (or it is another
+ * release's: the packer looks at it closely, and leaves one alone whose files the updates fit). */
+bool changed_archive(const std::wstring& path, unsigned long long want)
+{
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (!f) return false;
+    auto be = [](const unsigned char* p) { return (unsigned)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; };
+    unsigned char h[32];
+    bool changed = false;
+    if (fread(h, 1, sizeof h, f) == sizeof h && !memcmp(h, "PSAR", 4)) {
+        const size_t esz = be(h + 16), n = be(h + 20);
+        std::vector<unsigned char> t;
+        if (esz >= 30 && esz <= 256 && n && n <= 65536) t.resize(esz * n);
+        if (!t.empty() && fread(t.data(), 1, t.size(), f) == t.size()) {
+            unsigned long long v = 1469598103934665603ull;   /* FNV-1a of the five bytes of each file's size */
+            for (size_t i = 0; i < n; i++)
+                for (int k = 20; k < 25; k++) { v ^= t[i * esz + k]; v *= 1099511628211ull; }
+            changed = v != want;
+        }
+    }
+    fclose(f);
+    return changed;
+}
+
+/* The changed archives in a USRDIR folder, each with its size and time; "" when there is none. */
+std::string changed_in(const std::wstring& dir)
+{
+    std::string s;
+    for (const ArchiveSizes& a : k_sizes) {
+        const std::wstring p = dir + L"\\" + wide(a.name);
+        if (changed_archive(p, a.sizes)) s += "changed " + u8(p) + " " + stamp_of(p) + "\n";
+    }
+    return s;
+}
+
+/* The mods' USRDIR folders that have an archive in place of one of the disc's. */
+std::vector<std::wstring> archive_folders(const ModList& l)
+{
+    std::vector<std::wstring> out;
+    if (!l.use) return out;
+    for (const ModInfo& m : l.mods) {
+        if (!m.on || !m.error.empty()) continue;
+        for (const std::wstring& u : m.usrdirs)
+            for (const ArchiveSizes& a : k_sizes)
+                if (is_file(u + L"\\" + wide(a.name))) { out.push_back(u); break; }
+    }
+    return out;
+}
+
 /* What the pack is made from on the mods' side: each mod that packs, in order, and its files' sizes and times. */
 std::string mods_part(const ModList& l)
 {
@@ -584,6 +639,7 @@ int number_in(const std::wstring& p)
 int updates_before(const ModList& l, const std::wstring& usrdir)
 {
     int n = usrdir.empty() ? 0 : number_in(usrdir + L"\\PATCHES");
+    if (!l.use) return n;
     for (const ModInfo& m : l.mods) {
         if (!m.on || !m.error.empty()) continue;
         for (const std::wstring& u : m.usrdirs)
@@ -651,6 +707,7 @@ void read_result(ModList* l, const std::wstring& out)
 {
     const std::string r = read_all(out + L"\\result.txt");
     l->languages.clear();
+    l->fitted.clear();
     size_t at = 0;
     while (at < r.size()) {
         size_t e = r.find('\n', at);
@@ -680,6 +737,8 @@ void read_result(ModList* l, const std::wstring& out)
         } else if (f.size() >= 5 && f[0] == "language") {
             l->languages.emplace_back(f[2], atoi(f[3].c_str()));
             if (ModInfo* m = mod_of(l, f[1])) m->packed += (m->packed.empty() ? "" : "; ") + ("new language: " + f[4]);
+        } else if (f.size() >= 4 && f[0] == "fitted") {
+            l->fitted.push_back(f[1] + " in " + f[2] + " was changed: " + f[3]);
         } else if (f.size() >= 3 && f[0] == "error") {
             if (ModInfo* m = mod_of(l, f[1])) {
                 m->packed += (m->packed.empty() ? "" : "; ") + std::string("not packed: ") + f[2];
@@ -842,19 +901,26 @@ void mods_pack(ModList* l, const std::wstring& usrdir, const std::wstring& disc)
 {
     l->built.clear();
     l->languages.clear();
+    l->fitted.clear();
     l->pack_error.clear();
     for (ModInfo& m : l->mods) { m.packed.clear(); m.pack_warn = 0; }
     bool any = false;
-    for (const ModInfo& m : l->mods) any |= packs(m);
-    if (!l->use || !any) return;
+    for (const ModInfo& m : l->mods) any |= l->use && packs(m);
+    /* The archives that are not as the game has them: the disc's, and those the mods bring. */
+    const std::vector<std::wstring> over = archive_folders(*l);
+    std::string changed = usrdir.empty() || disc.empty() ? std::string() : changed_in(disc);
+    if (!usrdir.empty()) for (const std::wstring& u : over) changed += changed_in(u);
+    if (!any && changed.empty()) return;
     std::wstring py, script;
     if (!find_packer(&py, &script)) {
-        l->pack_error = "no Python to pack the mods' archive and text with (the Kit's kit\\python)";
+        l->pack_error = any ? "no Python to pack the mods' archive and text with (the Kit's kit\\python)"
+                            : "no Python to fit the update to the changed archives with (the Kit's kit\\python)";
         return;
     }
     const std::wstring out = l->dir + L"\\.built";
+    CreateDirectoryW(l->dir.c_str(), NULL);   /* without a mod there may be no folder yet */
     const std::string stamp = hash_hex(mods_part(*l)) + "\n" + hash_hex(game_part(*l, usrdir, script) + "\ndisc " +
-                                                                      u8(disc)) + "\n";
+                                                                      u8(disc) + "\n" + changed) + "\n";
     if (read_all(out + L"\\stamp.txt", 256) == stamp) {
         read_result(l, out);
         return;
@@ -868,8 +934,9 @@ void mods_pack(ModList* l, const std::wstring& usrdir, const std::wstring& disc)
     DeleteFileW((out + L"\\result.txt").c_str());
     std::string in = "usrdir\t" + u8(usrdir) + "\ndisc\t" + u8(disc) + "\nupdates\t" +
                      std::to_string(updates_before(*l, usrdir)) + "\n";
+    for (const std::wstring& u : over) in += "over\t" + u8(u) + "\n";
     for (const ModInfo& m : l->mods)
-        if (packs(m))
+        if (l->use && packs(m))
             in += "mod\t" + u8(m.id) + "\t" + (m.archive_files ? u8(m.archive) : "-") + "\t" +
                   (m.text_files ? u8(m.text) : "-") + "\n";
     if (!write_all(out + L"\\input.txt", in)) {
@@ -924,8 +991,8 @@ void mods_store(const ModList& l)
 std::string mods_dirs(const ModList& l)
 {
     std::string s;
-    if (!l.use) return s;
     if (!l.built.empty()) s = u8(l.built);   /* the pack's PATCHES before any mod's */
+    if (!l.use) return s;
     for (const ModInfo& m : l.mods) {
         if (!m.on || !m.error.empty()) continue;
         for (const std::wstring& u : m.usrdirs) s += (s.empty() ? "" : "|") + u8(u);

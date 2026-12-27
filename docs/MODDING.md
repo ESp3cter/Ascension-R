@@ -90,6 +90,19 @@ lines of the description at most.
 - The settings keep the list: `[mods] order = A|B|C` (the names in the folder), `off = B` (the ones switched off) and
   `use = on` (**Use mods**: off leaves every mod out).
 
+## A mod built into the game's own archives
+
+Some mods, translations above all, come as a whole `RESOURCES.PSARC` made for the disc's version, 1.00. The 1.12 update
+changes files inside the archives by their places, and does not fit a file of another size. The game's start finds such
+files and puts the update's part into them, or uses them as they are where that cannot be done; the log's `[mods]` lines
+say which ([note](notes/2026-12-28-mods-built-into-the-disc.md)).
+
+- Best leave the game's own archive as it is, and give the changed one as a mod: `MyMod\files\RESOURCES.PSARC`. It can be
+  switched off then. The EU disc's and the digital release's own archives must be the originals: the launcher refuses
+  others.
+- A changed archive in the US or Asian disc's folder works too, also with **Use mods** off.
+- Lines the update added come in the game's own language.
+
 ## Files inside the archives: archive\
 
 The game's data is in PSARC archives, the ones `ARCHIVES` names (`GAME.PSARC`, `SHELL.PSARC`, `RESOURCES.PSARC` and

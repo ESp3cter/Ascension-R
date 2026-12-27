@@ -435,7 +435,7 @@ class GameFind(unittest.TestCase):
         out = self.run_t("pair", emu, "files")
         self.assertEqual(out[1], "no_elf")
         self.assertEqual(out[5].split("\n")[2], "RESOURCES.PSARC is not the game's own (a mod or a repack): "
-                                                "the game may stop at a black screen")
+                                                "if something is wrong in the game, put the original back")
         size = res.stat().st_size
         self.assertIn("RESOURCES.PSARC %d %d 141932 %s\n" % (size, size, self.gowa.ends_sha256(str(res))),
                       " ".join(self.run_t("archives", disc)))
@@ -459,7 +459,7 @@ class GameFind(unittest.TestCase):
         for k in "12":
             Path(disc, "USRDIR", "EXTRASCIN%s.PSARC" % k).write_bytes(FILMS)
         for size, says in ((7064, "-"), (7032, "GAME.PSARC is not the game's own (a mod or a repack): "
-                                               "the game may stop at a black screen")):
+                                               "if something is wrong in the game, put the original back")):
             Path(disc, "USRDIR", "GAME.PSARC").write_bytes(self._table(size))
             self.assertEqual(self.run_t("pair", emu, "files")[5].split("\n")[2], says)
 

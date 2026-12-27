@@ -2885,7 +2885,7 @@ msgid "Playable, but no behind-the-scenes films: %hs is broken (%llu bytes)"
 msgstr ""
 
 #: game_find.cpp:525
-msgid "%hs is not the game's own (a mod or a repack): the game may stop at a black screen"
+msgid "%hs is not the game's own (a mod or a repack): if something is wrong in the game, put the original back"
 msgstr ""
 
 #: game_find.cpp:556

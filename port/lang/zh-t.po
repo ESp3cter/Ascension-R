@@ -2884,8 +2884,8 @@ msgid "Playable, but no behind-the-scenes films: %hs is broken (%llu bytes)"
 msgstr "可以遊玩，但沒有幕後影片：%hs 已損壞（%llu 位元組）"
 
 #: game_find.cpp:525
-msgid "%hs is not the game's own (a mod or a repack): the game may stop at a black screen"
-msgstr "%hs 不是遊戲原版檔案（模組或重新封裝）：遊戲可能停在黑畫面"
+msgid "%hs is not the game's own (a mod or a repack): if something is wrong in the game, put the original back"
+msgstr "%hs 不是遊戲原版檔案（模組或重新封裝）：如果遊戲有問題，請換回原版檔案"
 
 #: game_find.cpp:556
 msgid "The disc (%hs) without its update to 1.12: install the updates 1.04 to 1.12 in RPCS3 (File, Install Packages, in that order), then Auto detect"

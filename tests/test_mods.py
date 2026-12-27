@@ -77,9 +77,10 @@ int wmain(int argc, wchar_t** argv)
     if (!wcscmp(argv[2], L"scan") || !wcscmp(argv[2], L"look")) {
         mods_scan(&l, !wcscmp(argv[2], L"scan"));
         print(l);
-    } else if (!wcscmp(argv[2], L"pack")) {   /* as the game starts: the game's update folder in argv[3] */
+    } else if (!wcscmp(argv[2], L"pack")) {   /* as the game starts: the game's update folder in argv[3], the disc's */
         mods_scan(&l, 1);
-        mods_pack(&l, argv[3]);
+        mods_pack(&l, argv[3], argc > 4 ? argv[4] : L"");
+        for (const std::string& f : l.fitted) printf("fitted\t%s\n", f.c_str());
         print(l);
     } else if (!wcscmp(argv[2], L"store")) {
         /* on:<id> off:<id> up:<id> down:<id>, as the tab does them, then written */
@@ -163,7 +164,7 @@ class Mods(unittest.TestCase):
             if f[0] == "mod":
                 mods[f[1]] = dict(kv.split("=", 1) for kv in f[2:])
                 order.append(f[1])
-            elif f[0] in ("dirs", "summary", "built", "packerror"):
+            elif f[0] in ("dirs", "summary", "built", "packerror", "fitted"):
                 out[f[0]] = f[1] if len(f) > 1 else ""
         return order, mods, out
 
@@ -370,6 +371,44 @@ class Mods(unittest.TestCase):
         self.settings(use="off")
         _, _, out = self.run_t("pack", usr, env=self.pack_env())
         self.assertEqual((out["built"], out["packerror"], out["dirs"]), ("-", "", ""))
+
+    def test_a_mod_built_into_the_disc_s_archive(self):
+        """Issue #113: a file of the disc's RESOURCES.PSARC of another size than the update's .PATCH is for."""
+        usr = self.game()
+        import gametext as gt
+        from test_gametext import MSGS, SP, wad_entry
+        disc = os.path.join(self.d, "disc", "USRDIR")
+        arc = os.path.join(disc, "RESOURCES.PSARC")
+        put(arc, gt.psarc_pack({SP[:-6]: wad_entry("MSGS_TXT", MSGS.replace(b"Pause", b"Jeda"))}))
+        env = self.pack_env()
+        shutil.rmtree(self.mods)   # no mods folder at all
+        for use in ("on", "off"):
+            self.settings(use=use)
+            _, _, out = self.run_t("pack", usr, disc, env=env)
+            self.assertEqual((out["packerror"], out["built"], out["dirs"]), ("", ".built\\files", ".built\\files"))
+            self.assertEqual(out["fitted"], "R_LANG_EN.WAD in RESOURCES.PSARC was changed: 5 of its texts kept, "
+                                            "0 are the update's")
+        result = Path(self.mods, ".built", "result.txt")
+        first = result.stat().st_mtime_ns
+        time.sleep(0.05)
+        _, _, out = self.run_t("pack", usr, disc, env=env)   # not again while the archive is the same
+        self.assertEqual((result.stat().st_mtime_ns, out["dirs"]), (first, ".built\\files"))
+        # Another release's archive, which the update fits: looked at, and left alone.
+        put(arc, gt.psarc_pack({SP[:-6]: bytes(0xBBA20 + 0xC630)}))
+        _, _, out = self.run_t("pack", usr, disc, env=env)
+        self.assertEqual((out["packerror"], out["built"], out["dirs"], out.get("fitted")), ("", "-", "", None))
+        # A mod that brings the archive: with the mod on only.
+        put(os.path.join(self.mods, "Arabic", "files", "RESOURCES.PSARC"), gt.psarc_pack({SP[:-6]: wad_entry("MSGS_TXT", MSGS)}))
+        self.settings()
+        _, _, out = self.run_t("pack", usr, disc, env=env)
+        self.assertEqual(out["dirs"], ".built\\files|Arabic\\files")
+        self.settings(use="off")
+        _, _, out = self.run_t("pack", usr, disc, env=env)
+        self.assertEqual((out["built"], out["dirs"]), ("-", ""))
+        # Without the Kit's Python it is said, and the game starts as it did.
+        self.settings()
+        _, _, out = self.run_t("pack", usr, disc, env=self.pack_env(python=os.path.join(self.d, "no-python.exe")))
+        self.assertTrue(out["packerror"].startswith("no Python to fit"), out["packerror"])
 
     def test_no_folder(self):
         shutil.rmtree(self.mods)

@@ -2884,8 +2884,8 @@ msgid "Playable, but no behind-the-scenes films: %hs is broken (%llu bytes)"
 msgstr "Играть можно, но без роликов о съёмках: %hs повреждён (%llu байт)"
 
 #: game_find.cpp:525
-msgid "%hs is not the game's own (a mod or a repack): the game may stop at a black screen"
-msgstr "%hs — не оригинальный файл игры (мод или перепаковка): игра может остановиться на чёрном экране"
+msgid "%hs is not the game's own (a mod or a repack): if something is wrong in the game, put the original back"
+msgstr "%hs — не оригинальный файл игры (мод или перепаковка): если в игре что-то не так, верните оригинал"
 
 #: game_find.cpp:556
 msgid "The disc (%hs) without its update to 1.12: install the updates 1.04 to 1.12 in RPCS3 (File, Install Packages, in that order), then Auto detect"
