@@ -50,6 +50,11 @@ struct GameInfo {
     int films_bad, film_state;
     char film[64];
     unsigned long long film_size, film_want;
+    /* A title with no list: how many of its archives have another table of contents than the game's own (rebuilt by a
+     * mod or a repack), the first one's name, its table's bytes and the game's own. The game may still play. */
+    int archives_changed;
+    char changed[64];
+    unsigned long long changed_table, changed_want;
 };
 
 /* What GAME_INCOMPLETE is about, and what to install again, in a line for the player. */
@@ -77,6 +82,18 @@ int game_films_stand_in(const wchar_t* dir, const char* title_id, const wchar_t*
 
 /* GameInfo's films_bad in a line for the player. "" with none. */
 void game_films_text(const GameInfo* g, wchar_t* out, size_t n);
+
+/* GameInfo's archives_changed in a line for the player. "" with none. */
+void game_changed_text(const GameInfo* g, wchar_t* out, size_t n);
+
+/* The archives in dir's USRDIR, one at a time: for the problem report of a title with no list. */
+struct GameArchive {
+    const wchar_t* name;
+    unsigned long long size, whole;   /* its bytes, and what its table of contents makes them (0: no archive) */
+    unsigned long long table;         /* the bytes up to that table's end */
+    char ends[65];                    /* the SHA-256 of its first and last 64 KiB, as a title's list has it; "" not read */
+};
+void game_archives_each(const wchar_t* dir, void (*one)(const GameArchive* a, void* to), void* to);
 
 /* Whether a file of the game's list ("USRDIR/TPPS1.PSARC", either slash, any case) comes with one of the game's
  * updates, 1.04 to 1.12: the TPPS archives and PATCHES, which names TPPS1 to TPPS5. Each update brings its own files

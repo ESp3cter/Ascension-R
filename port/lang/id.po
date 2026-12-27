@@ -198,7 +198,7 @@ msgstr "144 fps"
 msgid "Unlocked"
 msgstr "Tak terkunci"
 
-#: launcher.cpp:173 launcher.cpp:174 launcher.cpp:3220
+#: launcher.cpp:173 launcher.cpp:174 launcher.cpp:3223
 msgid "Bilinear"
 msgstr "Bilinear"
 
@@ -290,7 +290,7 @@ msgstr "Kualitas tinggi"
 msgid "High"
 msgstr "Tinggi"
 
-#: launcher.cpp:206 launcher.cpp:5152
+#: launcher.cpp:206 launcher.cpp:5155
 msgid "ANR FG (beta)"
 msgstr "ANR FG (beta)"
 
@@ -543,7 +543,7 @@ msgid "In windowed mode. The game draws 720p; the picture is scaled to the windo
 msgstr "Dalam mode berjendela. Game menggambar 720p; gambarnya diskalakan ke jendela."
 
 #. text
-#: launcher.cpp:268 launcher.cpp:3269
+#: launcher.cpp:268 launcher.cpp:3272
 msgid "VSync"
 msgstr "VSync"
 
@@ -735,7 +735,7 @@ msgstr "Kontras"
 msgid "Lit surfaces and highlights stand out more; deep shadows keep their detail, black and white kept."
 msgstr "Permukaan yang tersinari dan bagian terang lebih menonjol; bayangan pekat tetap detail, hitam dan putih tetap terjaga."
 
-#: launcher.cpp:343 launcher.cpp:4985
+#: launcher.cpp:343 launcher.cpp:4988
 msgid "Frame generation"
 msgstr "Frame generation"
 
@@ -824,7 +824,7 @@ msgid "At the start the game waits until the pipelines kept from earlier session
 msgstr "Saat mulai, game menunggu sampai pipeline yang tersimpan dari sesi sebelumnya selesai dikompilasi, jadi tidak ada yang dikompilasi saat Anda bermain: sebentar saja, beberapa detik setelah pembaruan driver GPU."
 
 #. check_line
-#: launcher.cpp:382 launcher.cpp:3157
+#: launcher.cpp:382 launcher.cpp:3160
 msgid "Pixel shaders built ahead"
 msgstr "Pixel shader dikompilasi lebih dulu"
 
@@ -985,7 +985,7 @@ msgid "For making texture mods: each texture the game loads goes once into textu
 msgstr "Untuk membuat mod tekstur: tiap tekstur yang dimuat game disimpan sekali ke textures-dump di samping file pengaturan, dinamai dengan id yang dipakai gambar penggantinya. Game lebih lambat selama ini aktif."
 
 #. text
-#: launcher.cpp:431 launcher.cpp:2760 launcher.cpp:3289
+#: launcher.cpp:431 launcher.cpp:2761 launcher.cpp:3292
 msgid "Multiplayer"
 msgstr "Multiplayer"
 
@@ -1339,7 +1339,7 @@ msgid "An antivirus may be holding it back"
 msgstr "Mungkin ditahan antivirus"
 
 #. toast_bad
-#: launcher.cpp:1036 launcher.cpp:5334
+#: launcher.cpp:1036 launcher.cpp:5337
 msgid "No Kit folder to build the game's code with"
 msgstr "Tidak ada folder Kit untuk mengompilasi kode game"
 
@@ -1411,1564 +1411,1573 @@ msgstr "Belum diatur"
 msgid "%ls  ·  update: %ls"
 msgstr "%ls  ·  pembaruan: %ls"
 
-#: launcher.cpp:1212
+#: launcher.cpp:1213
 msgid "God of War: Ascension · %ls · %ls"
 msgstr "God of War: Ascension · %ls · %ls"
 
-#: launcher.cpp:1216
+#: launcher.cpp:1217
 msgid "That is %ls %ls. This port runs version 1.12: install the game's update first"
 msgstr "Itu %ls %ls. Port ini menjalankan versi 1.12: pasang pembaruan game dulu"
 
-#: launcher.cpp:1220
+#: launcher.cpp:1221
 msgid "%ls %ls, but not the GOWA.elf this port was made from: it may not run"
 msgstr "%ls %ls, tetapi bukan GOWA.elf yang menjadi dasar port ini: mungkin tidak bisa berjalan"
 
-#: launcher.cpp:1229
+#: launcher.cpp:1230
 msgid "The update's GOWA.SELF is encrypted: RPCS3 can decrypt it, or choose your own GOWA.elf"
 msgstr "GOWA.SELF dari update terenkripsi: RPCS3 bisa mendekripsinya, atau pilih GOWA.elf Anda sendiri"
 
-#: launcher.cpp:1230
+#: launcher.cpp:1231
 msgid "GOWA.SELF is encrypted: this needs RPCS3 and the license file (.rap), or your own GOWA.elf"
 msgstr "GOWA.SELF terenkripsi: perlu RPCS3 dan file lisensi (.rap), atau GOWA.elf Anda sendiri"
 
-#: launcher.cpp:1231
+#: launcher.cpp:1232
 msgid "GOWA.SELF is encrypted: this needs the license file (.rap), or your own GOWA.elf"
 msgstr "GOWA.SELF terenkripsi: perlu file lisensi (.rap), atau GOWA.elf Anda sendiri"
 
-#: launcher.cpp:1232
+#: launcher.cpp:1233
 msgid "GOWA.SELF is encrypted: this needs RPCS3, or your own GOWA.elf"
 msgstr "GOWA.SELF terenkripsi: perlu RPCS3, atau GOWA.elf Anda sendiri"
 
-#: launcher.cpp:1235
+#: launcher.cpp:1236
 msgid "That is %ls %ls. This port runs %ls 1.12"
 msgstr "Itu %ls %ls. Port ini menjalankan %ls 1.12"
 
-#: launcher.cpp:1238
+#: launcher.cpp:1239
 msgid "No game there. Auto detect looks on every disk, or Browse to its folder"
 msgstr "Tidak ada game di sana. Deteksi otomatis mencari di setiap disk, atau pilih foldernya lewat Telusuri"
 
-#: launcher.cpp:1276
+#: launcher.cpp:1277
 msgid "Discrete: %s. Integrated: %s, slower, but it uses less power and makes less heat."
 msgstr "Diskrit: %s. Terintegrasi: %s, lebih lambat, tetapi lebih hemat daya dan lebih sedikit menghasilkan panas."
 
-#: launcher.cpp:1396 launcher.cpp:1399 launcher.cpp:1472
+#: launcher.cpp:1397 launcher.cpp:1400 launcher.cpp:1473
 msgid "graphics.anr_dll names no folder"
 msgstr "graphics.anr_dll tidak menyebut folder"
 
-#: launcher.cpp:1406
+#: launcher.cpp:1407
 msgid "the zip was not unpacked: "
 msgstr "zip tidak diekstrak: "
 
-#: launcher.cpp:1412
+#: launcher.cpp:1413
 msgid "it holds no nvngx_dlssg.dll: pick ANR FG's full or addon zip"
 msgstr "isinya tidak ada nvngx_dlssg.dll: pilih zip full atau addon ANR FG"
 
-#: launcher.cpp:1417
+#: launcher.cpp:1418
 msgid "the folder there could not be moved aside: is the game running?"
 msgstr "folder di sana tidak bisa dipindahkan: apakah game sedang berjalan?"
 
-#: launcher.cpp:1422
+#: launcher.cpp:1423
 msgid "its folder could not be put in place"
 msgstr "foldernya tidak bisa dipasang di tempatnya"
 
 #. snprintf
-#: launcher.cpp:1442 launcher.cpp:5088
+#: launcher.cpp:1443 launcher.cpp:5091
 msgid "graphics.anr_dll is not a path"
 msgstr "graphics.anr_dll bukan sebuah jalur"
 
-#: launcher.cpp:1475
+#: launcher.cpp:1476
 msgid "no folder could be made for the download"
 msgstr "folder untuk unduhan tidak bisa dibuat"
 
-#: launcher.cpp:1484
+#: launcher.cpp:1485
 msgid "its DLL is not signed by Apex Compute, Inc., so it was taken out again"
 msgstr "DLL-nya tidak ditandatangani oleh Apex Compute, Inc., jadi dihapus lagi"
 
 #. toast
-#: launcher.cpp:1521 launcher.cpp:1570 launcher.cpp:4309 launcher.cpp:4555
+#: launcher.cpp:1522 launcher.cpp:1571 launcher.cpp:4312 launcher.cpp:4558
 msgid "Wait for the update to finish, or stop it first"
 msgstr "Tunggu pembaruan selesai, atau hentikan dulu"
 
 #. toast_bad
-#: launcher.cpp:1523
+#: launcher.cpp:1524
 msgid "ANR FG: graphics.anr_dll is not a path"
 msgstr "ANR FG: graphics.anr_dll bukan sebuah jalur"
 
 #. toast_bad
-#: launcher.cpp:1530
+#: launcher.cpp:1531
 msgid "ANR FG: the download could not start"
 msgstr "ANR FG: unduhan tidak bisa dimulai"
 
 #. toast
-#: launcher.cpp:1531
+#: launcher.cpp:1532
 msgid "Downloading ANR FG: the Play tab shows how far"
 msgstr "Mengunduh ANR FG: progresnya tampil di tab Mainkan"
 
-#: launcher.cpp:1540
+#: launcher.cpp:1541
 msgid "ANR FG %s is set up, signed by Apex Compute"
 msgstr "ANR FG %s terpasang, ditandatangani Apex Compute"
 
-#: launcher.cpp:1543
+#: launcher.cpp:1544
 msgid "ANR FG: %s"
 msgstr "ANR FG: %s"
 
 #. toast_bad
-#: launcher.cpp:1577
+#: launcher.cpp:1578
 msgid "NVIDIA DLSS: the download could not start"
 msgstr "NVIDIA DLSS: unduhan tidak bisa dimulai"
 
 #. toast
-#: launcher.cpp:1578
+#: launcher.cpp:1579
 msgid "Downloading NVIDIA DLSS: the Play tab shows how far"
 msgstr "Mengunduh NVIDIA DLSS: progresnya tampil di tab Mainkan"
 
-#: launcher.cpp:1586
+#: launcher.cpp:1587
 msgid "NVIDIA DLSS %s is set up, signed by NVIDIA"
 msgstr "NVIDIA DLSS %s terpasang, ditandatangani NVIDIA"
 
-#: launcher.cpp:1589
+#: launcher.cpp:1590
 msgid "NVIDIA DLSS: %s"
 msgstr "NVIDIA DLSS: %s"
 
-#: launcher.cpp:1667
+#: launcher.cpp:1668
 msgid "Smooth"
 msgstr "Lancar"
 
-#: launcher.cpp:1667
+#: launcher.cpp:1668
 msgid "The default and the fastest: 720p sharpened by AMD FSR 1, SMAA; no dynamic shadows or motion blur."
 msgstr "Bawaan dan tercepat: 720p dipertajam AMD FSR 1, SMAA; tanpa bayangan dinamis dan motion blur."
 
-#: launcher.cpp:1674
+#: launcher.cpp:1675
 msgid "Balanced"
 msgstr "Seimbang"
 
-#: launcher.cpp:1674
+#: launcher.cpp:1675
 msgid "1080p by AMD FSR 1, dynamic shadows at 2x, full-size bloom, ambient occlusion; no motion blur."
 msgstr "1080p lewat AMD FSR 1, bayangan dinamis 2x, bloom ukuran penuh, ambient occlusion; tanpa motion blur."
 
-#: launcher.cpp:1681
+#: launcher.cpp:1682
 msgid "Ultra"
 msgstr "Ultra"
 
-#: launcher.cpp:1681
+#: launcher.cpp:1682
 msgid "Every effect at its most: window resolution, SMAA, 4x shadows, ambient occlusion and bloom. The slowest."
 msgstr "Semua efek maksimal: resolusi jendela, SMAA, bayangan 4x, ambient occlusion dan bloom. Paling lambat."
 
-#: launcher.cpp:2759
+#: launcher.cpp:2760
 msgid "Play"
 msgstr "Mainkan"
 
-#: launcher.cpp:2759 game_menu.cpp:36
+#: launcher.cpp:2760 game_menu.cpp:36
 msgid "Graphics"
 msgstr "Grafis"
 
-#: launcher.cpp:2759 game_menu.cpp:36
+#: launcher.cpp:2760 game_menu.cpp:36
 msgid "Display"
 msgstr "Tampilan"
 
-#: launcher.cpp:2759 game_menu.cpp:36
+#: launcher.cpp:2760 game_menu.cpp:36
 msgid "Controls"
 msgstr "Kontrol"
 
-#: launcher.cpp:2759
+#: launcher.cpp:2760
 msgid "Game patches"
 msgstr "Patch game"
 
-#: launcher.cpp:2759 game_menu.cpp:36
+#: launcher.cpp:2760 game_menu.cpp:36
 msgid "Cheats"
 msgstr "Cheat"
 
-#: launcher.cpp:2760
+#: launcher.cpp:2761
 msgid "Mods"
 msgstr "Mod"
 
-#: launcher.cpp:2760
+#: launcher.cpp:2761
 msgid "Trophies"
 msgstr "Trofi"
 
-#: launcher.cpp:2760
+#: launcher.cpp:2761
 msgid "System"
 msgstr "Sistem"
 
-#: launcher.cpp:2764
+#: launcher.cpp:2765
 msgid "How the picture is scaled, smoothed and filtered."
 msgstr "Cara gambar diskalakan, dihaluskan dan difilter."
 
-#: launcher.cpp:2764
+#: launcher.cpp:2765
 msgid "The window, its pace and the frame rate display."
 msgstr "Jendela, temponya, dan tampilan frame rate."
 
-#: launcher.cpp:2765
+#: launcher.cpp:2766
 msgid "Controller and keyboard."
 msgstr "Kontroler dan keyboard."
 
-#: launcher.cpp:2765
+#: launcher.cpp:2766
 msgid "Switches that change what the game draws, for speed."
 msgstr "Sakelar yang mengubah apa yang digambar game, demi kecepatan."
 
-#: launcher.cpp:2766
+#: launcher.cpp:2767
 msgid "For an easier fight. The game reads these when it starts; multiplayer turns them off until the next start."
 msgstr "Untuk pertarungan yang lebih mudah. Game membacanya saat dimulai; multiplayer menonaktifkannya sampai game dijalankan lagi."
 
-#: launcher.cpp:2767
+#: launcher.cpp:2768
 msgid "Files that change the game, from the mods folder. The game reads them when it starts."
 msgstr "File yang mengubah game, dari folder mods. Game membacanya saat dimulai."
 
-#: launcher.cpp:2768
+#: launcher.cpp:2769
 msgid "What you have won, from the game's own trophy list."
 msgstr "Yang sudah Anda raih, dari daftar trofi milik game sendiri."
 
-#: launcher.cpp:2769
+#: launcher.cpp:2770
 msgid "Play with other players: found by the game itself, or through a host."
 msgstr "Bermain dengan pemain lain: ditemukan oleh game sendiri, atau lewat host."
 
-#: launcher.cpp:2770
+#: launcher.cpp:2771
 msgid "The game's folder, language, saves and this window."
 msgstr "Folder game, bahasa, simpanan dan jendela ini."
 
 #. toast
-#: launcher.cpp:2817
+#: launcher.cpp:2818
 msgid "Update stopped"
 msgstr "Pembaruan dihentikan"
 
-#: launcher.cpp:2820
+#: launcher.cpp:2821
 msgid "Update failed: %s"
 msgstr "Pembaruan gagal: %s"
 
 #. snprintf
-#: launcher.cpp:2820 launcher.cpp:6079
+#: launcher.cpp:2821 launcher.cpp:6082
 msgid "unknown error"
 msgstr "kesalahan tidak diketahui"
 
 #. text
-#: launcher.cpp:2850
+#: launcher.cpp:2851
 msgid "Support"
 msgstr "Dukung"
 
-#: launcher.cpp:2855
+#: launcher.cpp:2856
 msgid "%ls available ›"
 msgstr "%ls tersedia ›"
 
-#: launcher.cpp:2868
+#: launcher.cpp:2869
 msgid "Built %ls"
 msgstr "Dibuat %ls"
 
 #. side_link
-#: launcher.cpp:2891 launcher.cpp:4912 launcher.cpp:4922 launcher.cpp:4945
+#: launcher.cpp:2892 launcher.cpp:4915 launcher.cpp:4925 launcher.cpp:4948
 msgid "Report a problem"
 msgstr "Laporkan masalah"
 
 #. side_link
-#: launcher.cpp:2892 launcher.cpp:4480
+#: launcher.cpp:2893 launcher.cpp:4483
 msgid "Clear shaders"
 msgstr "Hapus shader"
 
-#: launcher.cpp:2894
+#: launcher.cpp:2895
 msgid "Build all shaders now"
 msgstr "Kompilasi shader"
 
-#: launcher.cpp:2895
+#: launcher.cpp:2896
 msgid "Building shaders %ld%%"
 msgstr "Kompilasi shader %ld%%"
 
-#: launcher.cpp:2896
+#: launcher.cpp:2897
 msgid "Reading the game's files"
 msgstr "Membaca file game"
 
 #. side_link
-#: launcher.cpp:2898
+#: launcher.cpp:2899
 msgid "Open save folder"
 msgstr "Buka folder simpanan"
 
-#: launcher.cpp:2982
+#: launcher.cpp:2983
 msgid "PS3 code recompiled to x86-64, drawn with Direct3D 12."
 msgstr "Kode PS3 dikompilasi ulang ke x86-64, digambar dengan Direct3D 12."
 
 #. text
-#: launcher.cpp:2988
+#: launcher.cpp:2989
 msgid "NATIVE PC PORT · STATIC RECOMPILATION"
 msgstr "PORT PC NATIF · REKOMPILASI STATIS"
 
 #. draw_chip
-#: launcher.cpp:3004
+#: launcher.cpp:3005
 msgid "DIRECT3D 12"
 msgstr "DIRECT3D 12"
 
-#: launcher.cpp:3006
+#: launcher.cpp:3007
 msgid "INTERNAL: WINDOW"
 msgstr "INTERNAL: JENDELA"
 
-#: launcher.cpp:3007
+#: launcher.cpp:3008
 msgid "%ls INTERNAL"
 msgstr "%ls INTERNAL"
 
 #. text
-#: launcher.cpp:3020
+#: launcher.cpp:3021
 msgid "NEW PRE-RELEASE"
 msgstr "PRA-RILIS BARU"
 
 #. text
-#: launcher.cpp:3020
+#: launcher.cpp:3021
 msgid "NEW RELEASE"
 msgstr "RILIS BARU"
 
-#: launcher.cpp:3025
+#: launcher.cpp:3026
 msgid "Checking %ls…"
 msgstr "Memeriksa %ls…"
 
-#: launcher.cpp:3027
+#: launcher.cpp:3028
 msgid "Unpacking %ls…"
 msgstr "Mengekstrak %ls…"
 
-#: launcher.cpp:3030
+#: launcher.cpp:3031
 msgid "Downloading %ls: %lld%%"
 msgstr "Mengunduh %ls: %lld%%"
 
-#: launcher.cpp:3032
+#: launcher.cpp:3033
 msgid "Downloading %ls…"
 msgstr "Mengunduh %ls…"
 
 #. w_button
-#: launcher.cpp:3034 launcher.cpp:3079 launcher.cpp:3153 launcher.cpp:3196
+#: launcher.cpp:3035 launcher.cpp:3080 launcher.cpp:3156 launcher.cpp:3199
 msgid "Stop"
 msgstr "Hentikan"
 
-#: launcher.cpp:3040
+#: launcher.cpp:3041
 msgid "%ls is out"
 msgstr "%ls telah dirilis"
 
-#: launcher.cpp:3042
+#: launcher.cpp:3043
 msgid "Update"
 msgstr "Perbarui"
 
-#: launcher.cpp:3042
+#: launcher.cpp:3043
 msgid "Download"
 msgstr "Unduh"
 
 #. w_card
-#: launcher.cpp:3058
+#: launcher.cpp:3059
 msgid "READY CHECK"
 msgstr "CEK KESIAPAN"
 
 #. check_line
-#: launcher.cpp:3061
+#: launcher.cpp:3062
 msgid "Looking for the game…"
 msgstr "Mencari game…"
 
 #. w_button
-#: launcher.cpp:3084
+#: launcher.cpp:3085
 msgid "Log"
 msgstr "Log"
 
 #. w_button
-#: launcher.cpp:3085 launcher.cpp:3343
+#: launcher.cpp:3086 launcher.cpp:3346
 msgid "Try again"
 msgstr "Coba lagi"
 
 #. w_button
-#: launcher.cpp:3085 launcher.cpp:3160
+#: launcher.cpp:3086 launcher.cpp:3163
 msgid "Build"
 msgstr "Kompilasi"
 
 #. check_line
-#: launcher.cpp:3090
+#: launcher.cpp:3091
 msgid "Not decrypted yet (System tab)"
 msgstr "Belum didekripsi (tab Sistem)"
 
-#: launcher.cpp:3091
+#: launcher.cpp:3092
 msgid "Game files missing (System tab)"
 msgstr "File game hilang (tab Sistem)"
 
-#: launcher.cpp:3092
+#: launcher.cpp:3093
 msgid "Wrong game files (System tab)"
 msgstr "File game salah (tab Sistem)"
 
 #. check_line
-#: launcher.cpp:3093
+#: launcher.cpp:3094
 msgid "Not version 1.12 (System tab)"
 msgstr "Bukan versi 1.12 (tab Sistem)"
 
 #. check_line, toast_bad
-#: launcher.cpp:3094 launcher.cpp:4435
+#: launcher.cpp:3095 launcher.cpp:4438
 msgid "Game not found"
 msgstr "Game tidak ditemukan"
 
 #. w_button
-#: launcher.cpp:3095
+#: launcher.cpp:3096
 msgid "Find game"
 msgstr "Cari game"
 
 #. check_line
-#: launcher.cpp:3097
+#: launcher.cpp:3098
 msgid "Game found, but not version 1.12"
 msgstr "Game ditemukan, tetapi bukan versi 1.12"
 
 #. check_line
-#: launcher.cpp:3098
+#: launcher.cpp:3099
 msgid "Game found, but another GOWA.elf"
 msgstr "Game ditemukan, tetapi GOWA.elf-nya berbeda"
 
 #. check_line
-#: launcher.cpp:3100
+#: launcher.cpp:3101
+msgid "A game file was changed (System tab)"
+msgstr "Ada file game yang diubah (tab Sistem)"
+
+#. check_line
+#: launcher.cpp:3103
 msgid "Game found, without its extra films (System tab)"
 msgstr "Game ditemukan, tanpa film ekstranya (tab Sistem)"
 
-#: launcher.cpp:3103
+#: launcher.cpp:3106
 msgid "Game found: %ls %ls"
 msgstr "Game ditemukan: %ls %ls"
 
-#: launcher.cpp:3109
+#: launcher.cpp:3112
 msgid "Saves: %d profile"
 msgstr "Simpanan: %d profil"
 
-#: launcher.cpp:3109
+#: launcher.cpp:3112
 msgid "Saves: %d profiles"
 msgstr "Simpanan: %d profil"
 
-#: launcher.cpp:3110
+#: launcher.cpp:3113
 msgid "No saves yet: a new game makes one"
 msgstr "Belum ada simpanan: game baru akan membuatnya"
 
-#: launcher.cpp:3116
+#: launcher.cpp:3119
 msgid "Graphics: %ls"
 msgstr "Grafis: %ls"
 
-#: launcher.cpp:3116
+#: launcher.cpp:3119
 msgid "no Direct3D adapter found"
 msgstr "adapter Direct3D tidak ditemukan"
 
-#: launcher.cpp:3124
+#: launcher.cpp:3127
 msgid "Game patches: %d of %d on"
 msgstr "Patch game: %d dari %d aktif"
 
 #. check_line
-#: launcher.cpp:3131
+#: launcher.cpp:3134
 msgid "Keyboard and mouse (Controls tab)"
 msgstr "Keyboard dan mouse (tab Kontrol)"
 
-#: launcher.cpp:3134
+#: launcher.cpp:3137
 msgid "Controller: %ls, and %d more"
 msgstr "Kontroler: %ls, dan %d lainnya"
 
-#: launcher.cpp:3135
+#: launcher.cpp:3138
 msgid "Controller: %ls"
 msgstr "Kontroler: %ls"
 
 #. check_line
-#: launcher.cpp:3140
+#: launcher.cpp:3143
 msgid "No controller found (Controls: controller only)"
 msgstr "Kontroler tidak ditemukan (Kontrol: hanya kontroler)"
 
 #. check_line
-#: launcher.cpp:3141
+#: launcher.cpp:3144
 msgid "No controller: keyboard and mouse"
 msgstr "Tanpa kontroler: keyboard dan mouse"
 
-#: launcher.cpp:3149
+#: launcher.cpp:3152
 msgid "Building pixel shaders: %ld%%"
 msgstr "Mengompilasi pixel shader: %ld%%"
 
-#: launcher.cpp:3151
+#: launcher.cpp:3154
 msgid "Building pixel shaders: reading the game"
 msgstr "Mengompilasi pixel shader: membaca game"
 
 #. check_line
-#: launcher.cpp:3155
+#: launcher.cpp:3158
 msgid "Pixel shaders compiled as you play"
 msgstr "Pixel shader dikompilasi sambil bermain"
 
 #. check_line
-#: launcher.cpp:3159
+#: launcher.cpp:3162
 msgid "Pixel shaders partly built"
 msgstr "Pixel shader baru sebagian dikompilasi"
 
 #. check_line
-#: launcher.cpp:3159
+#: launcher.cpp:3162
 msgid "Pixel shaders not built yet"
 msgstr "Pixel shader belum dikompilasi"
 
-#: launcher.cpp:3180
+#: launcher.cpp:3183
 msgid " + ANR FG%hs%hs"
 msgstr " + ANR FG%hs%hs"
 
-#: launcher.cpp:3185
+#: launcher.cpp:3188
 msgid " + FSR frames"
 msgstr " + frame FSR"
 
-#: launcher.cpp:3185
+#: launcher.cpp:3188
 msgid " + DLSS frames"
 msgstr " + frame DLSS"
 
-#: launcher.cpp:3185
+#: launcher.cpp:3188
 msgid " + Reflex"
 msgstr " + Reflex"
 
-#: launcher.cpp:3186
+#: launcher.cpp:3189
 msgid " + Anti-Lag 2"
 msgstr " + Anti-Lag 2"
 
-#: launcher.cpp:3191
+#: launcher.cpp:3194
 msgid "Downloading ANR FG %hs: %lld%%"
 msgstr "Mengunduh ANR FG %hs: %lld%%"
 
-#: launcher.cpp:3193
+#: launcher.cpp:3196
 msgid "Downloading ANR FG %hs"
 msgstr "Mengunduh ANR FG %hs"
 
 #. check_line
-#: launcher.cpp:3198
+#: launcher.cpp:3201
 msgid "ANR FG's files are not here yet"
 msgstr "File ANR FG belum ada"
 
 #. w_button
-#: launcher.cpp:3199
+#: launcher.cpp:3202
 msgid "Get ANR"
 msgstr "Unduh ANR"
 
 #. check_line
-#: launcher.cpp:3201
+#: launcher.cpp:3204
 msgid "DLSS needs an RTX card: AMD FSR instead"
 msgstr "DLSS butuh kartu RTX: memakai AMD FSR"
 
 #. check_line
-#: launcher.cpp:3202
+#: launcher.cpp:3205
 msgid "DLSS frame generation needs an RTX 40 or newer: off"
 msgstr "Frame generation DLSS butuh RTX 40 atau lebih baru: nonaktif"
 
-#: launcher.cpp:3206
+#: launcher.cpp:3209
 msgid "Downloading DLSS %hs: %lld%%"
 msgstr "Mengunduh DLSS %hs: %lld%%"
 
-#: launcher.cpp:3208
+#: launcher.cpp:3211
 msgid "Downloading DLSS %hs"
 msgstr "Mengunduh DLSS %hs"
 
 #. check_line
-#: launcher.cpp:3213
+#: launcher.cpp:3216
 msgid "DLSS frame generation's DLL is not here yet"
 msgstr "DLL frame generation DLSS belum ada"
 
 #. check_line
-#: launcher.cpp:3214
+#: launcher.cpp:3217
 msgid "DLSS's DLL is not here yet"
 msgstr "DLL DLSS belum ada"
 
 #. w_button
-#: launcher.cpp:3215
+#: launcher.cpp:3218
 msgid "Get DLSS"
 msgstr "Unduh DLSS"
 
-#: launcher.cpp:3217
+#: launcher.cpp:3220
 msgid "Upscaling: NVIDIA DLSS (beta)%ls"
 msgstr "Upscaling: NVIDIA DLSS (beta)%ls"
 
-#: launcher.cpp:3220
+#: launcher.cpp:3223
 msgid "Scaling: %ls%ls"
 msgstr "Penskalaan: %ls%ls"
 
-#: launcher.cpp:3226 launcher.cpp:3227
+#: launcher.cpp:3229 launcher.cpp:3230
 msgid "Upscaling: AMD FSR %ls%ls"
 msgstr "Upscaling: AMD FSR %ls%ls"
 
-#: launcher.cpp:3228
+#: launcher.cpp:3231
 msgid "Upscaling: AMD FSR%ls"
 msgstr "Upscaling: AMD FSR%ls"
 
-#: launcher.cpp:3228
+#: launcher.cpp:3231
 msgid ", the newest the card has"
 msgstr ", versi terbaru yang dimiliki kartu"
 
 #. text
-#: launcher.cpp:3233
+#: launcher.cpp:3236
 msgid "GAME FOLDER"
 msgstr "FOLDER GAME"
 
 #. text
-#: launcher.cpp:3235
+#: launcher.cpp:3238
 msgid "SETTINGS FILE"
 msgstr "FILE PENGATURAN"
 
 #. w_card
-#: launcher.cpp:3241
+#: launcher.cpp:3244
 msgid "YOUR SETUP"
 msgstr "PENGATURAN ANDA"
 
 #. text
-#: launcher.cpp:3253
+#: launcher.cpp:3256
 msgid "Your own mix of game patches and graphics settings."
 msgstr "Campuran patch game dan pengaturan grafis pilihan Anda sendiri."
 
 #. text
-#: launcher.cpp:3274
+#: launcher.cpp:3277
 msgid "Frame rate on screen"
 msgstr "Frame rate di layar"
 
-#: launcher.cpp:3282
+#: launcher.cpp:3285
 msgid "Auto · looking for players"
 msgstr "Otomatis · mencari pemain"
 
-#: launcher.cpp:3283
+#: launcher.cpp:3286
 msgid "Auto · %d online"
 msgstr "Otomatis · %d online"
 
-#: launcher.cpp:3283
+#: launcher.cpp:3286
 msgid "Auto · starting"
 msgstr "Otomatis · memulai"
 
-#: launcher.cpp:3284
+#: launcher.cpp:3287
 msgid "Auto · did not start"
 msgstr "Otomatis · gagal dimulai"
 
 #. text
-#: launcher.cpp:3310
+#: launcher.cpp:3313
 msgid "Game folder"
 msgstr "Folder game"
 
 #. w_button
-#: launcher.cpp:3311
+#: launcher.cpp:3314
 msgid "Browse…"
 msgstr "Telusuri…"
 
 #. w_button
-#: launcher.cpp:3312
+#: launcher.cpp:3315
 msgid "Auto detect"
 msgstr "Deteksi otomatis"
 
-#: launcher.cpp:3317
+#: launcher.cpp:3320
 msgid "Searching: %ls"
 msgstr "Mencari: %ls"
 
-#: launcher.cpp:3342
+#: launcher.cpp:3345
 msgid "Choose rpcs3.exe…"
 msgstr "Pilih rpcs3.exe…"
 
-#: launcher.cpp:3342
+#: launcher.cpp:3345
 msgid "Download RPCS3"
 msgstr "Unduh RPCS3"
 
-#: launcher.cpp:3342
+#: launcher.cpp:3345
 msgid "Choose .rap…"
 msgstr "Pilih .rap…"
 
-#: launcher.cpp:3342
+#: launcher.cpp:3345
 msgid "Choose GOWA.elf…"
 msgstr "Pilih GOWA.elf…"
 
-#: launcher.cpp:3452
+#: launcher.cpp:3455
 msgid "Won %ls"
 msgstr "Diraih %ls"
 
-#: launcher.cpp:3453
+#: launcher.cpp:3456
 msgid "Won"
 msgstr "Diraih"
 
 #. text
-#: launcher.cpp:3462
+#: launcher.cpp:3465
 msgid "The trophies come from the game's own files: once the game is found (System tab), they show here."
 msgstr "Trofi diambil dari file game itu sendiri: begitu game ditemukan (tab Sistem), trofi tampil di sini."
 
-#: launcher.cpp:3466
+#: launcher.cpp:3469
 msgid "Platinum"
 msgstr "Platinum"
 
-#: launcher.cpp:3466
+#: launcher.cpp:3469
 msgid "Gold"
 msgstr "Emas"
 
-#: launcher.cpp:3466
+#: launcher.cpp:3469
 msgid "Silver"
 msgstr "Perak"
 
-#: launcher.cpp:3466
+#: launcher.cpp:3469
 msgid "Bronze"
 msgstr "Perunggu"
 
-#: launcher.cpp:3480
+#: launcher.cpp:3483
 msgid "%d of %d won  ·  %d%%"
 msgstr "%d dari %d diraih  ·  %d%%"
 
 #. text
-#: launcher.cpp:3508
+#: launcher.cpp:3511
 msgid "Hidden trophy"
 msgstr "Trofi tersembunyi"
 
 #. text
-#: launcher.cpp:3509
+#: launcher.cpp:3512
 msgid "What it is for shows once it is won."
 msgstr "Syaratnya tampil setelah trofi diraih."
 
 #. text
-#: launcher.cpp:3510
+#: launcher.cpp:3513
 msgid "Won in the multiplayer, which this port does not have. The platinum does without it."
 msgstr "Diraih di multiplayer, yang tidak ada di port ini. Platinum bisa didapat tanpanya."
 
-#: launcher.cpp:3516
+#: launcher.cpp:3519
 msgid "Not in this port"
 msgstr "Tidak ada di port ini"
 
-#: launcher.cpp:3516
+#: launcher.cpp:3519
 msgid "Not won yet"
 msgstr "Belum diraih"
 
 #. toast_bad
-#: launcher.cpp:3589
+#: launcher.cpp:3592
 msgid "The mods folder could not be made"
 msgstr "Folder mods tidak bisa dibuat"
 
 #. text
-#: launcher.cpp:3633
+#: launcher.cpp:3636
 msgid "Mods folder"
 msgstr "Folder mods"
 
 #. w_button
-#: launcher.cpp:3635
+#: launcher.cpp:3638
 msgid "Open folder…"
 msgstr "Buka folder…"
 
 #. text
-#: launcher.cpp:3640
+#: launcher.cpp:3643
 msgid "No mods yet. Put a mod's folder or its .zip into the mods folder: it shows here, switched on."
 msgstr "Belum ada mod. Taruh folder mod atau file .zip-nya ke folder mods: mod akan tampil di sini, dalam keadaan aktif."
 
-#: launcher.cpp:3656
+#: launcher.cpp:3659
 msgid "by "
 msgstr "oleh "
 
-#: launcher.cpp:3656
+#: launcher.cpp:3659
 msgid "  ·  by "
 msgstr "  ·  oleh "
 
-#: launcher.cpp:3672
+#: launcher.cpp:3675
 msgid "Not read: %ls"
 msgstr "Tidak terbaca: %ls"
 
-#: launcher.cpp:3675
+#: launcher.cpp:3678
 msgid "%d file"
 msgstr "%d file"
 
-#: launcher.cpp:3675
+#: launcher.cpp:3678
 msgid "%d files"
 msgstr "%d file"
 
-#: launcher.cpp:3679
+#: launcher.cpp:3682
 msgid "%d of them from %ls, above"
 msgstr "%d di antaranya dari %ls, di atas"
 
-#: launcher.cpp:3690
+#: launcher.cpp:3693
 msgid "archive: %d file"
 msgstr "archive: %d file"
 
-#: launcher.cpp:3690
+#: launcher.cpp:3693
 msgid "archive: %d files"
 msgstr "archive: %d file"
 
-#: launcher.cpp:3693
+#: launcher.cpp:3696
 msgid "text: %d file"
 msgstr "text: %d file"
 
-#: launcher.cpp:3693
+#: launcher.cpp:3696
 msgid "text: %d files"
 msgstr "text: %d file"
 
-#: launcher.cpp:3694
+#: launcher.cpp:3697
 msgid ", packed when the game starts"
 msgstr ", dikemas saat game dimulai"
 
-#: launcher.cpp:3698
+#: launcher.cpp:3701
 msgid "textures: %d picture"
 msgstr "textures: %d gambar"
 
-#: launcher.cpp:3698
+#: launcher.cpp:3701
 msgid "textures: %d pictures"
 msgstr "textures: %d gambar"
 
-#: launcher.cpp:3699
+#: launcher.cpp:3702
 msgid ", %d more by aliases.txt"
 msgstr ", %d lagi lewat aliases.txt"
 
-#: launcher.cpp:3701
+#: launcher.cpp:3704
 msgid "not read by this build yet:"
 msgstr "belum dibaca versi ini:"
 
-#: launcher.cpp:3722
+#: launcher.cpp:3725
 msgid "At the last start the mods' archive and text were not packed: %ls"
 msgstr "Saat terakhir dimulai, archive dan text dari mod tidak dikemas: %ls"
 
 #. text
-#: launcher.cpp:3728
+#: launcher.cpp:3731
 msgid "The first one in the list wins where two mods have the same file. Mods are files alone: the game's folder is never changed."
 msgstr "Bila dua mod punya file yang sama, yang paling atas di daftar yang dipakai. Mod hanyalah file: folder game tidak pernah diubah."
 
 #. text
-#: launcher.cpp:3730
+#: launcher.cpp:3733
 msgid "Use mods is off: the game starts without any of them."
 msgstr "Gunakan mod sedang nonaktif: game dimulai tanpa mod apa pun."
 
-#: launcher.cpp:3751
+#: launcher.cpp:3754
 msgid "other players can reach it"
 msgstr "pemain lain bisa menjangkaunya"
 
-#: launcher.cpp:3752
+#: launcher.cpp:3755
 msgid "others reach it once introduced"
 msgstr "pemain lain bisa menjangkaunya setelah diperkenalkan"
 
-#: launcher.cpp:3753
+#: launcher.cpp:3756
 msgid "others reach it only through another node"
 msgstr "pemain lain hanya bisa menjangkaunya lewat node lain"
 
-#: launcher.cpp:3754
+#: launcher.cpp:3757
 msgid "how others reach it is not known yet"
 msgstr "belum diketahui cara pemain lain menjangkaunya"
 
-#: launcher.cpp:3755
+#: launcher.cpp:3758
 msgid "Your node is on: %ls."
 msgstr "Node Anda aktif: %ls."
 
-#: launcher.cpp:3756
+#: launcher.cpp:3759
 msgid "Your node is starting…"
 msgstr "Node Anda sedang dimulai…"
 
-#: launcher.cpp:3757
+#: launcher.cpp:3760
 msgid "Your node did not start: %ls"
 msgstr "Node Anda gagal dimulai: %ls"
 
-#: launcher.cpp:3758
+#: launcher.cpp:3761
 msgid "Your node starts once your online ID is set."
 msgstr "Node Anda dimulai setelah ID online Anda diatur."
 
-#: launcher.cpp:3761
+#: launcher.cpp:3764
 msgid "Auto finds the other players through the BitTorrent DHT and on this PC's network: anyone who looks for Ascension-R players there can see this PC's address while this window or the game is open on Auto. Windows may ask to let Python through: allow it."
 msgstr "Otomatis mencari pemain lain lewat DHT BitTorrent dan di jaringan PC ini: siapa pun yang mencari pemain Ascension-R di sana bisa melihat alamat PC ini selama jendela ini atau game terbuka dengan Otomatis. Windows mungkin meminta izin untuk Python: izinkan."
 
-#: launcher.cpp:3771
+#: launcher.cpp:3774
 msgid "Players on this PC's network join at %ls. From the internet: forward TCP 10070 and 10012 and TCP and UDP 36101 to this PC on its router and give them its internet address, or have everyone join one virtual network (Tailscale, ZeroTier, Radmin VPN) and give its address. Windows may ask to let Python through: allow it."
 msgstr "Pemain di jaringan PC ini bergabung di %ls. Dari internet: teruskan (forward) TCP 10070 dan 10012 serta TCP dan UDP 36101 ke PC ini di router-nya lalu berikan alamat internetnya kepada mereka, atau ajak semua orang bergabung ke satu jaringan virtual (Tailscale, ZeroTier, Radmin VPN) dan berikan alamat PC ini di sana. Windows mungkin meminta izin untuk Python: izinkan."
 
-#: launcher.cpp:3774
+#: launcher.cpp:3777
 msgid "this PC's address"
 msgstr "alamat PC ini"
 
-#: launcher.cpp:3778
+#: launcher.cpp:3781
 msgid "The players you play with see your PC's address. Nothing goes to Sony's servers."
 msgstr "Pemain yang bermain dengan Anda bisa melihat alamat PC Anda. Tidak ada yang dikirim ke server Sony."
 
-#: launcher.cpp:3814
+#: launcher.cpp:3817
 msgid "ONLINE NOW: %d"
 msgstr "ONLINE SEKARANG: %d"
 
 #. text
-#: launcher.cpp:3818
+#: launcher.cpp:3821
 msgid "No other player yet. Players show up here while their launcher or game runs on Auto."
 msgstr "Belum ada pemain lain. Pemain muncul di sini selama launcher atau game mereka berjalan dengan Otomatis."
 
-#: launcher.cpp:3827
+#: launcher.cpp:3830
 msgid " · through another node"
 msgstr " · lewat node lain"
 
-#: launcher.cpp:3828
+#: launcher.cpp:3831
 msgid " · heard of from another node"
 msgstr " · diketahui dari node lain"
 
-#: launcher.cpp:3833
+#: launcher.cpp:3836
 msgid "and %d more"
 msgstr "dan %d lainnya"
 
-#: launcher.cpp:3857
+#: launcher.cpp:3860
 msgid "Which key or mouse button plays each PS3 button."
 msgstr "Tombol keyboard atau mouse untuk tiap tombol PS3."
 
 #. w_label
-#: launcher.cpp:3904
+#: launcher.cpp:3907
 msgid "Keyboard keys"
 msgstr "Tombol keyboard"
 
 #. w_button
-#: launcher.cpp:3905
+#: launcher.cpp:3908
 msgid "Edit keys…"
 msgstr "Ubah tombol…"
 
 #. text
-#: launcher.cpp:3913
+#: launcher.cpp:3916
 msgid "Off: drawn as on the PS3. The game reads these when it starts."
 msgstr "Nonaktif: digambar seperti di PS3. Game membacanya saat dimulai."
 
-#: launcher.cpp:3956
+#: launcher.cpp:3959
 msgid "no AA"
 msgstr "tanpa AA"
 
-#: launcher.cpp:3958
+#: launcher.cpp:3961
 msgid "frame generation"
 msgstr "frame generation"
 
-#: launcher.cpp:3958
+#: launcher.cpp:3961
 msgid "ANR FG"
 msgstr "ANR FG"
 
-#: launcher.cpp:3959
+#: launcher.cpp:3962
 msgid "no cap"
 msgstr "tanpa batas"
 
 #. w_button
-#: launcher.cpp:3969
+#: launcher.cpp:3972
 msgid "PLAY"
 msgstr "MAINKAN"
 
-#: launcher.cpp:3970
+#: launcher.cpp:3973
 msgid "QUIT"
 msgstr "KELUAR"
 
-#: launcher.cpp:3970
+#: launcher.cpp:3973
 msgid "SAVE"
 msgstr "SIMPAN"
 
 #. text_w, w_button
-#: launcher.cpp:3970 launcher.cpp:4076 launcher.cpp:4077
+#: launcher.cpp:3973 launcher.cpp:4079 launcher.cpp:4080
 msgid "DEFAULTS"
 msgstr "BAWAAN"
 
-#: launcher.cpp:3995
+#: launcher.cpp:3998
 msgid "%ls preset"
 msgstr "Preset %ls"
 
-#: launcher.cpp:3996
+#: launcher.cpp:3999
 msgid "Custom setup"
 msgstr "Pengaturan kustom"
 
 #. text, glow_text
-#: launcher.cpp:4049 launcher.cpp:4050
+#: launcher.cpp:4052 launcher.cpp:4053
 msgid "KEYBOARD KEYS"
 msgstr "TOMBOL KEYBOARD"
 
 #. text
-#: launcher.cpp:4051
+#: launcher.cpp:4054
 msgid "Click an action, then press a key or a mouse button. Backspace clears it, Esc gives up. Edit ascension-r.ini to give an action more than one key."
 msgstr "Klik sebuah aksi, lalu tekan tombol keyboard atau mouse. Backspace menghapusnya, Esc membatalkan. Edit ascension-r.ini untuk memberi satu aksi lebih dari satu tombol."
 
 #. text
-#: launcher.cpp:4070
+#: launcher.cpp:4073
 msgid "Press a key or button"
 msgstr "Tekan sebuah tombol"
 
 #. text
-#: launcher.cpp:4070
+#: launcher.cpp:4073
 msgid "(none)"
 msgstr "(tidak ada)"
 
 #. text_w, w_button
-#: launcher.cpp:4076 launcher.cpp:4079
+#: launcher.cpp:4079 launcher.cpp:4082
 msgid "CANCEL"
 msgstr "BATAL"
 
 #. w_button
-#: launcher.cpp:4078
+#: launcher.cpp:4081
 msgid "OK"
 msgstr "OK"
 
 #. toast
-#: launcher.cpp:4349
+#: launcher.cpp:4352
 msgid "Game ready"
 msgstr "Game siap"
 
 #. toast_bad
-#: launcher.cpp:4358
+#: launcher.cpp:4361
 msgid "Stopped"
 msgstr "Dihentikan"
 
 #. toast_bad
-#: launcher.cpp:4358 launcher.cpp:4380
+#: launcher.cpp:4361 launcher.cpp:4383
 msgid "The game could not be prepared"
 msgstr "Game tidak bisa disiapkan"
 
 #. pick_file
-#: launcher.cpp:4368
+#: launcher.cpp:4371
 msgid "Choose GOWA.elf"
 msgstr "Pilih GOWA.elf"
 
-#: launcher.cpp:4370
+#: launcher.cpp:4373
 msgid "Not GOWA.elf 1.12: decrypt GOWA.SELF of the update, not EBOOT.BIN"
 msgstr "Bukan GOWA.elf 1.12: dekripsi GOWA.SELF dari update, bukan EBOOT.BIN"
 
 #. toast_bad
-#: launcher.cpp:4371
+#: launcher.cpp:4374
 msgid "Not the game's GOWA.elf"
 msgstr "Bukan GOWA.elf game ini"
 
-#: launcher.cpp:4379
+#: launcher.cpp:4382
 msgid "Could not keep GOWA.elf"
 msgstr "GOWA.elf tidak bisa disimpan"
 
-#: launcher.cpp:4396
+#: launcher.cpp:4399
 msgid "another release"
 msgstr "rilis lain"
 
-#: launcher.cpp:4396
+#: launcher.cpp:4399
 msgid "not decrypted"
 msgstr "belum didekripsi"
 
-#: launcher.cpp:4396
+#: launcher.cpp:4399
 msgid "another build"
 msgstr "build lain"
 
 #. toast
-#: launcher.cpp:4405 launcher.cpp:4432
+#: launcher.cpp:4408 launcher.cpp:4435
 msgid "No better copy found"
 msgstr "Tidak ada salinan lebih baik"
 
 #. toast
-#: launcher.cpp:4409
+#: launcher.cpp:4412
 msgid "Game found"
 msgstr "Game ditemukan"
 
 #. toast
-#: launcher.cpp:4409
+#: launcher.cpp:4412
 msgid "Game folder set"
 msgstr "Folder game diatur"
 
 #. toast_bad
-#: launcher.cpp:4412 launcher.cpp:4427 launcher.cpp:5348
+#: launcher.cpp:4415 launcher.cpp:4430 launcher.cpp:5351
 msgid "The game's folder could not be set"
 msgstr "Folder game tidak bisa diatur"
 
-#: launcher.cpp:4414
+#: launcher.cpp:4417
 msgid "Found %ls in %ls. This port runs %ls 1.12"
 msgstr "Ditemukan %ls di %ls. Port ini menjalankan %ls 1.12"
 
 #. toast_bad
-#: launcher.cpp:4415
+#: launcher.cpp:4418
 msgid "Another release of the game"
 msgstr "Rilis game yang berbeda"
 
 #. toast_bad
-#: launcher.cpp:4420
+#: launcher.cpp:4423
 msgid "The disc is an ISO"
 msgstr "Disknya berupa ISO"
 
 #. toast_bad
-#: launcher.cpp:4420
+#: launcher.cpp:4423
 msgid "Found the update, not the disc"
 msgstr "Pembaruan ditemukan, disknya tidak"
 
 #. toast_bad
-#: launcher.cpp:4424
+#: launcher.cpp:4427
 msgid "Found the disc, not its update"
 msgstr "Disk ditemukan, pembaruannya tidak"
 
 #. toast_bad
-#: launcher.cpp:4425
+#: launcher.cpp:4428
 msgid "The disc's files are encrypted"
 msgstr "File disk terenkripsi"
 
 #. toast_bad
-#: launcher.cpp:4426
+#: launcher.cpp:4429
 msgid "Found the game, but not all of it"
 msgstr "Game ditemukan, tetapi tidak lengkap"
 
 #. toast_bad
-#: launcher.cpp:4426
+#: launcher.cpp:4429
 msgid "Found the game, but not 1.12's files"
 msgstr "Game ditemukan, tetapi bukan file 1.12"
 
-#: launcher.cpp:4429
+#: launcher.cpp:4432
 msgid "No game in %ls"
 msgstr "Tidak ada game di %ls"
 
 #. toast_bad
-#: launcher.cpp:4430
+#: launcher.cpp:4433
 msgid "No game in that folder"
 msgstr "Tidak ada game di folder itu"
 
-#: launcher.cpp:4434
+#: launcher.cpp:4437
 msgid "Not found on this PC. Browse to its folder (%ls)"
 msgstr "Tidak ditemukan di PC ini. Pilih foldernya lewat Telusuri (%ls)"
 
 #. toast_bad
-#: launcher.cpp:4445 launcher.cpp:4557
+#: launcher.cpp:4448 launcher.cpp:4560
 msgid "No shader cache in the settings"
 msgstr "Tidak ada cache shader di pengaturan"
 
 #. toast
-#: launcher.cpp:4473
+#: launcher.cpp:4476
 msgid "No compiled shaders to clear"
 msgstr "Tidak ada shader terkompilasi untuk dihapus"
 
-#: launcher.cpp:4477
+#: launcher.cpp:4480
 msgid "Move %.0f MB of compiled shaders to the Recycle Bin?\n\nThe next start builds the vertex shaders first; the rest come as the game reaches them."
 msgstr "Pindahkan %.0f MB shader terkompilasi ke Keranjang Sampah?\n\nSaat game dijalankan berikutnya, vertex shader dikompilasi lebih dulu; sisanya menyusul saat game mencapainya."
 
 #. toast_bad
-#: launcher.cpp:4486
+#: launcher.cpp:4489
 msgid "Not cleared: is the game running?"
 msgstr "Tidak terhapus: apakah game sedang berjalan?"
 
 #. toast
-#: launcher.cpp:4487
+#: launcher.cpp:4490
 msgid "Shaders cleared"
 msgstr "Shader dihapus"
 
-#: launcher.cpp:4538
+#: launcher.cpp:4541
 msgid "Pixel shaders built: %u new, %u kept from before%s"
 msgstr "Pixel shader dikompilasi: %u baru, %u dari sebelumnya%s"
 
-#: launcher.cpp:4538
+#: launcher.cpp:4541
 msgid ", some failed"
 msgstr ", sebagian gagal"
 
-#: launcher.cpp:4542
+#: launcher.cpp:4545
 msgid "Shaders not built: %s"
 msgstr "Shader tidak dikompilasi: %s"
 
 #. toast
-#: launcher.cpp:4545
+#: launcher.cpp:4548
 msgid "Building shaders stopped"
 msgstr "Kompilasi shader dihentikan"
 
 #. toast_bad
-#: launcher.cpp:4586 launcher.cpp:4609
+#: launcher.cpp:4589 launcher.cpp:4612
 msgid "Could not start building shaders"
 msgstr "Tidak bisa memulai kompilasi shader"
 
-#: launcher.cpp:4687
+#: launcher.cpp:4690
 msgid "it stopped (%lu)%ls"
 msgstr "berhenti (%lu)%ls"
 
 #. toast_bad
-#: launcher.cpp:4707
+#: launcher.cpp:4710
 msgid "No Kit folder beside the program"
 msgstr "Tidak ada folder Kit di samping program"
 
 #. toast_bad
-#: launcher.cpp:4750 launcher.cpp:4773 launcher.cpp:4793
+#: launcher.cpp:4753 launcher.cpp:4776 launcher.cpp:4796
 msgid "Could not start the build"
 msgstr "Tidak bisa memulai kompilasi"
 
 #. toast
-#: launcher.cpp:4798
+#: launcher.cpp:4801
 msgid "Building the game's code: about 25 minutes"
 msgstr "Mengompilasi kode game: sekitar 25 menit"
 
 #. toast
-#: launcher.cpp:4798
+#: launcher.cpp:4801
 msgid "Building the game's code: about 10 minutes"
 msgstr "Mengompilasi kode game: sekitar 10 menit"
 
 #. toast
-#: launcher.cpp:4825
+#: launcher.cpp:4828
 msgid "The game's code is built"
 msgstr "Kode game selesai dikompilasi"
 
 #. toast
-#: launcher.cpp:4826
+#: launcher.cpp:4829
 msgid "Stopped: Build goes on from there"
 msgstr "Dihentikan: Kompilasi melanjutkan dari situ"
 
 #. toast_bad
-#: launcher.cpp:4827
+#: launcher.cpp:4830
 msgid "The game's code could not be built"
 msgstr "Kode game tidak bisa dikompilasi"
 
 #. toast_bad
-#: launcher.cpp:4840
+#: launcher.cpp:4843
 msgid "The game's code was damaged: building it again"
 msgstr "Kode game rusak: sedang dikompilasi ulang"
 
 #. toast_bad
-#: launcher.cpp:4842
+#: launcher.cpp:4845
 msgid "The game's code could not be loaded"
 msgstr "Kode game tidak bisa dimuat"
 
 #. toast_bad
-#: launcher.cpp:4865
+#: launcher.cpp:4868
 msgid "No build log yet"
 msgstr "Belum ada log kompilasi"
 
-#: launcher.cpp:4891
+#: launcher.cpp:4894
 msgid "The report is a zip file for you to attach to an issue on GitHub. The game sends nothing by itself.\n\nIt holds the logs of your last sessions, your button presses and the files the game opened in them, your settings, the log of building the game's code, this PC's hardware and driver versions, and Windows' records of crashes of this game.\n\nFolder paths and your Windows name are hidden. No game files are in it."
 msgstr "Laporan ini berupa file zip untuk Anda lampirkan ke sebuah issue di GitHub. Game tidak mengirim apa pun sendiri.\n\nIsinya: log sesi terakhir Anda, tombol yang Anda tekan dan file yang dibuka game di sesi itu, pengaturan Anda, log kompilasi kode game, hardware PC ini dan versi driver-nya, serta catatan Windows tentang crash game ini.\n\nJalur folder dan nama Windows Anda disembunyikan. Tidak ada file game di dalamnya."
 
-#: launcher.cpp:4898
+#: launcher.cpp:4901
 msgid "The report is a zip file for you to attach to an issue on GitHub. The game sends nothing by itself.\n\nIt holds the logs of your last sessions, your button presses and the files the game opened in them, your settings, this PC's hardware and driver versions, and Windows' records of crashes of this game.\n\nFolder paths and your Windows name are hidden. No game files are in it."
 msgstr "Laporan ini berupa file zip untuk Anda lampirkan ke sebuah issue di GitHub. Game tidak mengirim apa pun sendiri.\n\nIsinya: log sesi terakhir Anda, tombol yang Anda tekan dan file yang dibuka game di sesi itu, pengaturan Anda, hardware PC ini dan versi driver-nya, serta catatan Windows tentang crash game ini.\n\nJalur folder dan nama Windows Anda disembunyikan. Tidak ada file game di dalamnya."
 
-#: launcher.cpp:4906
+#: launcher.cpp:4909
 msgid "Make the report"
 msgstr "Buat laporan"
 
-#: launcher.cpp:4914
+#: launcher.cpp:4917
 msgid "Make a problem report?"
 msgstr "Buat laporan masalah?"
 
-#: launcher.cpp:4916
+#: launcher.cpp:4919
 msgid "Include my saves, so the problem can be loaded where it happened"
 msgstr "Sertakan simpanan saya, agar masalahnya bisa dimuat di tempat terjadinya"
 
 #. toast_bad
-#: launcher.cpp:4930
+#: launcher.cpp:4933
 msgid "Could not make the report"
 msgstr "Tidak bisa membuat laporan"
 
-#: launcher.cpp:4936
+#: launcher.cpp:4939
 msgid "%ls\n\nAttach it to a new issue and say what happened and where you were in the game."
 msgstr "%ls\n\nLampirkan ke issue baru, lalu jelaskan apa yang terjadi dan di mana Anda berada dalam game."
 
-#: launcher.cpp:4939
+#: launcher.cpp:4942
 msgid "Open GitHub"
 msgstr "Buka GitHub"
 
-#: launcher.cpp:4939
+#: launcher.cpp:4942
 msgid "Show the file"
 msgstr "Tampilkan file"
 
-#: launcher.cpp:4947
+#: launcher.cpp:4950
 msgid "The report is ready"
 msgstr "Laporan sudah siap"
 
-#: launcher.cpp:4974
+#: launcher.cpp:4977
 msgid "The GPU stopped behind frame generation's swap chain (AMD FSR), which has happened at the start of the game on some PCs. Turning it off keeps everything else, FSR's scaling too. You can turn it on again in the Graphics tab."
 msgstr "GPU berhenti di belakang swap chain frame generation (AMD FSR), hal yang pernah terjadi di awal game pada beberapa PC. Menonaktifkannya tetap mempertahankan semua yang lain, termasuk penskalaan FSR. Anda bisa mengaktifkannya lagi di tab Grafis."
 
-#: launcher.cpp:4980
+#: launcher.cpp:4983
 msgid "Turn frame generation off"
 msgstr "Nonaktifkan frame generation"
 
-#: launcher.cpp:4980
+#: launcher.cpp:4983
 msgid "Keep it on"
 msgstr "Biarkan aktif"
 
-#: launcher.cpp:4987
+#: launcher.cpp:4990
 msgid "The game froze in the last session, with frame generation on"
 msgstr "Game macet di sesi terakhir, dengan frame generation aktif"
 
-#: launcher.cpp:4994
+#: launcher.cpp:4997
 msgid "The game froze with frame generation on"
 msgstr "Game macet dengan frame generation aktif"
 
 #. toast
-#: launcher.cpp:5000
+#: launcher.cpp:5003
 msgid "Frame generation is off"
 msgstr "Frame generation dinonaktifkan"
 
 #. toast_bad
-#: launcher.cpp:5001
+#: launcher.cpp:5004
 msgid "Could not save the settings"
 msgstr "Tidak bisa menyimpan pengaturan"
 
-#: launcher.cpp:5013
+#: launcher.cpp:5016
 msgid "The last session crashed. Make a report of it?"
 msgstr "Sesi terakhir crash. Buat laporannya?"
 
-#: launcher.cpp:5014
+#: launcher.cpp:5017
 msgid "The last session lost the graphics device. Make a report of it?"
 msgstr "Sesi terakhir kehilangan perangkat grafis. Buat laporannya?"
 
-#: launcher.cpp:5015
+#: launcher.cpp:5018
 msgid "The game froze in the last session. Make a report of it?"
 msgstr "Game macet di sesi terakhir. Buat laporannya?"
 
-#: launcher.cpp:5016
+#: launcher.cpp:5019
 msgid "The game did not start in the last session. Make a report of it?"
 msgstr "Game tidak mulai di sesi terakhir. Buat laporannya?"
 
-#: launcher.cpp:5017
+#: launcher.cpp:5020
 msgid "The last session stopped without saying why. Make a report of it?"
 msgstr "Sesi terakhir berhenti tanpa menyebut alasannya. Buat laporannya?"
 
-#: launcher.cpp:5036
+#: launcher.cpp:5039
 msgid "The game's folder: %ls, or a folder it is under"
 msgstr "Folder game: %ls, atau folder yang menampungnya"
 
 #. snprintf
-#: launcher.cpp:5112
+#: launcher.cpp:5115
 msgid "no zip named"
 msgstr "tanpa nama zip"
 
 #. pick_file
-#: launcher.cpp:5126
+#: launcher.cpp:5129
 msgid "ANR FG's zip (anr-fg-...-addon.zip, or -full.zip)"
 msgstr "Zip ANR FG (anr-fg-...-addon.zip, atau -full.zip)"
 
 #. pick_file
-#: launcher.cpp:5126
+#: launcher.cpp:5129
 msgid "Zip files"
 msgstr "File zip"
 
 #. toast
-#: launcher.cpp:5128
+#: launcher.cpp:5131
 msgid "ANR FG is in place: the game uses it from the next start"
 msgstr "ANR FG terpasang: game memakainya saat dijalankan berikutnya"
 
-#: launcher.cpp:5129
+#: launcher.cpp:5132
 msgid "ANR FG: "
 msgstr "ANR FG: "
 
-#: launcher.cpp:5139
+#: launcher.cpp:5142
 msgid "ANR FG is Apex Neural Rendering's frame generation, by Apex Compute, in beta. It is not part of Ascension-R and has no licence of its own, so it is not in the download.\n\nAscension-R can download the newest release's addon zip (about 4 MB) from Apex Compute's own releases on GitHub (github.com/apex-compute/ANR), check it against the SHA-256 GitHub lists and Apex Compute's signature, and set it up in the anr folder beside the program. Nothing else is sent or installed."
 msgstr "ANR FG adalah frame generation Apex Neural Rendering, buatan Apex Compute, masih beta. ANR FG bukan bagian dari Ascension-R dan tidak punya lisensi sendiri, jadi tidak disertakan dalam unduhan.\n\nAscension-R bisa mengunduh zip addon dari rilis terbaru (sekitar 4 MB) dari halaman rilis Apex Compute sendiri di GitHub (github.com/apex-compute/ANR), memeriksanya dengan SHA-256 yang tercantum di GitHub dan tanda tangan Apex Compute, lalu memasangnya di folder anr di samping program. Tidak ada hal lain yang dikirim atau dipasang."
 
-#: launcher.cpp:5147 launcher.cpp:5199
+#: launcher.cpp:5150 launcher.cpp:5202
 msgid "Download and set up"
 msgstr "Unduh dan pasang"
 
-#: launcher.cpp:5147
+#: launcher.cpp:5150
 msgid "Choose a zip I have"
 msgstr "Pilih zip yang saya punya"
 
-#: launcher.cpp:5147 launcher.cpp:5199 launcher.cpp:5255
+#: launcher.cpp:5150 launcher.cpp:5202 launcher.cpp:5258
 msgid "Not now"
 msgstr "Nanti saja"
 
-#: launcher.cpp:5154 launcher.cpp:5161
+#: launcher.cpp:5157 launcher.cpp:5164
 msgid "Download ANR FG?"
 msgstr "Unduh ANR FG?"
 
-#: launcher.cpp:5183
+#: launcher.cpp:5186
 msgid "%ls%ls%ls %hs (%d MB)"
 msgstr "%ls%ls%ls %hs (%d MB)"
 
-#: launcher.cpp:5184
+#: launcher.cpp:5187
 msgid " and "
 msgstr " dan "
 
-#: launcher.cpp:5187
+#: launcher.cpp:5190
 msgid "%ls Its DLL is NVIDIA's, under NVIDIA's RTX SDK license, so it is not in the download.\n\nAscension-R can download %ls from NVIDIA's own DLSS repository on GitHub (github.com/NVIDIA/DLSS), check it against the SHA-256 Ascension-R keeps and NVIDIA's signature, and put it in the dlss folder beside the program. Nothing else is sent or installed."
 msgstr "%ls DLL-nya milik NVIDIA, di bawah lisensi RTX SDK NVIDIA, jadi tidak disertakan dalam unduhan.\n\nAscension-R bisa mengunduh %ls dari repositori DLSS milik NVIDIA sendiri di GitHub (github.com/NVIDIA/DLSS), memeriksanya dengan SHA-256 yang disimpan Ascension-R dan tanda tangan NVIDIA, lalu menaruhnya di folder dlss di samping program. Tidak ada hal lain yang dikirim atau dipasang."
 
-#: launcher.cpp:5191
+#: launcher.cpp:5194
 msgid "NVIDIA DLSS frame generation makes a frame between each two with NVIDIA's own model, on GeForce RTX 40 and newer cards."
 msgstr "Frame generation NVIDIA DLSS membuat satu frame di antara tiap dua frame dengan model milik NVIDIA sendiri, di kartu GeForce RTX 40 dan yang lebih baru."
 
-#: launcher.cpp:5193
+#: launcher.cpp:5196
 msgid "NVIDIA DLSS builds the picture with NVIDIA's own model on GeForce RTX and other NVIDIA RTX cards."
 msgstr "NVIDIA DLSS menyusun gambar dengan model milik NVIDIA sendiri di GeForce RTX dan kartu NVIDIA RTX lainnya."
 
-#: launcher.cpp:5204
+#: launcher.cpp:5207
 msgid "NVIDIA DLSS (beta)"
 msgstr "NVIDIA DLSS (beta)"
 
-#: launcher.cpp:5206 launcher.cpp:5213
+#: launcher.cpp:5209 launcher.cpp:5216
 msgid "Download NVIDIA DLSS?"
 msgstr "Unduh NVIDIA DLSS?"
 
 #. toast
-#: launcher.cpp:5228
+#: launcher.cpp:5231
 msgid "Wait for the game's code build to finish first"
 msgstr "Tunggu proses kompilasi kode game selesai dulu"
 
 #. toast
-#: launcher.cpp:5230
+#: launcher.cpp:5233
 msgid "Wait for the game setup to finish first"
 msgstr "Tunggu penyiapan game selesai dulu"
 
 #. toast
-#: launcher.cpp:5231
+#: launcher.cpp:5234
 msgid "Wait for the shader build to finish first"
 msgstr "Tunggu pembuatan shader selesai dulu"
 
 #. toast
-#: launcher.cpp:5232
+#: launcher.cpp:5235
 msgid "Wait for the current download to finish first"
 msgstr "Tunggu unduhan saat ini selesai dulu"
 
-#: launcher.cpp:5235
+#: launcher.cpp:5238
 msgid "Update to %ls?"
 msgstr "Perbarui ke %ls?"
 
-#: launcher.cpp:5238
+#: launcher.cpp:5241
 msgid "Ascension-R will download version %ls (%llu MB) from GitHub, check its SHA-256 against the release, and restart to install it.\n\nAfterwards the launcher rebuilds the game's code (about 10 minutes, or about 25 with Optimise for this PC). Your settings, saves, and mods are kept."
 msgstr "Ascension-R akan mengunduh versi %ls (%llu MB) dari GitHub, memeriksa SHA-256 terhadap rilis, lalu memulai ulang untuk memasangnya.\n\nSetelah itu, peluncur akan mengompilasi ulang kode game (sekitar 10 menit, atau sekitar 25 menit dengan Optimalkan untuk PC ini). Pengaturan, simpanan, dan mod Anda tetap disimpan."
 
-#: launcher.cpp:5245
+#: launcher.cpp:5248
 msgid "Ascension-R will download version %ls from GitHub, check its SHA-256 against the release, and restart to install it.\n\nAfterwards the launcher rebuilds the game's code (about 10 minutes, or about 25 with Optimise for this PC). Your settings, saves, and mods are kept."
 msgstr "Ascension-R akan mengunduh versi %ls dari GitHub, memeriksa SHA-256 terhadap rilis, lalu memulai ulang untuk memasangnya.\n\nSetelah itu, peluncur akan mengompilasi ulang kode game (sekitar 10 menit, atau sekitar 25 menit dengan Optimalkan untuk PC ini). Pengaturan, simpanan, dan mod Anda tetap disimpan."
 
-#: launcher.cpp:5253
+#: launcher.cpp:5256
 msgid "Update now"
 msgstr "Perbarui sekarang"
 
-#: launcher.cpp:5254
+#: launcher.cpp:5257
 msgid "Open release page"
 msgstr "Buka halaman rilis"
 
 #. toast_bad
-#: launcher.cpp:5279
+#: launcher.cpp:5282
 msgid "Could not start the update"
 msgstr "Tidak dapat memulai pembaruan"
 
-#: launcher.cpp:5283
+#: launcher.cpp:5286
 msgid "Downloading update %s"
 msgstr "Mengunduh pembaruan %s"
 
 #. toast
-#: launcher.cpp:5333
+#: launcher.cpp:5336
 msgid "The game's code is still being built"
 msgstr "Kode game masih dikompilasi"
 
 #. toast_bad
-#: launcher.cpp:5364
+#: launcher.cpp:5367
 msgid "Multiplayer could not start"
 msgstr "Multiplayer tidak bisa dimulai"
 
 #. toast
-#: launcher.cpp:5370 launcher.cpp:5777
+#: launcher.cpp:5373 launcher.cpp:5780
 msgid "Saved"
 msgstr "Tersimpan"
 
 #. pick_file
-#: launcher.cpp:5395
+#: launcher.cpp:5398
 msgid "Choose rpcs3.exe"
 msgstr "Pilih rpcs3.exe"
 
 #. toast
-#: launcher.cpp:5400
+#: launcher.cpp:5403
 msgid "Now choose the game's license file (.rap)"
 msgstr "Sekarang pilih file lisensi game (.rap)"
 
 #. pick_file
-#: launcher.cpp:5403
+#: launcher.cpp:5406
 msgid "The game's license file"
 msgstr "File lisensi game"
 
 #. pick_file
-#: launcher.cpp:5403
+#: launcher.cpp:5406
 msgid "License file (*.rap)"
 msgstr "File lisensi (*.rap)"
 
 #. toast
-#: launcher.cpp:5422
+#: launcher.cpp:5425
 msgid "Defaults back: Save or Play keeps them"
 msgstr "Bawaan dipulihkan: Simpan atau Mainkan akan menyimpannya"
 
-#: launcher.cpp:5838
+#: launcher.cpp:5841
 msgid "Multiplayer: cannot find gowa-host: is the address right?"
 msgstr "Multiplayer: gowa-host tidak ditemukan: apakah alamatnya benar?"
 
-#: launcher.cpp:5857
+#: launcher.cpp:5860
 msgid "Compiling the game's code"
 msgstr "Mengompilasi kode game"
 
-#: launcher.cpp:6079
+#: launcher.cpp:6082
 msgid "Could not start the updater: %ls"
 msgstr "Tidak dapat menjalankan pembaru: %ls"
 
 #. snprintf
-#: launcher.cpp:6088 launcher.cpp:6089
+#: launcher.cpp:6091 launcher.cpp:6092
 msgid "ANR FG is Windows only"
 msgstr "ANR FG hanya untuk Windows"
 
-#: game_find.cpp:464
+#: game_find.cpp:502
 msgid "%.1f GB"
 msgstr "%.1f GB"
 
-#: game_find.cpp:465
+#: game_find.cpp:503
 msgid "%.0f MB"
 msgstr "%.0f MB"
 
-#: game_find.cpp:466
+#: game_find.cpp:504
 msgid "%llu bytes"
 msgstr "%llu byte"
 
-#: game_find.cpp:475
+#: game_find.cpp:513
 msgid "Playable, but no behind-the-scenes films: %hs is missing"
 msgstr "Bisa dimainkan, tanpa film di balik layar: %hs tidak ada"
 
-#: game_find.cpp:477
+#: game_find.cpp:515
 msgid "Playable, but no behind-the-scenes films: %hs has %llu bytes, not %llu"
 msgstr "Bisa dimainkan, tanpa film di balik layar: %hs berukuran %llu byte, bukan %llu"
 
-#: game_find.cpp:480
+#: game_find.cpp:518
 msgid "Playable, but no behind-the-scenes films: %hs is broken (%llu bytes)"
 msgstr "Bisa dimainkan, tanpa film di balik layar: %hs rusak (%llu byte)"
 
-#: game_find.cpp:490
+#: game_find.cpp:525
+msgid "%hs is not the game's own (a mod or a repack): the game may stop at a black screen"
+msgstr "%hs bukan file asli game (mod atau hasil kemas ulang): game bisa berhenti di layar hitam"
+
+#: game_find.cpp:556
 msgid "The disc (%hs) without its update to 1.12: install the updates 1.04 to 1.12 in RPCS3 (File, Install Packages, in that order), then Auto detect"
 msgstr "Disk (%hs) tanpa pembaruan ke 1.12: pasang pembaruan 1.04 sampai 1.12 di RPCS3 (File, Install Packages, sesuai urutan), lalu Deteksi otomatis"
 
-#: game_find.cpp:494
+#: game_find.cpp:560
 msgid "The update of %hs is in %ls, but not its disc: Browse to the disc's folder (the one holding PS3_GAME)"
 msgstr "Pembaruan %hs ada di %ls, tetapi disknya tidak: pilih folder disk lewat Telusuri (folder yang berisi PS3_GAME)"
 
-#: game_find.cpp:498
+#: game_find.cpp:564
 msgid "RPCS3 has the disc as an ISO, %ls: open it (Mount), copy all of it into a folder, and Browse to that folder"
 msgstr "Disk di RPCS3 berupa ISO, %ls: buka (Pasang), salin seluruh isinya ke sebuah folder, lalu pilih folder itu lewat Telusuri"
 
-#: game_find.cpp:502
+#: game_find.cpp:568
 msgid "The disc's files in %ls are encrypted: a dump never decrypted. A decrypted copy is needed"
 msgstr "File disk di %ls terenkripsi: dump yang belum pernah didekripsi. Diperlukan salinan yang sudah didekripsi"
 
-#: game_find.cpp:510
+#: game_find.cpp:576
 msgid "Not every update is installed: %d file missing, %hs first. Install 1.04 to 1.12, in order"
 msgstr "Tidak semua pembaruan terpasang: %d file hilang, yang pertama %hs. Pasang 1.04 sampai 1.12, berurutan"
 
-#: game_find.cpp:511
+#: game_find.cpp:577
 msgid "Not every update is installed: %d files missing, %hs first. Install 1.04 to 1.12, in order"
 msgstr "Tidak semua pembaruan terpasang: %d file hilang, yang pertama %hs. Pasang 1.04 sampai 1.12, berurutan"
 
-#: game_find.cpp:514
+#: game_find.cpp:580
 msgid "Not every update is installed: %d file differs, %hs first. Install 1.04 to 1.12, in order"
 msgstr "Tidak semua pembaruan terpasang: %d file berbeda, yang pertama %hs. Pasang 1.04 sampai 1.12, berurutan"
 
-#: game_find.cpp:515
+#: game_find.cpp:581
 msgid "Not every update is installed: %d files differ, %hs first. Install 1.04 to 1.12, in order"
 msgstr "Tidak semua pembaruan terpasang: %d file berbeda, yang pertama %hs. Pasang 1.04 sampai 1.12, berurutan"
 
-#: game_find.cpp:520
+#: game_find.cpp:586
 msgid "Not the whole disc: %d of the game's %d files missing (%ls), %hs first. Copy all of the disc again"
 msgstr "Disk tidak lengkap: %d dari %d file game hilang (%ls), yang pertama %hs. Salin ulang seluruh disk"
 
-#: game_find.cpp:525
+#: game_find.cpp:591
 msgid "Not the whole game: %d of its %d files missing (%ls), %hs first. Install the game again"
 msgstr "Game tidak lengkap: %d dari %d filenya hilang (%ls), yang pertama %hs. Pasang ulang game"
 
-#: game_find.cpp:528
+#: game_find.cpp:594
 msgid "Files not as the disc has them: %d, %hs first (%llu bytes, not %llu). Copy the disc again"
 msgstr "File yang berbeda dari disk: %d, yang pertama %hs (%llu byte, bukan %llu). Salin ulang disk"
 
-#: game_find.cpp:529
+#: game_find.cpp:595
 msgid "Files not as 1.12 has them: %d, %hs first (%llu bytes, not %llu). Install the game again"
 msgstr "File yang berbeda dari 1.12: %d, yang pertama %hs (%llu byte, bukan %llu). Pasang ulang game"
 
-#: game_find.cpp:532
+#: game_find.cpp:598
 msgid "%d of the disc's files is not as the disc has it, %hs first. Copy all of the disc again"
 msgstr "%d file disk tidak sama dengan yang ada di disk, yang pertama %hs. Salin ulang seluruh disk"
 
-#: game_find.cpp:533
+#: game_find.cpp:599
 msgid "%d of the disc's files are not as the disc has them, %hs first. Copy all of the disc again"
 msgstr "%d file disk tidak sama dengan yang ada di disk, yang pertama %hs. Salin ulang seluruh disk"
 
-#: game_find.cpp:536
+#: game_find.cpp:602
 msgid "%d of the game's files is not as version 1.12 has it, %hs first. Install the game again"
 msgstr "%d file game tidak sama dengan versi 1.12, yang pertama %hs. Pasang ulang game"
 
-#: game_find.cpp:537
+#: game_find.cpp:603
 msgid "%d of the game's files are not as version 1.12 has them, %hs first. Install the game again"
 msgstr "%d file game tidak sama dengan versi 1.12, yang pertama %hs. Pasang ulang game"
 
 #. say
-#: game_find.cpp:1140
+#: game_find.cpp:1206
 msgid "A file is in the way"
 msgstr "Ada file yang menghalangi"
 
 #. say
-#: game_find.cpp:1150
+#: game_find.cpp:1216
 msgid "A real folder with files is in the way"
 msgstr "Ada folder sungguhan berisi file yang menghalangi"
 
 #. say
-#: game_find.cpp:1169
+#: game_find.cpp:1235
 msgid "Not a folder"
 msgstr "Bukan folder"
 
 #. say
-#: game_find.cpp:1172
+#: game_find.cpp:1238
 msgid "A link cannot lead to a network folder"
 msgstr "Tautan tidak bisa mengarah ke folder jaringan"
 
 #. say
-#: game_find.cpp:1174 game_find.cpp:1179 game_find.cpp:1201
+#: game_find.cpp:1240 game_find.cpp:1245 game_find.cpp:1267
 msgid "Cannot make the link"
 msgstr "Tidak bisa membuat tautan"
 
 #. say
-#: game_find.cpp:1214
+#: game_find.cpp:1280
 msgid "Cannot replace the link"
 msgstr "Tidak bisa mengganti tautan"
 

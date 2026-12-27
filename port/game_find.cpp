@@ -80,7 +80,7 @@ static const TitleFiles k_title_files[] = {
 };
 #undef TITLE_FILES
 
-/* A title's list, or NULL for one with none (its files are not looked at). */
+/* A title's list, or NULL for one with none (archive_heads_check). */
 static const TitleFiles* title_files(const char* id)
 {
     for (const TitleFiles& t : k_title_files)
@@ -259,9 +259,10 @@ static unsigned long long be_n(const unsigned char* p, int n)
 }
 
 /* Where a PSARC's last file ends by its table of contents: the size of a whole one. 0: not an archive, or one cut
- * within its table. */
-static unsigned long long psarc_end(const wchar_t* path)
+ * within its table. table (may be NULL): the bytes up to that table's end. */
+static unsigned long long psarc_end(const wchar_t* path, unsigned long long* table)
 {
+    if (table) *table = 0;
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f == INVALID_HANDLE_VALUE) return 0;
@@ -277,6 +278,7 @@ static unsigned long long psarc_end(const wchar_t* path)
                 const unsigned char* z = t.data() + n * entry;
                 const unsigned long long blocks = (t.size() - n * entry) / w;
                 end = toc;
+                if (table) *table = toc;
                 for (unsigned long long i = 0; i < n && end; i++) {
                     const unsigned char* e = t.data() + i * entry;
                     unsigned long long left = be_n(e + 20, 5), at = be_n(e + 25, 5);
@@ -314,7 +316,7 @@ FilmState game_film_state(const wchar_t* dir, const char* title_id, int k, unsig
     if (!GetFileAttributesExW(p, GetFileExInfoStandard, &a) || (a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
         return FILM_MISSING;
     *size = (unsigned long long)a.nFileSizeHigh << 32 | a.nFileSizeLow;
-    const unsigned long long end = psarc_end(p);
+    const unsigned long long end = psarc_end(p, NULL);
     if (!end) return FILM_BROKEN;
     if (!f) {
         *want = end;
@@ -373,8 +375,31 @@ int game_films_stand_in(const wchar_t* dir, const char* title_id, const wchar_t*
  * (update) holds the files that come with the updates (game_file_update); a title with no list passes. The films'
  * archives are looked at on their own (films_check): EXTRASCIN2.PSARC, the disc's one file over 4 GB, comes out of a
  * FAT32 drive cut short and out of a split copy (.66600 parts) in pieces, and the game does without it. */
+/* The bytes up to the end of each archive's table of contents, of the titles with no list: the Asian disc's (the EU
+ * disc's files, by the logs of #84) and the US disc's (the same in the logs of #81 and #101). The table names the
+ * archive's files and the packed bytes of each of their blocks, so an archive rebuilt with a file changed has a table of
+ * another length, or, rarely, one of the same. #113's RESOURCES.PSARC had one 24 bytes short, and the game stopped at a
+ * black screen as it loaded R_PERM.WAD out of it. The language archives' are not known, and are not judged. */
+struct ArchiveTable { const char* name; unsigned asian, us; };
+static const ArchiveTable k_tables[] = {
+#include "archive_tables.inc"
+};
+
+/* An archive's table's bytes as the title has them; 0, not known. The disc's own TPPS.PSARC is an empty one, and the
+ * update's is the one played. */
+static unsigned table_want(const char* id, const char* rel, int from_update)
+{
+    const int us = !strcmp(id, "BCUS98232");
+    if ((!us && strcmp(id, "BCAS25016")) || !game_file_update(rel) != !from_update) return 0;
+    for (const ArchiveTable& t : k_tables)
+        if (!_stricmp(strrchr(rel, '/') + 1, t.name)) return us ? t.us : t.asian;
+    return 0;
+}
+
 /* For a title with no list (the US and Asian discs): every other archive in USRDIR, the disc's and its update's,
- * begins as an archive does ("PSAR"). With one that does not, the game gives up at its start and closes (#61). */
+ * begins as an archive does ("PSAR") and holds all that its table of contents says. With one that does not, the game
+ * gives up at its start and closes (#61), or stops where it reads what is not there. One with another table than the
+ * game's own is only noted (archives_changed): it may be a mod that works. */
 static void wrong_file(GameInfo* g, const char* rel, int base, unsigned long long size, unsigned long long want)
 {
     if (!g->first_wrong[0]) { g->wrong_size = size; g->wrong_want = want; }
@@ -396,6 +421,7 @@ static int archive_heads_check(const wchar_t* dir, int from_update, GameInfo* g)
         char rel[300];
         snprintf(rel, sizeof rel, "USRDIR/%ls", d.cFileName);
         if (film_of(rel) >= 0) continue;
+        const unsigned long long size = (unsigned long long)d.nFileSizeHigh << 32 | d.nFileSizeLow;
         wchar_t p[GAME_PATH_MAX + 300];
         swprintf(p, sizeof p / sizeof p[0], L"%ls\\USRDIR\\%ls", dir, d.cFileName);
         char head[4] = {0};
@@ -407,8 +433,20 @@ static int archive_heads_check(const wchar_t* dir, int from_update, GameInfo* g)
             CloseHandle(f);
         }
         if (got != 4 || memcmp(head, "PSAR", 4)) {
-            wrong_file(g, rel, !from_update, (unsigned long long)d.nFileSizeHigh << 32 | d.nFileSizeLow, 0);
+            wrong_file(g, rel, !from_update, size, 0);
             ok = 0;
+            continue;
+        }
+        unsigned long long table;
+        const unsigned long long end = psarc_end(p, &table);
+        const unsigned want = table_want(g->title_id, rel, from_update);
+        if (!end || size < end) {
+            wrong_file(g, rel, !from_update, size, end);
+            ok = 0;
+        } else if (want && table != want && !g->archives_changed++) {
+            snprintf(g->changed, sizeof g->changed, "%s", rel);
+            g->changed_table = table;
+            g->changed_want = want;
         }
     } while (FindNextFileW(h, &d));
     FindClose(h);
@@ -478,6 +516,34 @@ void game_films_text(const GameInfo* g, wchar_t* out, size_t n)
                  g->film_size, g->film_want);
     else
         swprintf(out, n, TW(L"Playable, but no behind-the-scenes films: %hs is broken (%llu bytes)"), f, g->film_size);
+}
+
+void game_changed_text(const GameInfo* g, wchar_t* out, size_t n)
+{
+    out[0] = 0;
+    if (g->archives_changed)
+        swprintf(out, n, TW(L"%hs is not the game's own (a mod or a repack): the game may stop at a black screen"),
+                 name_shown(g->changed));
+}
+
+void game_archives_each(const wchar_t* dir, void (*one)(const GameArchive* a, void* to), void* to)
+{
+    wchar_t p[GAME_PATH_MAX + 300];
+    swprintf(p, sizeof p / sizeof p[0], L"%ls\\USRDIR\\*.PSARC", dir);
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW(p, &d);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        swprintf(p, sizeof p / sizeof p[0], L"%ls\\USRDIR\\%ls", dir, d.cFileName);
+        GameArchive a;
+        a.name = d.cFileName;
+        a.size = (unsigned long long)d.nFileSizeHigh << 32 | d.nFileSizeLow;
+        a.whole = psarc_end(p, &a.table);
+        if (!ends_sha256(p, a.size, a.ends)) a.ends[0] = 0;
+        one(&a, to);
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
 }
 
 /* What to install: the updates 1.04 to 1.12, in that order, when only their files are at fault, else the game again.
@@ -987,8 +1053,8 @@ static int state_rank(GameState s, int other_version)
 
 int game_rank(const GameInfo* g)
 {
-    /* The same copy with its films whole comes first. */
-    return 2 * state_rank(g->state, g->other_version) - !!g->films_bad;
+    /* The same copy with the game's own archives comes first, then the one with its films whole. */
+    return 4 * state_rank(g->state, g->other_version) - 2 * !!g->archives_changed - !!g->films_bad;
 }
 
 GameState game_search(GameSearch* s, GameInfo* best)
@@ -1025,7 +1091,7 @@ GameState game_search(GameSearch* s, GameInfo* best)
     }
     const int max_depth = s->under ? 12 : 9;
     const GameState enough = s->good_enough ? (GameState)s->good_enough : GAME_OK;
-    while (game_rank(best) < 2 * state_rank(enough, 0) && (!hot.empty() || !cold.empty())) {
+    while (game_rank(best) < 4 * state_rank(enough, 0) && (!hot.empty() || !cold.empty())) {
         if ((s->stop && *s->stop) || GetTickCount64() >= until) break;
         Dir d;
         if (!hot.empty()) { d = std::move(hot.back()); hot.pop_back(); }
@@ -1238,9 +1304,10 @@ extern "C" int gowa_find_game_cli(const char* under)
         wchar_t t[600];
         game_files_text(&g, t, sizeof t / sizeof t[0]);
         printf("[find] says %ls\n", t);
-    } else if (g.films_bad) {
+    } else if (g.archives_changed || g.films_bad) {
         wchar_t t[600];
-        game_films_text(&g, t, sizeof t / sizeof t[0]);
+        if (g.archives_changed) game_changed_text(&g, t, sizeof t / sizeof t[0]);
+        else game_films_text(&g, t, sizeof t / sizeof t[0]);
         printf("[find] says %ls\n", t);
     }
     return g.state >= GAME_NO_ELF ? 0 : 1;

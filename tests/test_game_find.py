@@ -70,10 +70,15 @@ int wmain(int argc, wchar_t** argv)
         if (!wcscmp(argv[1], L"pair") && argc > 3) {   /* pair <folder> files: what game_files_text says */
             wchar_t text[300] = L"-";
             if (g.state == GAME_INCOMPLETE) game_files_text(&g, text, 300);
+            else if (g.archives_changed) game_changed_text(&g, text, 300);
             else if (g.films_bad) game_films_text(&g, text, 300);
             printf("%d %d %d %s\n%ls\n", g.files, g.files_missing, g.files_wrong,
                    g.first_missing[0] ? g.first_missing : g.first_wrong[0] ? g.first_wrong : "-", text);
         }
+    }
+    else if (!wcscmp(argv[1], L"archives")) {
+        game_archives_each(argv[2], [](const GameArchive* a, void*) {
+            printf("%ls %llu %llu %llu %s\n", a->name, a->size, a->whole, a->table, a->ends); }, NULL);
     }
     else if (!wcscmp(argv[1], L"films")) {   /* films <PS3_GAME> <title> <out>: the stand-ins */
         char id[16];
@@ -395,19 +400,72 @@ class GameFind(unittest.TestCase):
         for d in (os.path.join(disc, "USRDIR"), os.path.join(emu, "dev_hdd0", "game", "BCUS98232", "USRDIR")):
             for n in os.listdir(d):
                 if n.upper().endswith(".PSARC"):
-                    Path(d, n).write_bytes(b"PSAR" + bytes(28))
+                    Path(d, n).write_bytes(psarc([("/A.TXT", n.encode())]))
+        # Two with the table's bytes the US disc's have, by the number of their files: 30 a file, 2 a block.
+        Path(disc, "USRDIR", "GAME.PSARC").write_bytes(self._table(7032))
+        Path(disc, "USRDIR", "SHELL.PSARC").write_bytes(self._table(4026))
+        Path(emu, "dev_hdd0", "game", "BCUS98232", "USRDIR", "TPPS.PSARC").write_bytes(self._table(23346))
+        Path(emu, "dev_hdd0", "game", "BCUS98232", "USRDIR", "TPPS1.PSARC").write_bytes(self._table(44180))
         for k in "12":
             Path(disc, "USRDIR", "EXTRASCIN%s.PSARC" % k).write_bytes(FILMS)
         return disc, emu
 
-    def test_a_us_disc_whose_archives_begin_as_archives(self):
+    @staticmethod
+    def _table(size):
+        """An archive whose table of contents ends at size: files of no bytes, and one that takes the blocks left."""
+        n = (size - 32 - 4) // 30
+        blocks = (size - 32 - 30 * n) // 2
+        a = psarc([("/%d" % i, b"") for i in range(n - 2)] + [("/B", bytes(65536 * (blocks - 1)))])
+        assert struct.unpack(">I", a[12:16])[0] == size
+        return a
+
+    def test_a_us_disc_with_its_own_archives(self):
         _, emu = self._us_disc()
-        self.assertEqual(self.run_t("pair", emu, "files")[1], "no_elf")
+        out = self.run_t("pair", emu, "files")
+        self.assertEqual(out[1], "no_elf")
+        self.assertEqual(out[5].split("\n")[2], "-")
+
+    def test_a_us_disc_with_an_archive_rebuilt(self):
+        # issue #113: RESOURCES.PSARC with a table 24 bytes short, and a black screen; a note, not a refusal
+        disc, emu = self._us_disc()
+        res = Path(disc, "USRDIR", "RESOURCES.PSARC")
+        res.write_bytes(self._table(141956))
+        self.assertEqual(self.run_t("pair", emu, "files")[5].split("\n")[2], "-")
+        res.write_bytes(self._table(141932))
+        out = self.run_t("pair", emu, "files")
+        self.assertEqual(out[1], "no_elf")
+        self.assertEqual(out[5].split("\n")[2], "RESOURCES.PSARC is not the game's own (a mod or a repack): "
+                                                "the game may stop at a black screen")
+        size = res.stat().st_size
+        self.assertIn("RESOURCES.PSARC %d %d 141932 %s\n" % (size, size, self.gowa.ends_sha256(str(res))),
+                      " ".join(self.run_t("archives", disc)))
+
+    def test_a_us_disc_with_an_archive_cut_short(self):
+        disc, emu = self._us_disc()
+        whole = self._table(4026)
+        Path(disc, "USRDIR", "SHELL.PSARC").write_bytes(whole[:-1])
+        out = self.run_t("pair", emu, "files")
+        self.assertEqual(out[1], "incomplete")
+        self.assertIn("SHELL.PSARC first (%d bytes, not %d)" % (len(whole) - 1, len(whole)), out[5])
+
+    def test_an_asian_disc_has_its_own_tables(self):
+        # GAME.PSARC and STAT.PSARC differ between the two
+        disc = make_disc(self.p("dumps", "BCAS25016"), title_id="BCAS25016")
+        emu = make_rpcs3(self.p("emu"), title_id="BCAS25016", disc=self.p("dumps", "BCAS25016"))
+        for d in (os.path.join(disc, "USRDIR"), os.path.join(emu, "dev_hdd0", "game", "BCAS25016", "USRDIR")):
+            for n in os.listdir(d):
+                if n.upper().endswith(".PSARC"):
+                    os.remove(os.path.join(d, n))
+        for k in "12":
+            Path(disc, "USRDIR", "EXTRASCIN%s.PSARC" % k).write_bytes(FILMS)
+        for size, says in ((7064, "-"), (7032, "GAME.PSARC is not the game's own (a mod or a repack): "
+                                               "the game may stop at a black screen")):
+            Path(disc, "USRDIR", "GAME.PSARC").write_bytes(self._table(size))
+            self.assertEqual(self.run_t("pair", emu, "files")[5].split("\n")[2], says)
 
     def test_a_us_disc_with_another_archive_broken(self):
         # issue #61's check, but for the films' archives
         disc, emu = self._us_disc()
-        Path(disc, "USRDIR", "GAME.PSARC").write_bytes(b"PSAR" + bytes(28))
         Path(disc, "USRDIR", "STAT.PSARC").write_bytes(b"\x01\x11\x33\xf4" + bytes(60))
         out = self.run_t("pair", emu, "files")
         self.assertEqual(out[1:3], ["incomplete", "0"])

@@ -397,6 +397,12 @@ static std::string foreign_files(void)
 /* The game the settings run, as the launcher sees it (game_refresh): the folder the vfs folder's PS3_GAME leads to,
  * a disc's update in hdd0\game\<id>, and paths.elf when the game's folder has no GOWA.elf (the launcher decrypts into
  * a folder of its own). */
+static void archive_line(const GameArchive* a, void* to)
+{
+    *(std::string*)to += narrow(a->name) + strf(" %llu table %llu %s%s\n", a->size, a->table, a->ends[0] ? a->ends : "not read",
+                                                !a->whole ? " no archive" : a->size < a->whole ? " cut short" : "");
+}
+
 static GameState settings_game(GameInfo* g)
 {
     memset(g, 0, sizeof *g);
@@ -1516,9 +1522,25 @@ int gowa_report_create(int with_saves, char* out, size_t n)
             game_files_text(&g, t, sizeof t / sizeof t[0]);
             note += "Game files: " + narrow(t) + "\n";
         } else if (g.films_bad) {
-            note += "Game files: the needed ones as they should be\n";
+            note += g.files ? "Game files: the needed ones as they should be\n" : "";
         } else if (g.files) {
             note += strf("Game files: all %d as 1.12 has them\n", g.files);
+        }
+        if (g.archives_changed) {
+            wchar_t t[320];
+            game_changed_text(&g, t, sizeof t / sizeof t[0]);
+            note += "Game files: " + narrow(t) + strf("; its table has %llu bytes, not %llu", g.changed_table, g.changed_want) +
+                    (g.archives_changed > 1 ? strf(" (%d such archives)\n", g.archives_changed) : "\n");
+        }
+        if (g.title_id[0] && !g.files && g.dir[0] && gs != GAME_OTHER_TITLE) {   /* a release with no list of its files: what they are */
+            std::string all;
+            game_archives_each(g.dir, archive_line, &all);
+            if (g.update[0]) {
+                all += "\nThe update's:\n";
+                game_archives_each(g.update, archive_line, &all);
+            }
+            zip_add(z, "archives.txt", all);
+            note += "The game's archives: archives.txt (names, sizes and checksums)\n";
         }
         if (g.films_bad) {
             wchar_t t[320];

@@ -36,12 +36,13 @@ static const GameTitle k_game_titles[] = {
     { "BCES01741", L"EU disc", GAME_KIND_DISC, NULL, 1, "BCES01741" },
     /* As the EU disc: its update's EBOOT.BIN and GOWA.SELF have the EU disc's PPU cache folders in RPCS3
      * (ppu-6CYHxcJx12No8N1jaeyumqjhGh06-EBOOT.BIN, ppu-CZX99Q7PX8cN5P8LbjdjNq35CjvH-GOWA.SELF, issue #4), the same game
-     * code, and the decrypted GOWA.elf is checked against k_elf_sha256 all the same. No list of its files yet: they are
-     * not looked at. */
+     * code, and the decrypted GOWA.elf is checked against k_elf_sha256 all the same. No list of its files yet:
+     * each archive has to be whole by its own table of contents, and that table as long as the game's own
+     * (archive_tables.inc). */
     { "BCUS98232", L"US disc", GAME_KIND_DISC, NULL, 1, "BCUS98232" },
     /* As the EU disc too: its 1.12 update has the same two PPU cache folders in RPCS3 (issue #4, 2026-11-19), and the
      * game's own region tables name it beside BCES01741 and BCUS98232 (GOWA.elf 0x66B4A4, 0x683AB8). Its saves are taken
-     * to be under its own id, as the EU disc's are: not seen yet. No list of its files. */
+     * to be under its own id, as the EU disc's are: not seen yet. Its archives are looked at as the US disc's. */
     { "BCAS25016", L"Asian disc", GAME_KIND_DISC, NULL, 1, "BCAS25016" },
 };
 enum { GAME_TITLES = (int)(sizeof k_game_titles / sizeof k_game_titles[0]) };
