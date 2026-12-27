@@ -25,8 +25,11 @@ on every disk; it starts by itself when the game is not where the settings say.
 
 At most every six hours the launcher asks GitHub for the repository's releases (`api.github.com`, saying only
 `Ascension-R/<version>` as its User-Agent) and says when one newer than itself is out, pre-releases too: a notice on the
-Play tab whose Download opens the release's page, and the number in gold under its own in the sidebar, which opens it
-too. Closing the notice hides it for that release; the sidebar's line stays until the update. What the last answer said
+Play tab and the number in gold under its own in the sidebar. When the release has a verified Kit zip with a SHA-256
+digest, **Update** on the Play tab asks first, then downloads, checks the size and SHA-256, unpacks, and restarts the
+launcher to install it while keeping your settings, saves, mods and `portable.txt` (afterwards the launcher rebuilds the
+game's code once if the Kit changed). Otherwise **Download** opens the release's page, as the sidebar's link does.
+Closing the notice hides it for that release; the sidebar's line stays until the update. What the last answer said
 is kept in `update_check.txt` beside the settings file, so the notice shows at once at the next start and the settings
 file is not written. Started by RecompLauncher, which installs each release itself, it asks nothing. Check for updates, in the System tab (`launcher.update_check`), turns it off; a PC with no network
 sees nothing. `GOWA_UPDATE_FEED=<file>` reads the list from a file instead, to try it
