@@ -783,7 +783,7 @@ class Node:
             self.stopped = True
             return
         now = time.monotonic()
-        playing = set(x["id"] for x in self.world["players"]) if self.world else set()
+        playing = set(x["id"] for x in self.world["players"]) if self.playing and self.world else set()
         for p in list(self.peers.values()):
             if now - p.last > PEER_TIMEOUT and p.id not in playing:
                 self.drop(p, "gone quiet")
