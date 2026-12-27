@@ -1508,9 +1508,17 @@ static DWORD WINAPI anr_dl_thread(void*)
     return 0;
 }
 
+static int update_running(void)
+{
+    UpdateInstallInfo ui;
+    update_install_status(&ui);
+    return ui.running;
+}
+
 static void anr_dl_start(void)
 {
     if (s_anr_dl.running) return;
+    if (update_running()) { toast("Wait for the update to finish, or stop it first"); return; }
     std::wstring dll;
     if (!anr_dll_path(&dll)) { toast_bad("ANR FG: graphics.anr_dll is not a path"); return; }
     if (s_anr_dl.thread) { CloseHandle(s_anr_dl.thread); s_anr_dl.thread = NULL; }
@@ -1559,6 +1567,7 @@ static DWORD WINAPI dlss_dl_thread(void*)
 static void dlss_dl_start(int which)
 {
     if (s_dlss_dl.running) return;
+    if (update_running()) { toast("Wait for the update to finish, or stop it first"); return; }
     if (s_dlss_dl.thread) { CloseHandle(s_dlss_dl.thread); s_dlss_dl.thread = NULL; }
     memset((void*)&s_dlss_dl.p, 0, sizeof s_dlss_dl.p);
     s_dlss_dl.result[0] = 0;
@@ -4297,6 +4306,7 @@ static DWORD WINAPI prepare_thread(LPVOID)
 static void prepare_begin(void)
 {
     if (s_prep.thread || s_game.g.state != GAME_NO_ELF) return;
+    if (update_running()) { toast("Wait for the update to finish, or stop it first"); return; }
     /* GOWA.SELF is in the game's folder, or in a disc's update: its RPCS3 is the one that folder is in. */
     const wchar_t* exe_dir = s_game.g.disc ? s_game.g.update : s_game.g.dir;
     if (!s_prep.rpcs3[0]) game_find_rpcs3(exe_dir, s_prep.rpcs3, GAME_PATH_MAX);
@@ -4542,6 +4552,7 @@ static void pb_start(void)
         if (s_pb.job) { CloseHandle(s_pb.job); s_pb.job = NULL; }
         return;
     }
+    if (update_running()) { toast("Wait for the update to finish, or stop it first"); return; }
     const char* sc = ps3_settings_str("graphics", "shader_cache", "D3D12_SHADER_CACHE", NULL);
     if (!sc || !*sc || ps3_settings_ieq(sc, "off")) { toast_bad("No shader cache in the settings"); return; }
     wchar_t exe[MAX_PATH];
@@ -4687,6 +4698,7 @@ static DWORD WINAPI kit_reader(LPVOID)
 static void kit_start(void)
 {
     if (s_kit.running) return;
+    if (update_running()) { toast("Wait for the update to finish, or stop it first"); return; }
     static wchar_t py[GAME_PATH_MAX], script[GAME_PATH_MAX], out[GAME_PATH_MAX], work[GAME_PATH_MAX + 8], dir[GAME_PATH_MAX];
     game_module_kit(py, GAME_PATH_MAX, L"python\\python.exe");
     game_module_kit(script, GAME_PATH_MAX, L"scripts\\gowa.py");
@@ -5216,19 +5228,23 @@ static void update_apply_offer(void)
     if (s_kit.running) { toast("Wait for the game's code build to finish first"); return; }
 #endif
     if (s_prep.thread) { toast("Wait for the game setup to finish first"); return; }
+    if (s_pb.running) { toast("Wait for the shader build to finish first"); return; }
     if (s_anr_dl.running || s_dlss_dl.running) { toast("Wait for the current download to finish first"); return; }
     const unsigned long long mb = (s_upd.rel.asset_size + (1ull << 19)) >> 20;
-    wchar_t title[120], what[720];
+    wchar_t title[120], what[860];
     swprintf(title, 120, TW(L"Update to %ls?"), W(update_ver()));
     if (mb > 0)
-        swprintf(what, 720,
+        swprintf(what, 860,
                  TW(L"Ascension-R will download version %ls (%llu MB) from GitHub, check its SHA-256 against the "
-                    L"release, and restart to install it.\n\nYour settings, saves, and mods are kept."),
+                    L"release, and restart to install it.\n\nAfterwards the launcher rebuilds the game's code "
+                    L"(about 10 minutes, or about 25 with Optimise for this PC). Your settings, saves, and mods "
+                    L"are kept."),
                  W(update_ver()), mb);
     else
-        swprintf(what, 720,
+        swprintf(what, 860,
                  TW(L"Ascension-R will download version %ls from GitHub, check its SHA-256 against the release, and "
-                    L"restart to install it.\n\nYour settings, saves, and mods are kept."),
+                    L"restart to install it.\n\nAfterwards the launcher rebuilds the game's code (about 10 minutes, "
+                    L"or about 25 with Optimise for this PC). Your settings, saves, and mods are kept."),
                  W(update_ver()));
     int pressed = 0;
     const task_dialog_fn td = task_dialog();

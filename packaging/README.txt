@@ -60,12 +60,13 @@ or not. Start it from there each time: on its own it uses the folders above.
 
 TO UPDATE
 
-The launcher says when a new version is out, with a link to its page: it asks GitHub at most every six hours, and
-Check for updates, in its System tab, turns that off.
+The launcher says when a new version is out (it asks GitHub at most every six hours; Check for updates, in its System
+tab, turns that off). When the release includes a verified Kit zip, click Update on the Play tab to download, verify its
+SHA-256, and install it automatically; the launcher restarts and keeps your settings, saves, mods and portable.txt.
 
-Unpack the new version over this folder: that is all it takes. Your settings, saves and shaders, and what the
-launcher made from your game, are in %LOCALAPPDATA%\Ascension-R (see WHERE YOUR FILES GO), and the new version takes
-them from there: do not delete that folder, your saves are in it.
+You can also unpack the new version over this folder by hand: that is all it takes. Your settings, saves and shaders,
+and what the launcher made from your game, are in %LOCALAPPDATA%\Ascension-R (see WHERE YOUR FILES GO), and the new
+version takes them from there: do not delete that folder, your saves are in it.
 
 If this folder has ascension-r.ini or a gamedata folder beside Ascension-R.exe (portable.txt, or a settings file put
 here), your files are in this folder instead: unpack over it, and do not delete it. Otherwise a new folder works too,
