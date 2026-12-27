@@ -12,6 +12,8 @@
  *    closed by force says nothing otherwise.
  *  - How a session ended, read back from its log, so the launcher can offer a report for one that
  *    did not end normally.
+ *  - DLLs in the process that are neither Windows' nor the port's ("[dlls]" lines), and such files beside
+ *    the exe: ReShade, OptiScaler and overlays change what is drawn and crash in ways that look like the port's.
  *  - What held the frame rate back: the GPU's and the game's threads' loads, from the log's "[load]"
  *    lines (one every 10 s, RSX_LOAD_LOG), summed up in the report as "Load:".
  *  - The report: a zip beside the logs, for the player to attach to an issue. Nothing is sent from
@@ -33,6 +35,7 @@
 #endif
 #include <windows.h>
 #include <tlhelp32.h>
+#include <psapi.h>
 #include <dxgi.h>
 #include <winevt.h>
 #include <intrin.h>
@@ -48,6 +51,7 @@
 #include <vector>
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "wevtapi.lib")
+#pragma comment(lib, "version.lib")
 
 #include "game_find.h"
 #include "game_title.h"
@@ -239,6 +243,157 @@ static std::string system_text(void)
     return s;
 }
 
+/* --- DLLs of others ---------------------------------------------------------- */
+/* What the port ships beside the exe (scripts/gowa.py; tests/test_known_dlls.py holds the two together), and the game's
+ * code. What it loads from folders the settings name is in own_folders. Issue #112 had a dxgi.dll, then a d3d12.dll, beside the exe that crashed the game, and nothing in
+ * the log said so. */
+static const char* const k_own_dlls[] = {
+    "ascension_game.dll", "sdl3.dll", "dxcompiler.dll", "dxil.dll", "msvcp140.dll", "vcruntime140.dll",
+    "vcruntime140_1.dll", "amd_fidelityfx_loader_dx12.dll", "amd_fidelityfx_framegeneration_dx12.dll",
+    "amd_fidelityfx_upscaler_dx12.dll", "sl.interposer.dll", "sl.common.dll", "sl.reflex.dll", "sl.pcl.dll",
+    "sl.dlss_g.dll", "avcodec-62.dll", "avutil-60.dll",
+};
+
+static std::string lower(std::string s)
+{
+    for (char& c : s) c = (char)tolower((unsigned char)c);
+    return s;
+}
+
+static bool own_dll(const std::string& name)
+{
+    const std::string n = lower(name);
+    for (const char* k : k_own_dlls)
+        if (n == k) return true;
+    return false;
+}
+
+static std::wstring exe_dir(void)
+{
+    wchar_t p[2048];
+    const DWORD n = GetModuleFileNameW(NULL, p, 2048);
+    if (!n || n >= 2048) return std::wstring();
+    const std::wstring w(p);
+    const size_t i = w.find_last_of(L'\\');
+    return i == std::wstring::npos ? std::wstring() : w.substr(0, i);
+}
+
+/* The folders the port takes DLLs from on purpose: FFmpeg's (paths.ffmpeg), DLSS's and ANR FG's. The names there are
+ * not enough: other tools bring an nvngx_dlssg.dll of their own beside the exe. */
+static std::vector<std::wstring> own_folders(void)
+{
+    const std::wstring here = exe_dir();
+    std::vector<std::wstring> v(1, here + L"\\dlss");
+    const char* ff = ps3_settings_str("paths", "ffmpeg", NULL, NULL);
+    if (ff && *ff) v.push_back(wide(ff));
+    const char* anr = ps3_settings_str("graphics", "anr_dll", NULL, "anr\\nvngx_dlssg.dll");
+    if (anr && *anr) {
+        std::wstring a = wide(anr);
+        if (a.size() < 2 || (a[1] != L':' && a[0] != L'\\' && a[0] != L'/')) a = here + L"\\" + a;
+        const size_t i = a.find_last_of(L"\\/");
+        if (_wcsicmp(a.substr(0, i).c_str(), here.c_str())) v.push_back(a.substr(0, i));
+    }
+    for (std::wstring& f : v) {
+        for (wchar_t& c : f) if (c == L'/') c = L'\\';
+        while (!f.empty() && f.back() == L'\\') f.pop_back();
+    }
+    return v;
+}
+
+static bool in_folder(const std::wstring& path, const std::wstring& dir)
+{
+    return !dir.empty() && path.size() > dir.size() && !_wcsnicmp(path.c_str(), dir.c_str(), dir.size()) &&
+           path[dir.size()] == L'\\';
+}
+
+/* A file's product, version and maker from its version block: "ReShade 6.3.0, crosire", or "no version block". */
+static std::string dll_about(const std::wstring& path)
+{
+    DWORD zero = 0;
+    const DWORD n = GetFileVersionInfoSizeW(path.c_str(), &zero);
+    std::vector<uint8_t> b(n);
+    struct Lang { WORD lang, page; }* l = NULL;
+    UINT len = 0;
+    if (!n || !GetFileVersionInfoW(path.c_str(), 0, n, b.data()) ||
+        !VerQueryValueW(b.data(), L"\\VarFileInfo\\Translation", (void**)&l, &len) || len < sizeof *l)
+        return "no version block";
+    auto value = [&](const wchar_t* key) {
+        wchar_t q[96];
+        wchar_t* v = NULL;
+        UINT vn = 0;
+        swprintf(q, 96, L"\\StringFileInfo\\%04x%04x\\%ls", l->lang, l->page, key);
+        std::string out = VerQueryValueW(b.data(), q, (void**)&v, &vn) && vn ? narrow(v) : std::string();
+        for (char& c : out) if ((unsigned char)c < 32) c = ' ';
+        while (!out.empty() && out.back() == ' ') out.pop_back();
+        return out.substr(0, 60);
+    };
+    std::string s = value(L"ProductName");
+    if (s.empty()) s = value(L"FileDescription");
+    std::string v = value(L"FileVersion");
+    const std::string who = value(L"CompanyName");
+    size_t dots = 0;   /* three parts of the version: four read as an address, which the report hides (hide_ips) */
+    for (size_t i = 0; i < v.size(); i++)
+        if (v[i] == '.' && ++dots == 3) { v.resize(i); break; }
+    if (!v.empty()) s += (s.empty() ? "" : " ") + v;
+    if (!who.empty()) s += (s.empty() ? "" : ", ") + who;
+    return s.empty() ? "no name in it" : s;
+}
+
+/* The DLLs in the process now that are neither Windows' nor the port's, each said once: an overlay's comes after the
+ * window. At the session's start, and from the freeze watch. */
+static void foreign_dlls_say(void)
+{
+    static std::vector<std::wstring> said;
+    static HMODULE mods[1024];
+    DWORD got = 0;
+    if (!EnumProcessModules(GetCurrentProcess(), mods, sizeof mods, &got)) return;
+    wchar_t win[MAX_PATH] = L"";
+    GetWindowsDirectoryW(win, MAX_PATH);
+    const std::wstring here = exe_dir();
+    static std::vector<std::wstring> own;
+    if (own.empty()) own = own_folders();
+    for (DWORD i = 1; i < got / sizeof mods[0] && i < 1024; i++) {   /* 0 is the exe */
+        wchar_t p[2048];
+        const DWORD n = GetModuleFileNameW(mods[i], p, 2048);
+        if (!n || n >= 2048) continue;
+        const std::wstring path(p);
+        if (in_folder(path, win) ||
+            std::any_of(own.begin(), own.end(), [&](const std::wstring& f) { return in_folder(path, f); }))
+            continue;
+        const size_t cut = path.find_last_of(L'\\');
+        const std::string name = narrow(path.c_str() + (cut == std::wstring::npos ? 0 : cut + 1));
+        if (own_dll(name) || std::find(said.begin(), said.end(), path) != said.end() || said.size() >= 40) continue;
+        said.push_back(path);
+        const bool beside = cut != std::wstring::npos && !_wcsicmp(path.substr(0, cut).c_str(), here.c_str());
+        printf("[dlls] in the game, not Ascension-R's or Windows': %s%s (%s)%s%s\n", name.c_str(),
+               beside ? " beside Ascension-R.exe" : "", dll_about(path).c_str(), beside ? "" : ", from ",
+               beside ? "" : narrow(path.substr(0, cut).c_str()).c_str());
+    }
+    fflush(stdout);
+}
+
+/* The DLLs (and .asi plugins) beside the exe that are not the port's, loaded or not, in one line; "" for none. */
+static std::string foreign_files(void)
+{
+    std::string s;
+    const std::wstring here = exe_dir();
+    WIN32_FIND_DATAW fd;
+    HANDLE h = here.empty() ? INVALID_HANDLE_VALUE : FindFirstFileW((here + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return s;
+    int n = 0;
+    do {
+        const std::string name = narrow(fd.cFileName), l = lower(name);
+        const size_t dot = l.rfind('.');
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || dot == std::string::npos ||
+            (l.substr(dot) != ".dll" && l.substr(dot) != ".asi") || own_dll(name))
+            continue;
+        if (++n <= 12) s += (s.empty() ? "" : "; ") + name + " (" + dll_about(here + L"\\" + fd.cFileName) + ")";
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    if (n > 12) s += strf("; %d more", n - 12);
+    return s;
+}
+
 /* The game the settings run, as the launcher sees it (game_refresh): the folder the vfs folder's PS3_GAME leads to,
  * a disc's update in hdd0\game\<id>, and paths.elf when the game's folder has no GOWA.elf (the launcher decrypts into
  * a folder of its own). */
@@ -280,7 +435,10 @@ void gowa_report_session_start(const char* log_path)
         printf("[system] %.*s\n", (int)(e - from), s.c_str() + from);
         from = e + 1;
     }
+    const std::string files = foreign_files();
+    if (!files.empty()) printf("[dlls] beside Ascension-R.exe, not its own: %s\n", files.c_str());
     fflush(stdout);
+    foreign_dlls_say();
     SetConsoleCtrlHandler(console_closing, TRUE);
 }
 
@@ -400,8 +558,9 @@ static DWORD WINAPI freeze_watch(LPVOID arg)
     unsigned last = 0;
     ULONGLONG since = GetTickCount64();
     int told = 0;
-    for (;;) {
+    for (unsigned sec = 1;; sec++) {
         Sleep(1000);
+        if (sec == 20 || sec % 60 == 0) foreign_dlls_say();
         const unsigned now = cellGcm_flip_request_count();
         const ULONGLONG t = GetTickCount64();
         if (now != last) {
@@ -619,6 +778,20 @@ static std::string load_of(const std::string& log)
                 "GPU %.0f%%, CPU %.0f%%, PPU main %.0f%%, SPU %.0f%%, RSX %.0f%%, render %.0f%%", all / rows.size(), s.fps / n,
                 s.wait / n, s.fps > 0 ? 1000.0 * n / s.fps : 0.0, s.gpu / n, s.cpu / n, s.ppu / n, s.spu / n, s.rsx / n,
                 s.render / n);
+}
+
+/* The DLLs of others a session had in the game, from its "[dlls] in the game" lines, without their folders. */
+static std::string dlls_of(const std::string& log)
+{
+    static const char key[] = "[dlls] in the game, not Ascension-R's or Windows': ";
+    std::string s;
+    for (size_t at = log.find(key); at != std::string::npos; at = log.find(key, at + 1)) {
+        std::string l = line_at(log, at + sizeof key - 1);
+        const size_t from = l.rfind("), from ");
+        if (from != std::string::npos) l.resize(from + 1);
+        s += (s.empty() ? "" : "; ") + l;
+    }
+    return s;
 }
 
 static std::string anr_of(const std::string& log)
@@ -1332,6 +1505,8 @@ int gowa_report_create(int with_saves, char* out, size_t n)
 
     std::string note = strf("Ascension-R problem report, made %04u-%02u-%02u %02u:%02u:%02u\n\n", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
     note += system_text();
+    const std::string files = foreign_files();
+    if (!files.empty()) note += "Beside Ascension-R.exe, not its own: " + files + "\n";
     GameInfo g;
     const char* vfs = ps3_settings_str("paths", "vfs", "PS3_VFS_ROOT", NULL);
     if (vfs && *vfs) {
@@ -1377,6 +1552,9 @@ int gowa_report_create(int with_saves, char* out, size_t n)
             if (!anr.empty()) note += "  ANR FG: " + anr + "\n";
             const std::string audio = audio_of(log);
             if (!audio.empty()) note += "  Audio: " + audio + "\n";
+            std::string dlls = dlls_of(log);
+            hide_in(dlls);
+            if (!dlls.empty()) note += "  DLLs of other programs: " + dlls + "\n";
             const std::string load = load_of(log);
             if (!load.empty()) note += "  Load: " + load + "\n";
             hide_in(log);

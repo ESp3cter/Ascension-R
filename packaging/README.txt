@@ -78,6 +78,8 @@ IF SOMETHING GOES WRONG
 
 "Report a problem" in the launcher makes a zip of the logs, with your paths hidden and no game files. Attach it to an
 issue at https://github.com/rigaz29/Ascension-R/issues
+The report names DLLs of other programs in the game (ReShade, OptiScaler, overlays): they can break the picture or
+crash it, so try without them first.
 
 
 LICENSES
