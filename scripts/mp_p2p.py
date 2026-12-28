@@ -923,7 +923,7 @@ class Node:
                 m = json.loads(data[5:])
             except ValueError:
                 return
-            if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"] != self.id:
+            if isinstance(m, dict) and id_of(m.get("id")) is not None and m["id"] != self.id:
                 self.handle(m, addr)
         elif kind == V_RELAY:
             p = self.game_from(data[5:], addr)
@@ -1145,7 +1145,8 @@ class Node:
         self.send_json(addr, **self.hello(0))
 
     def hello_in(self, m, addr, via=None):
-        if m.get("v") != PROTOCOL or (via is None and not self.direct and addr not in self.node_addrs):
+        if m.get("v") != PROTOCOL or id_of(m.get("id")) is None or \
+                (via is None and not self.direct and addr not in self.node_addrs):
             return
         nid = m["id"]
         if not self.up:
@@ -1315,7 +1316,7 @@ class Node:
     def on_peers(self, p, m):
         p.knows = {}
         for e in m["list"][:GOSSIP_MAX]:
-            if not isinstance(e, dict) or not isinstance(e.get("id"), str) or len(e["id"]) != 16:
+            if not isinstance(e, dict) or id_of(e.get("id")) is None:
                 continue
             a = addr_of(e.get("addr"))
             if a is None or time.monotonic() - self.left.get(e["id"], -1e9) < LEFT_FOR:
@@ -1431,7 +1432,7 @@ class Node:
 
     def on_fwded(self, p, m):
         inner = m["m"]
-        if isinstance(inner, dict) and inner.get("id") == m["src"] and m["src"] != self.id:
+        if isinstance(inner, dict) and id_of(m["src"]) is not None and inner.get("id") == m["src"] and m["src"] != self.id:
             self.handle(inner, None, via=p)
 
     def carry_datagram(self, data, addr):
@@ -1942,6 +1943,7 @@ class Node:
         mine = [unb64(e) for e in self.search["entries"]] if self.search else []
         rows = blob[0x11] if blob is not None and len(blob) >= 0x13 else -1
         ok = (self.search is not None and self.proposal is None and (self.lock is None or now > self.lock["until"])
+              and all(id_of(x) is not None for x in ids) and len(set(ids)) == len(ids)
               and self.id in ids and p.id == min(ids) and ids[0] == p.id and rows > 0
               and len(blob) == 0x13 + rows * mp_sam.ENTRY and
               all(any(blob[0x13 + i * mp_sam.ENTRY:0x13 + i * mp_sam.ENTRY + mp_sam.ENTRY_SEARCH] == e
