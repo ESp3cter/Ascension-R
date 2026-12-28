@@ -212,8 +212,14 @@ class P2P(unittest.TestCase):
         rs = [self.node("Player%s" % c, 3658 + i) for i, c in enumerate("ABC")]
         self.link(*rs)
         games = [self.game(r, 11 * (i + 1), "Player%s" % c) for i, (r, c) in enumerate(zip(rs, "ABC"))]
+        for r in rs:        # nobody proposes before every node knows of the three: else the first two seen meet
+            r.call(lambda n=r.node: setattr(n, "next_propose", float("inf")))
         for g in games:
             g.search(10, 2, 2, quick=False)
+        self.assertTrue(self.until(lambda: all(
+            r.node.search and sum(p.search is not None for p in list(r.node.peers.values())) == 2 for r in rs)), self.lines)
+        for r in rs:
+            r.call(lambda n=r.node: setattr(n, "next_propose", 0.0))
         got = {}
         end = time.time() + 15
         while len(got) < 2 and time.time() < end:
