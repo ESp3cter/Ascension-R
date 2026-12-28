@@ -40,8 +40,9 @@ ENTRY = 0x6A          # ...and in a game world, 8 bytes more from us: u8 host (1
 QUICK = 0x40          # search head flag: the game mode is left to us (Quick Play)
 # Quick Play modes seen with the players they take (min, max): the disc's playlist suggests one at random per search,
 # and two players meet in a two-player mode when nothing they suggested fits them.
-# 10 FVS2 (one on one), 6 THUN2 (two against the gods' minions), 2 TFR4, 4 FFR4, 1 TFR8, 3 FFR8, 5 TCTF8.
-KNOWN_MODES = {10: (2, 2), 6: (2, 2), 2: (4, 4), 4: (4, 4), 1: (6, 8), 3: (6, 8), 5: (6, 8)}
+# 10 FVS2 (one on one), 6 THUN2 (two against the gods' minions), 2 TFR4, 4 FFR4 (three do, Playlist.json), 1 TFR8,
+# 3 FFR8, 5 TCTF8.
+KNOWN_MODES = {10: (2, 2), 6: (2, 2), 2: (4, 4), 4: (3, 4), 1: (6, 8), 3: (6, 8), 5: (6, 8)}
 # A mode that takes fewer than its most (FFR4 3..4 with our playlist, the 8-player modes 6..8) waits this long for the
 # rest before it starts with fewer (issue #94). The game gives up searching after 120 s (MatchConfig's
 # SAMTotalSearchTime), and nobody joins a world once it is made.

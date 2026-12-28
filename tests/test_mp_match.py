@@ -77,6 +77,7 @@ class Match:
             if self.through is not None:
                 q = me.peers[other.id] = (self.b_module if me is self.b else mp_p2p).Peer(other.id, None)
                 q.name, q.via, q.public = other.name, me.peers[getattr(self, self.through).id], other.at
+                q.ways = isinstance(other, mp_p2p.Node)
             u = self.box[me.name] = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             u.bind(("127.0.0.1", 0))
             u.setblocking(False)
@@ -144,6 +145,43 @@ class LostWays(unittest.TestCase):
         m, away = self.play("r", lose)
         self.back(m, away)
         self.assertEqual(m.a.peers[m.b.id].via.id, m.s.id)
+
+    def test_a_way_lost_in_the_lobby_after_a_match(self):
+        """The match is over and the two games stay together for the next one."""
+        async def lose(m):
+            for n in (m.a, m.b):
+                n.set_playing(False)
+            for n in (m.a, m.b):
+                n.t.cut.add(m.r.port)
+        m, away = self.play("r", lose)
+        self.back(m, away)
+
+    def test_the_node_between_has_no_place_for_the_game(self):
+        """It goes on carrying the nodes' messages, so they answer each other."""
+        async def lose(m):
+            m.r.carrying_games = {(str(i), ""): time.monotonic() + 100 for i in range(mp_p2p.RELAY_PAIRS)}
+        m, away = self.play("r", lose)
+        self.back(m, away)
+        self.assertEqual(m.a.peers[m.b.id].via.id, m.s.id)
+        self.assertEqual(len(m.s.carrying_games), 1)
+
+    def test_the_other_ones_match_is_over(self):
+        """B's game has left, A's node still takes the match for on; B's router gives it another port."""
+        async def run():
+            async with Match(None) as m:
+                m.b.set_playing(False)
+                m.b.srv.players["playera"].activated.clear()
+                m.b.srv.players["playerb"].activated.clear()
+                old = m.b.t
+                t, _ = await asyncio.get_running_loop().create_datagram_endpoint(
+                    lambda: type(old.t.get_protocol())(m.b), local_addr=("127.0.0.1", 0))
+                m.b.t, new = Wire(t), t.get_extra_info("sockname")[:2]
+                old.close()
+                for _ in range(30):
+                    m.b.to_all(t="ping", state="lobby")
+                    await asyncio.sleep(0.1)
+                self.assertEqual(m.a.peers[m.b.id].addr, new, "\n".join(m.lines))
+        asyncio.run(run())
 
     def test_the_straight_way_is_lost(self):
         async def lose(m):

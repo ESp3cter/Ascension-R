@@ -532,7 +532,9 @@ class Node:
             via = self.peer_at(addr)
             src = self.peers.get(data[5:13].hex()) if len(data) >= 13 else None
             # Whichever node it came through: each side picks its own way to the other, and they may differ (#80).
-            if via is not None and src is not None and data[13:18] == MAGIC + bytes([V_RELAY]):
+            if via is not None and data[13:18] == MAGIC + bytes([V_JSON]):
+                self.way_in(data[18:], data[5:13].hex(), via)
+            elif via is not None and src is not None and data[13:18] == MAGIC + bytes([V_RELAY]):
                 src.last = time.monotonic()
                 self.relay_in(data[18:], src, "through node %s%s" % (
                     via.id[:8], "" if src.via is via else " (ours goes %s)" % (
@@ -603,21 +605,44 @@ class Node:
     # -- the way to a player of our match ------------------------------------------------------------------------
     # What comes in one way does not say that we get through there as well, and a match has no time to find out. So a
     # way is asked (n 0), answered the way it came (n 1), which proves it to the node that asked, and that said back
-    # (n 2) proves it to the other: both take it.
+    # (n 2) proves it to the other: both take it. Through a node between, the three go as the game's data does: one
+    # that carries messages and has no place for another game does not pass them on.
+
+    def ours(self):
+        """Our game at the signaling server, or None."""
+        return self.srv.players.get(self.name.lower())
 
     def plays_with(self, p):
-        """Whether p's player is in the match our game is in."""
-        return bool(self.playing and self.world and any(x["id"] == p.id for x in self.world["players"]))
+        """Whether p's player is in the world our game is in: a match, or the lobby before the next one, where the
+        games keep their connection."""
+        if not self.world or not any(x["id"] == p.id for x in self.world["players"]):
+            return False
+        ours = self.ours()
+        return self.playing or (ours is not None and any(isinstance(r, RemotePlayer) and r.known.id == p.id
+                                                         for r in ours.activated))
 
     def proves(self, p):
         return p.ways and self.plays_with(p)
 
     def say_way(self, p, n, addr, via):
         m = {"t": "way", "n": n, "id": self.id}
-        if via is not None:
-            self.send_json(via.addr, t="fwd", to=p.id, m=m)
-        else:
+        if via is None:
             self.send_json(addr, **m)
+            return
+        try:
+            self.t.sendto(MAGIC + bytes([V_FWD]) + bytes.fromhex(p.id) + MAGIC + bytes([V_JSON]) +
+                          json.dumps(m, separators=(",", ":")).encode(), via.addr)
+        except (OSError, TypeError):
+            pass
+
+    def way_in(self, data, src, via):
+        """A question about a way, or an answer to one, that the node via carried from src."""
+        try:
+            m = json.loads(data)
+        except ValueError:
+            return
+        if isinstance(m, dict) and m.get("t") == "way" and m.get("id") == src and src != self.id:
+            self.on_way(m, None, via)
 
     def probe(self, p, addr):
         now = time.monotonic()
@@ -629,13 +654,13 @@ class Node:
         nid, n = m["id"], m.get("n")
         p = self.peers.get(nid) or next((r.known for r in self.srv.players.values()
                                          if isinstance(r, RemotePlayer) and r.known.id == nid), None)
-        if p is None or not self.plays_with(p) or n not in (0, 1, 2):
+        if p is None or n not in (0, 1, 2):
             return
         if via is None:
             self.heard_at(p, addr)
-        if n == 0:
+        if n == 0:                      # answered in any case: its match may go on when ours is over
             self.say_way(p, 1, addr, via)
-        elif self.take(p, addr, via) and n == 1:
+        elif self.plays_with(p) and self.take(p, addr, via) and n == 1:
             self.say_way(p, 2, addr, via)
 
     def take(self, p, addr, via):
@@ -655,28 +680,37 @@ class Node:
             self.peers[p.id] = p
         return True
 
+    def ask(self, p):
+        """An answer from p's node, the way we go to it."""
+        if p.ways:
+            self.say_way(p, 0, p.addr, p.via)
+        else:
+            self.send_to(p, t="ping", state=self.state())
+
     def watch(self, r, now):
         """A player whose game data stopped in the match. Its node may still answer (its game stands still, or is
-        gone), or the way to it is lost: the node between ended, a router changed. Then every way is asked."""
+        gone), or the way to it is lost: the node between ended or has no place for another game, a router changed. Then
+        every way is asked."""
         p = r.peer
-        ours = self.srv.players.get(self.name.lower())
-        if ours is None or ours is r or not nss.linked(r, ours) or now - r.got_at < SILENT_AFTER:
+        ours = self.ours()
+        if ours is None or r not in ours.activated or ours not in r.activated or now - r.got_at < SILENT_AFTER:
             r.asked, r.answers = None, False
             return
         if r.asked is None:
             r.asked, r.ways_at = now, 0.0
             self.log("no game data of %s for %.1f s: asking its node, %s" % (
                 r.name, now - r.got_at, "through node " + p.via.id[:8] if p.via is not None else "straight"))
-            self.send_to(p, t="ping", state=self.state())
+            self.ask(p)
             return
-        if now - max(p.last, r.asked) < ANSWER_IN + (WAYS_EVERY if p.last > r.asked else 0.0):
-            if p.last > r.asked:
+        last = p.way_at if p.ways else p.last       # when the way we go to it was last proven
+        if now - max(last, r.asked) < ANSWER_IN + (WAYS_EVERY if last > r.asked else 0.0):
+            if last > r.asked:
                 if not r.answers:
                     r.answers = True
                     self.log("the node of %s answers, its game sends nothing" % r.name)
                 if now - r.ways_at >= WAYS_EVERY:
                     r.ways_at = now
-                    self.send_to(p, t="ping", state=self.state())
+                    self.ask(p)
             return
         if now - r.ways_at < WAYS_EVERY:
             return
@@ -872,10 +906,10 @@ class Node:
                 for a in pu["addrs"]:
                     self.send_json(a, **self.hello(0))
 
-    def carry(self, p, to, game=False):
+    def carry(self, p, to, game=False, asked=False):
         """Whether this node carries for the pair now: a game's datagrams (RELAY_PAIRS pairs at most) or the nodes'
         messages (MESSAGE_PAIRS). Counted apart: the messages of nodes that only know each other must not take the
-        places of the ones that play."""
+        places of the ones that play. asked: only whether there is a place, which it does not take."""
         if not self.relays or to is None or to is p or to.via is not None or p.via is not None:
             return False
         pair = tuple(sorted((p.id, to.id)))
@@ -889,6 +923,8 @@ class Node:
                 self.log("not carrying %s for nodes %s and %s: %d pairs already" % (
                     "the game" if game else "messages", p.id[:8], to.id[:8], most))
             return False
+        if asked:
+            return True
         if pair not in carrying:
             self.log("carrying %sfor nodes %s and %s" % ("the game " if game else "", p.id[:8], to.id[:8]))
         carrying[pair] = now
@@ -911,7 +947,7 @@ class Node:
             self.contact(addr)      # it takes us for a node that carries for it: known again, we do
             return
         to = self.peers.get(data[:8].hex())
-        if self.carry(p, to, game=True):
+        if self.carry(p, to, game=True, asked=data[8:13] == MAGIC + bytes([V_JSON])):
             try:
                 self.t.sendto(MAGIC + bytes([V_FWDED]) + bytes.fromhex(p.id) + data[8:], to.addr)
             except OSError:
@@ -934,7 +970,7 @@ class Node:
             self.stopped = True
             return
         now = time.monotonic()
-        playing = set(x["id"] for x in self.world["players"]) if self.playing and self.world else set()
+        playing = set(p.id for p in self.peers.values() if self.plays_with(p))
         for p in list(self.peers.values()):
             if now - p.last > PEER_TIMEOUT and p.id not in playing:
                 self.drop(p, "gone quiet")
@@ -972,8 +1008,7 @@ class Node:
         for r in list(self.srv.players.values()):
             if isinstance(r, RemotePlayer):
                 r.say_again(now)
-                if r.known.id in playing:
-                    self.watch(r, now)
+                self.watch(r, now)
         self.match()
         self.presence()
         self.write_status()
@@ -1169,9 +1204,14 @@ class Node:
             return                  # another node leads, or ours waits a moment after a proposal that failed
         late = now - self.search_since >= self.mm.quick_wait
         filled = now - self.search_since >= self.mm.fill_wait   # issue #94: a mode not filled up waits for the rest
+        quick = self.search["quick"]
+        if quick and not late:
+            return                  # who presses Quick Play together is seen within a few seconds, not at once
         for n in range(len(group), 1, -1):
             if sum(m["count"] for _, m in group[:n]) > MAX_PLAYERS:
                 continue
+            if quick and n < len(group) and not filled and sum(m["count"] for _, m in group) <= MAX_PLAYERS:
+                return              # all of them, and only after that wait some: three were always split up
             objs = [types.SimpleNamespace(count=m["count"], quick=bool(m["quick"]), mode=m["mode"], minp=m["minp"],
                                           maxp=m["maxp"]) for _, m in group[:n]]
             mode = self.mm.pick_mode(objs, late, filled)
@@ -1181,7 +1221,8 @@ class Node:
 
     def propose(self, group, mode):
         wid = struct.unpack(">I", os.urandom(4))[0] or 1
-        entries = [unb64(e) for _, m in group for e in m["entries"]]
+        host = self.pick_host([nid for nid, _ in group])
+        entries = [unb64(e) for _, m in sorted(group, key=lambda g: g[0] != host) for e in m["entries"]]
         blob = mp_sam.world_blob_of(mode, entries)
         via = lambda nid: self.peers[nid].via.id if nid in self.peers and self.peers[nid].via is not None else None
         players = [{"id": nid, "name": m["name"], "p2p": m["p2p"], "via": via(nid)} for nid, m in group]
@@ -1189,9 +1230,20 @@ class Node:
         self.proposal = {"wid": wid, "members": [nid for nid, _ in group], "accepted": {self.id}, "mode": mode,
                          "blob": blob, "players": players, "until": now + PROPOSE_TIMEOUT}
         self.lock = {"wid": wid, "leader": self.id, "until": now + LOCK_TIMEOUT}
-        self.log("proposing world %d, mode %d: %s" % (wid, mode, [x["name"] for x in players]))
+        self.log("proposing world %d, mode %d: %s, host %s" % (
+            wid, mode, [x["name"] for x in players], next(x["name"] for x in players if x["id"] == host)))
         for nid in self.proposal["members"][1:]:
             self.send_to(self.peers[nid], t="propose", wid=wid, mode=mode, blob=b64(blob), players=players)
+
+    def pick_host(self, ids):
+        """The first player of a world is its host, and when that one is lost the match ends for all of them (#80): the
+        one the most others reach straight, as far as this node knows; ours, the first of ids, when that says nothing."""
+        def straight(a, b):
+            if self.id in (a, b):
+                q = self.peers.get(b if a == self.id else a)
+                return q is not None and q.via is None
+            return any(x in self.peers and y in self.peers[x].knows for x, y in ((a, b), (b, a)))
+        return max(ids, key=lambda a: sum(straight(a, b) for b in ids if b != a))    # the first of equals
 
     def on_propose(self, p, m):
         now = time.monotonic()

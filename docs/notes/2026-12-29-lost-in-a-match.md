@@ -14,7 +14,7 @@ Two games on this PC (`mp_local.py --two --relay`), their data cut for a while i
 | 20 | 16 s | the match goes on |
 | 20 | 27 s | ends after 21 s, the same way |
 
-So the limit is the one in our MatchConfig. One player is the host: the first of the world's list, which on Auto is the
+So the limit is the one in our MatchConfig. One player is the host: the first of the world's list, which on Auto was the
 node with the lowest id, so anyone. When the host is lost, the match ends for everybody else. When another player is
 lost, the host's game says "player 1 left" and takes them out; whether three or more then play on is untested.
 
@@ -29,6 +29,11 @@ given up long before.
 - **A lost way is replaced.** 1.5 s without game data and the player's node is asked for an answer the way we go to it. None
   in 1 s, and it is asked through every node that carries and at every address known of it. What comes in one way does
   not prove the other direction, so a way is taken after question, answer and answer to that (`way` messages, n 0 to 2).
+  Through a node between, the three go as the game's data does: a node that already carries 12 games passes messages on
+  and refuses the data, and says nothing of it. This holds in the lobby between two matches too, for as long as our game
+  keeps its connection to the other. A question is answered even when our own match is over.
+- **The host is the player the most others reach straight**, as far as the leader knows from what the nodes tell each
+  other; the leader itself among equals. Only the order in the world changes, which 0.7.1 takes as well.
 - **Two networks between two players** (a LAN and a VPN, say): each side followed the address the other's last message came
   from, both changed at once, and so on for ever, with the game's data dropped in between. In a match the way is proven
   as above; outside one the node with the higher id holds on to its address. Data is taken from any address the player's
@@ -48,6 +53,11 @@ given up long before.
 | the straight way, one direction | for good | 2.6 s |
 | the straight way, with a second network | for good | 2.7 s |
 | the port, to a new one | 0.1 s | 0.1 s |
+| the node between, in the lobby after a match | for good | 2.6 s |
+| the place at the node between | for good | 2.6 s |
+
+Two real games behind two real nodes, with two more nodes between, and the second player as the host: the match started,
+the straight way was cut, both went on through a node between 3 s later, and the match was still on a minute after.
 
 With 0.7.1 on one side, the first and the fourth come back too; the others do not. Everyone should have the new version.
 
@@ -59,5 +69,14 @@ still or is gone) or "does not answer", and "now through node Y, in the match" w
 ## Open
 
 - Why the reporter's player went silent: only that player's log can say.
-- The host is picked by node id. One that the others reach only through a third player can be it.
+- How steady or how fast a player's line is does not count for the host.
 - Three and more real games, and other networks than this PC's.
+
+## Quick Play on Auto split groups up
+
+Found while reading the rest. The node tried smaller groups as soon as the whole one fitted no mode: three players who
+pressed Quick Play together always became a match of two (FVS2 or THUN2) and one left over, whatever modes their games
+suggested (343 of 343 mixes), and four did so in 400 of 2401. Now nothing starts in the first 5 s, the whole group comes
+first, three take FFR4 (3 to 4 with our playlist), and a smaller group only starts after the 20 s a mode waits to fill
+up. Two still start after 5 s, so a friend who comes later than that is left out. Those who choose a mode themselves are
+matched as before.

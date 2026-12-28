@@ -213,7 +213,7 @@ class P2P(unittest.TestCase):
         self.link(*rs)
         games = [self.game(r, 11 * (i + 1), "Player%s" % c) for i, (r, c) in enumerate(zip(rs, "ABC"))]
         for g in games:
-            g.search(10, 2, 2)
+            g.search(10, 2, 2, quick=False)
         got = {}
         end = time.time() + 15
         while len(got) < 2 and time.time() < end:
@@ -232,6 +232,45 @@ class P2P(unittest.TestCase):
         left = [g for g in games if g.name not in got][0]
         with self.assertRaises((TimeoutError, socket.timeout)):
             left.recv_kind(mp_sam.WORLD_RESERVED, timeout=1.5)
+
+    def test_three_in_quick_play_stay_together(self):
+        """Whatever the game suggested for each: two of them were put in a two-player mode, and the third left."""
+        rs = [self.node("Player%s" % c, 3658 + i) for i, c in enumerate("ABC")]
+        for r in rs:
+            r.call(lambda n=r.node: setattr(n.mm, "fill_wait", 2.0))
+        self.link(*rs)
+        games = [self.game(r, 11 * (i + 1), "Player%s" % c) for i, (r, c) in enumerate(zip(rs, "ABC"))]
+        for g, (mode, players) in zip(games, ((6, (2, 2)), (1, (6, 8)), (10, (2, 2)))):
+            g.search(mode, *players)
+        worlds = [sam_t.reserved(g.recv_kind(mp_sam.WORLD_RESERVED, timeout=10)) for g in games]
+        self.assertEqual(worlds[0], worlds[1])
+        self.assertEqual(worlds[0], worlds[2])
+        self.assertTrue(any("mode 4: ['Player" in x for x in self.lines), self.lines)
+
+    def test_the_host_is_the_player_the_others_reach(self):
+        """The first of the world's list; ours (the lowest id) when nobody is better."""
+        n = mp_p2p.Node("A", lan=False, dht=False)
+        n.id = "0" * 16
+        ids = [n.id] + [c * 16 for c in "123"]
+        for nid in ids[1:]:
+            n.peers[nid] = mp_p2p.Peer(nid, ("127.0.0.1", 1))
+        between = mp_p2p.Peer("9" * 16, ("127.0.0.1", 2))
+        self.assertEqual(n.pick_host(ids[:2]), n.id)
+        for nid in (ids[1], ids[3]):                    # we reach those two only through another
+            n.peers[nid].via, n.peers[nid].addr = between, None
+        self.assertEqual(n.pick_host(ids[:2]), n.id)
+        n.peers[ids[1]].knows = {ids[2]: {}}
+        n.peers[ids[2]].knows = {ids[3]: {}}
+        self.assertEqual(n.pick_host(ids), ids[2])
+        sent = []
+        n.send_to = lambda p, **m: sent.append(m)
+        entry = {nid: bytes([i + 1]) * mp_sam.ENTRY_SEARCH for i, nid in enumerate(ids)}
+        n.propose([(nid, {"name": "P" + nid[0], "p2p": 1, "entries": [mp_p2p.b64(entry[nid])]}) for nid in ids], 4)
+        blob = mp_p2p.unb64(sent[0]["blob"])
+        rows = [blob[0x13 + i * mp_sam.ENTRY:][:mp_sam.ENTRY] for i in range(4)]
+        self.assertEqual([r[0] for r in rows], [3, 1, 2, 4])
+        self.assertEqual([r[mp_sam.ENTRY_SEARCH] for r in rows], [1, 0, 0, 0])
+        self.assertEqual([x["id"] for x in sent[0]["players"]], ids)      # its leader first: what 0.7.1 checks
 
     def test_three_for_three_or_four_wait_then_play(self):
         # Issue #94: a mode that takes 3..4 players starts with three once the fill wait is over, not before.
