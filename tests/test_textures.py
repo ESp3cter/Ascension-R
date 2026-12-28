@@ -37,6 +37,7 @@ DRIVER = r'''
  * later waited for, as the backend does: ready(), then asked again); first <id> <w> <h> <r,g,b,a>: the first answer
  * alone; dump <id> <w> <h> <r,g,b,a> */
 /* icons: waits until the button icons have settled; state <id>; size <w> <h>. PAD_KIND: the device in use, for them. */
+extern "C" const wchar_t* rsx_ui_font_w(void) { return L"Segoe UI"; }
 extern "C" int ps3_pad_kind(void) { const char* e = getenv("PAD_KIND"); return e ? atoi(e) : 0; }
 extern "C" int ps3_pad_key_of(const char* line)
 {
