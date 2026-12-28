@@ -703,8 +703,8 @@ class Node:
             self.ask(p)
             return
         last = p.way_at if p.ways else p.last       # when the way we go to it was last proven
-        if now - max(last, r.asked) < ANSWER_IN + (WAYS_EVERY if last > r.asked else 0.0):
-            if last > r.asked:
+        if now - max(last, r.asked) < ANSWER_IN + (WAYS_EVERY if last >= r.asked else 0.0):
+            if last >= r.asked:             # the clock of some Pythons stands still for 16 ms: a fast answer
                 if not r.answers:
                     r.answers = True
                     self.log("the node of %s answers, its game sends nothing" % r.name)
