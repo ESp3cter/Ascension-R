@@ -37,6 +37,10 @@ static const wchar_t k_rpcs3_url[] =
     L"rpcs3-v0.0.43-20573-47599599_win64_msvc.7z";
 static const char k_rpcs3_sha256[] = "4876c2921d7a36fee007a3e9bf8cd42902f6f7da0bc67cb9d576ca386a1e4433";
 
+/* 7-Zip's console program for .7z, for where Windows' tar is missing (Wine). */
+static const wchar_t k_7zr_url[] = L"https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe";
+static const char k_7zr_sha256[] = "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc";
+
 static void set_phase(GameProgress* p, long phase)
 {
     if (!p) return;
@@ -174,6 +178,41 @@ static void work_folder(const wchar_t* data, wchar_t* work, size_t n)
     make_path(work);
 }
 
+static int read_file(const wchar_t* file, std::vector<unsigned char>& out)
+{
+    HANDLE h = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    LARGE_INTEGER size = {};
+    GetFileSizeEx(h, &size);
+    out.resize((size_t)(std::min)(size.QuadPart, 64ll << 20));
+    DWORD got = 0;
+    const BOOL ok = out.empty() || ReadFile(h, out.data(), (DWORD)out.size(), &got, NULL);
+    CloseHandle(h);
+    out.resize(got);
+    return ok;
+}
+
+/* Waits for a program that was started. Its exit code, or -1 if it did not end in time or was stopped. */
+static int wait_for(const PROCESS_INFORMATION& pi, DWORD wait_ms, const GameProgress* p)
+{
+    DWORD code = (DWORD)-1;
+    const ULONGLONG until = GetTickCount64() + wait_ms;
+    for (;;) {
+        if (WaitForSingleObject(pi.hProcess, 100) == WAIT_OBJECT_0) {
+            GetExitCodeProcess(pi.hProcess, &code);
+            break;
+        }
+        if (stopped(p) || GetTickCount64() >= until) {
+            TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, 3000);
+            break;
+        }
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return (int)code;
+}
+
 /* Runs a program with no window and waits for it. The exit code, or -1 if it did not start or end. */
 /* stdin_file, when given, is its standard input, and its output goes nowhere: RPCS3's --decrypt reads a KLIC from
  * standard input when a SELF needs one (not from the console it opens). */
@@ -206,22 +245,59 @@ static int run_hidden_in(const wchar_t* exe, wchar_t* cmd, const wchar_t* cwd, D
     if (in != INVALID_HANDLE_VALUE) CloseHandle(in);
     if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!started) return -1;
-    DWORD code = (DWORD)-1;
-    const ULONGLONG until = GetTickCount64() + wait_ms;
-    for (;;) {
-        if (WaitForSingleObject(pi.hProcess, 100) == WAIT_OBJECT_0) {
-            GetExitCodeProcess(pi.hProcess, &code);
-            break;
+    return wait_for(pi, wait_ms, p);
+}
+
+/* The same, with the lines of a file typed at the program's own hidden console, and an end of input (Ctrl+Z) after
+ * them: on Wine RPCS3's --decrypt reads the KLICs there and never looks at its standard input. */
+static int run_typed(const wchar_t* exe, wchar_t* cmd, const wchar_t* cwd, DWORD wait_ms, const GameProgress* p,
+                     const wchar_t* lines_file)
+{
+    std::vector<unsigned char> lines;
+    if (!read_file(lines_file, lines)) return -1;
+    std::vector<INPUT_RECORD> keys;
+    auto type = [&keys](WCHAR c, WORD vk, DWORD held) {
+        INPUT_RECORD r = {};
+        r.EventType = KEY_EVENT;
+        r.Event.KeyEvent.wRepeatCount = 1;
+        r.Event.KeyEvent.wVirtualKeyCode = vk;
+        r.Event.KeyEvent.uChar.UnicodeChar = c;
+        r.Event.KeyEvent.dwControlKeyState = held;
+        for (int down = 1; down >= 0; down--) {
+            r.Event.KeyEvent.bKeyDown = down;
+            keys.push_back(r);
         }
-        if (stopped(p) || GetTickCount64() >= until) {
-            TerminateProcess(pi.hProcess, 1);
-            WaitForSingleObject(pi.hProcess, 3000);
-            break;
+    };
+    for (const unsigned char c : lines) type(c == '\n' ? L'\r' : c, c == '\n' ? VK_RETURN : c, 0);
+    type(0x1A, 'Z', LEFT_CTRL_PRESSED);
+    type(L'\r', VK_RETURN, 0);
+
+    STARTUPINFOW si = {};
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, cwd, &si, &pi)) return -1;
+    static const DWORD k_std[3] = { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE };
+    HANDLE was[3];
+    for (int i = 0; i < 3; i++) was[i] = GetStdHandle(k_std[i]);
+    FreeConsole();
+    BOOL there = FALSE;
+    for (int i = 0; i < 100 && !there && !stopped(p); i++)
+        if (!(there = AttachConsole(pi.dwProcessId)) && WaitForSingleObject(pi.hProcess, 100) == WAIT_OBJECT_0) break;
+    if (there) {
+        const HANDLE con = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                                       OPEN_EXISTING, 0, NULL);
+        for (size_t at = 0; con != INVALID_HANDLE_VALUE && at < keys.size();) {
+            DWORD put = 0;
+            if (!WriteConsoleInputW(con, &keys[at], (DWORD)(std::min)(keys.size() - at, (size_t)256), &put) || !put) break;
+            at += put;
         }
+        if (con != INVALID_HANDLE_VALUE) CloseHandle(con);
+        FreeConsole();
     }
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-    return (int)code;
+    for (int i = 0; i < 3; i++) SetStdHandle(k_std[i], was[i]);
+    return wait_for(pi, wait_ms, p);
 }
 
 static int run_hidden(const wchar_t* exe, wchar_t* cmd, const wchar_t* cwd, DWORD wait_ms, const GameProgress* p)
@@ -315,7 +391,10 @@ static int rpcs3_decrypt(const wchar_t* exe_short, const wchar_t* cfg_short, con
     static wchar_t cmd[2 * GAME_PATH_MAX + 64];
     swprintf(cmd, sizeof cmd / sizeof cmd[0], L"\"%ls\" --decrypt \"%ls\"", exe_short, file_short);
     SetEnvironmentVariableW(L"RPCS3_CONFIG_DIR", cfg_short);
-    const int code = run_hidden_in(exe_short, cmd, cfg_short, wait_ms, p, keys);
+    WIN32_FILE_ATTRIBUTE_DATA a = {};
+    const bool some = keys && GetFileAttributesExW(keys, GetFileExInfoStandard, &a) && a.nFileSizeLow;
+    const int code = some && game_on_wine() ? run_typed(exe_short, cmd, cfg_short, wait_ms, p, keys)
+                                            : run_hidden_in(exe_short, cmd, cfg_short, wait_ms, p, keys);
     SetEnvironmentVariableW(L"RPCS3_CONFIG_DIR", NULL);
     return code;
 }
@@ -339,20 +418,6 @@ static int write_lines(const wchar_t* file, const std::vector<std::string>& line
     DWORD put = 0;
     const BOOL ok = WriteFile(h, all.data(), (DWORD)all.size(), &put, NULL) && put == all.size();
     CloseHandle(h);
-    return ok;
-}
-
-static int read_file(const wchar_t* file, std::vector<unsigned char>& out)
-{
-    HANDLE h = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) return 0;
-    LARGE_INTEGER size = {};
-    GetFileSizeEx(h, &size);
-    out.resize((size_t)(std::min)(size.QuadPart, 64ll << 20));
-    DWORD got = 0;
-    const BOOL ok = out.empty() || ReadFile(h, out.data(), (DWORD)out.size(), &got, NULL);
-    CloseHandle(h);
-    out.resize(got);
     return ok;
 }
 
@@ -643,10 +708,13 @@ static DWORD WINAPI fetch_worker(LPVOID arg)
     const FetchWorker w = *(FetchWorker*)arg;
     Fetch* f = w.f;
     unsigned char* buf = (unsigned char*)malloc(DL_BUF);
-    HINTERNET c = WinHttpConnect(f->session, f->host, f->port, 0);
     long long a, b;
-    while (buf && c && take_piece(f, &a, &b)) {
-        const int ok = fetch_range(f, c, w.slot, buf, &a, b);
+    while (buf && take_piece(f, &a, &b)) {
+        /* A handle of its own for each: Wine's goes on to the host a redirection led to, and the next piece was asked
+         * for there (404). The connections themselves are the session's, and kept. */
+        HINTERNET c = WinHttpConnect(f->session, f->host, f->port, 0);
+        const int ok = c && fetch_range(f, c, w.slot, buf, &a, b);
+        if (c) WinHttpCloseHandle(c);
         if (!ok && !f->abort) {
             if (f->ranges) {
                 InterlockedIncrement(&f->p->retries);
@@ -657,7 +725,6 @@ static DWORD WINAPI fetch_worker(LPVOID arg)
         }
         end_piece(f, a, b);
     }
-    if (c) WinHttpCloseHandle(c);
     free(buf);
     return 0;
 }
@@ -811,9 +878,25 @@ int game_fetch_rpcs3(const wchar_t* data, wchar_t* exe, size_t n, wchar_t* err, 
     wcscat_s(tar, MAX_PATH, L"\\tar.exe");
     static wchar_t cmd[P * 2 + 64];
     swprintf(cmd, sizeof cmd / sizeof cmd[0], L"\"%ls\" -xf rpcs3.7z", tar);   /* relative: tar takes no path that is not ASCII */
+    static wchar_t seven[P];
+    const wchar_t* tool = tar;
+    if (game_on_wine() || !is_file(tar)) {   /* Wine has no tar: 7-Zip's own small one, from its release */
+        swprintf(seven, P, L"%ls\\7zr.exe", dir);
+        set_phase(p, GP_DOWNLOAD);
+        if (!game_download(k_7zr_url, seven, L"7-Zip", p, err, en)) {
+            remove_tree(dir);
+            return 0;
+        }
+        if (!game_file_sha256(seven, sum) || strcmp(sum, k_7zr_sha256)) {
+            remove_tree(dir);
+            return fail(err, en, L"Could not unpack RPCS3 here. Install it yourself and choose rpcs3.exe");
+        }
+        swprintf(cmd, sizeof cmd / sizeof cmd[0], L"\"%ls\" x -y rpcs3.7z", seven);
+        tool = seven;
+    }
     set_phase(p, GP_UNPACK);
     t0 = GetTickCount64();
-    const int code = run_hidden(tar, cmd, dir, k_unpack_ms, p);
+    const int code = run_hidden(tool, cmd, dir, k_unpack_ms, p);
     fprintf(stderr, "[prepare] RPCS3 unpacked: exit %d, %.1f s\n", code, (GetTickCount64() - t0) / 1000.0);
     swprintf(exe, n, L"%ls\\rpcs3.exe", dir);
     if (code != 0 || !is_file(exe)) {
@@ -832,13 +915,24 @@ void game_drop_rpcs3(const wchar_t* data)
 }
 
 /* Ascension-R --prepare-game <game folder> [--rpcs3 <rpcs3.exe>] [--rap <file>]: the same work as the
- * launcher's, without the window. data is the settings' folder. */
-extern "C" int gowa_prepare_cli(const char* game, const char* rpcs3, const char* rap, const char* settings)
+ * launcher's, without the window. --rpcs3 download: the official build, as the launcher's Download RPCS3, removed
+ * afterwards. data is the settings' folder. */
+static int prepare_cli(const wchar_t* g, const char* rpcs3, const char* rap, const wchar_t* d)
 {
-    static wchar_t g[GAME_PATH_MAX], r[GAME_PATH_MAX], l[GAME_PATH_MAX], d[GAME_PATH_MAX], e[512];
-    MultiByteToWideChar(CP_UTF8, 0, game, -1, g, GAME_PATH_MAX);
-    MultiByteToWideChar(CP_UTF8, 0, settings, -1, d, GAME_PATH_MAX);
-    if (wchar_t* s = wcsrchr(d, L'\\')) *s = 0;
+    static wchar_t r[GAME_PATH_MAX], l[GAME_PATH_MAX], e[512];
+    if (rpcs3 && !strcmp(rpcs3, "download")) {
+        static char got[GAME_PATH_MAX * 3];
+        if (!game_fetch_rpcs3(d, r, GAME_PATH_MAX, e, sizeof e / sizeof e[0], NULL)) {
+            char m[1024];
+            WideCharToMultiByte(CP_UTF8, 0, e, -1, m, sizeof m, NULL, NULL);
+            printf("[prepare] %s\n", m);
+            return 1;
+        }
+        WideCharToMultiByte(CP_UTF8, 0, r, -1, got, sizeof got, NULL, NULL);
+        const int bad = prepare_cli(g, got, rap, d);
+        game_drop_rpcs3(d);
+        return bad;
+    }
     /* A disc (its folder, its PS3_GAME or its update): its update's GOWA.SELF, with its RPCS3. */
     static GameInfo gi;
     if (game_locate(g, &gi) > GAME_NONE && gi.disc) {
@@ -866,4 +960,13 @@ extern "C" int gowa_prepare_cli(const char* game, const char* rpcs3, const char*
     }
     printf("[prepare] GOWA.elf is ready\n");
     return 0;
+}
+
+extern "C" int gowa_prepare_cli(const char* game, const char* rpcs3, const char* rap, const char* settings)
+{
+    static wchar_t g[GAME_PATH_MAX], d[GAME_PATH_MAX];
+    MultiByteToWideChar(CP_UTF8, 0, game, -1, g, GAME_PATH_MAX);
+    MultiByteToWideChar(CP_UTF8, 0, settings, -1, d, GAME_PATH_MAX);
+    if (wchar_t* s = wcsrchr(d, L'\\')) *s = 0;
+    return prepare_cli(g, rpcs3, rap, d);
 }

@@ -26,6 +26,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+extern "C" const wchar_t* rsx_ui_font_w(void);   /* rsx_dxc.h */
+
 extern "C" int gowa_title_patch_on(const char* id);
 
 enum { B_L3 = 0x02, B_UP = 0x10, B_RIGHT = 0x20, B_DOWN = 0x40, B_LEFT = 0x80, B_L1 = 0x0400, B_R1 = 0x0800,
@@ -290,7 +292,7 @@ static void box(Canvas& c, RECT r, uint32_t rgb, float rad)
 static HFONT font(float size, int weight)
 {
     return CreateFontW(-U(size), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                       ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+                       ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, rsx_ui_font_w());
 }
 
 static int text_w(Canvas& c, HFONT f, const std::wstring& s)

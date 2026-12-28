@@ -1851,6 +1851,16 @@ static int system_font(const wchar_t* family)
     return ok;
 }
 
+extern "C" const wchar_t* rsx_ui_font_w(void);   /* rsx_dxc.h */
+
+/* The font of the texts: Bahnschrift, Segoe UI before Windows 10 1709. On Wine Arial: it has no Bahnschrift, and its
+ * "Segoe UI" is Times under that name. */
+static const wchar_t* body_font(void)
+{
+    static const wchar_t* const f = !game_on_wine() && system_font(L"Bahnschrift") ? L"Bahnschrift" : rsx_ui_font_w();
+    return f;
+}
+
 /* A text format; Silkscreen's from the exe's collection, the rest from Windows'. */
 static IDWriteTextFormat* tf(const wchar_t* family, float px, DWRITE_FONT_WEIGHT wt)
 {
@@ -1882,7 +1892,7 @@ static int fonts_make(void)
         if (*old[i]) { (*old[i])->Release(); *old[i] = NULL; }
     s_font_style = clean();
     /* Silkscreen's dots are an eighth of its size: at 8, 16 and 24 they are whole pixels at 100%, 150% and 200%. */
-    const wchar_t *pix = s_f_pixel, *body = system_font(L"Bahnschrift") ? L"Bahnschrift" : L"Segoe UI";
+    const wchar_t *pix = s_f_pixel, *body = body_font();
     s_tf_ui = tf(body, 15.0f, DWRITE_FONT_WEIGHT_NORMAL);
     s_tf_ui_b = tf(body, 15.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     s_tf_small = tf(body, 14.0f, DWRITE_FONT_WEIGHT_NORMAL);
@@ -2369,13 +2379,13 @@ static const wchar_t* icon_glyph(Icon rows)
  * targets draw aliased). */
 static void icon(Icon rows, float x, float y, unsigned rgb, float a = 1.0f, float k = 1.0f)
 {
-    if (clean()) {   /* the same icon from Windows' icon font, 16 DIPs a k */
+    /* Windows' icon font: the 11's, the 10's, or on Wine neither (NULL), and the dots are drawn there. */
+    static const wchar_t* const fam = system_font(L"Segoe Fluent Icons") ? L"Segoe Fluent Icons"
+                                    : system_font(L"Segoe MDL2 Assets") ? L"Segoe MDL2 Assets" : NULL;
+    if (clean() && fam) {   /* the same icon from that font, 16 DIPs a k */
         IDWriteTextFormat** fmt = s_tf_icon;
         const int i = k <= 1.0f ? 0 : k <= 1.5f ? 1 : k <= 2.0f ? 2 : 3;
-        if (!fmt[i]) {
-            const wchar_t* fam = system_font(L"Segoe Fluent Icons") ? L"Segoe Fluent Icons" : L"Segoe MDL2 Assets";
-            fmt[i] = tf(fam, 15.0f * k, DWRITE_FONT_WEIGHT_NORMAL);
-        }
+        if (!fmt[i]) fmt[i] = tf(fam, 15.0f * k, DWRITE_FONT_WEIGHT_NORMAL);
         const wchar_t* g = icon_glyph(rows);
         if (fmt[i] && g) {
             text(g, fmt[i], D2D1::RectF(x, y, x + 16.0f * k, y + 16.0f * k), rgb, a, DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -3042,7 +3052,7 @@ static void draw_play(void)
         glow_rect(panel, C_NEON, 0.75f, 2.0f);
         text(L"NATIVE PC PORT \x00B7 STATIC RECOMPILATION", s_tf_cap, R(px + 18, py + 14, pw - 36, 12), C_CYAN);
         if (clean()) {
-            if (!s_tf_name) s_tf_name = tf(system_font(L"Bahnschrift") ? L"Bahnschrift" : L"Segoe UI", 40.0f, DWRITE_FONT_WEIGHT_BOLD);
+            if (!s_tf_name) s_tf_name = tf(body_font(), 40.0f, DWRITE_FONT_WEIGHT_BOLD);
             if (s_tf_name) text(L"ASCENSION-R", s_tf_name, R(px + 16, py + 30, pw - 32, 46), C_GOLD, 1.0f, DWRITE_TEXT_ALIGNMENT_LEADING);
         } else if (s_bm_word) {
             const D2D1_RECT_F wr = word_rect(px + 14, py + 34, 4.0f);

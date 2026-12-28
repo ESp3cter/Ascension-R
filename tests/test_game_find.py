@@ -260,10 +260,10 @@ class GameFind(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(prefix="tree-", dir=self.tmp)
 
-    def run_t(self, *a):
+    def run_t(self, *a, **more):
         # The usual places RPCS3 keeps its files (%LOCALAPPDATA%\rpcs3 ...) point into the test's folder: a disc's
         # update is looked for there, and this PC's own RPCS3 must not be found.
-        env = dict(os.environ, LOCALAPPDATA=self.tmp, APPDATA=self.tmp, USERPROFILE=self.tmp)
+        env = dict(os.environ, LOCALAPPDATA=self.tmp, APPDATA=self.tmp, USERPROFILE=self.tmp, **more)
         r = subprocess.run([self.exe, *a], capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
         if a[0] in ("files", "needed"):
@@ -333,6 +333,18 @@ class GameFind(unittest.TestCase):
         out = self.run_t("pair", self.p("PS3", "Games", "BCES01741"))
         self.assertEqual(out[1:5], ["no_elf", "0", "01.12", disc])
         self.assertTrue(out[5].endswith(os.path.join("rpcs3", "dev_hdd0", "game", "BCES01741")), out)
+
+    def test_a_disc_finds_the_linux_rpcs3_on_wine(self):
+        # Its files are in the home folder, its own or Flatpak's, with no rpcs3.exe among them.
+        disc = make_disc(self.p("dumps", "BCES01741"))
+        for n, at in enumerate(((".config", "rpcs3"), (".var", "app", "net.rpcs3.RPCS3", "config", "rpcs3"))):
+            home = self.p("home%d" % n)
+            emu = make_rpcs3(os.path.join(home, *at))
+            os.remove(os.path.join(emu, "rpcs3.exe"))
+            wine = {"GOWA_ON_WINE": "1", "WINEHOMEDIR": "\\??\\" + home + "\\", "WINE_HOST_HOME": ""}
+            out = self.run_t("pair", self.p("dumps", "BCES01741"), **wine)
+            self.assertEqual(out[1:6], ["no_elf", "0", "01.12", disc, os.path.join(emu, "dev_hdd0", "game", "BCES01741")])
+            self.assertEqual(self.run_t("pair", self.p("dumps", "BCES01741"))[1], "incomplete")
 
     def test_a_disc_without_its_update(self):
         disc = make_disc(self.p("dumps", "BCES01741"))

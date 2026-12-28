@@ -1885,6 +1885,9 @@ def release_text(src, release, version, llvm=""):
     return text
 
 
+LINUX_SCRIPT = "Ascension-R-linux.sh"
+
+
 def cmd_package(args):
     """One zip for players, and beside it what reading their crash reports will take. Nothing is uploaded.
 
@@ -1940,6 +1943,15 @@ def cmd_package(args):
         shutil.copy2(os.path.join(folder, f), stage)
     # RecompLauncher sets the game up and shows its settings from this file, beside the program (recomplauncher.com/sdk)
     shutil.copy2(os.path.join(ROOT, "recomplauncher.json"), stage)
+    # Linux: the script that sets this up with Proton, and the menu entry's icon (packaging/linux)
+    linux = os.path.join(stage, "linux")
+    os.makedirs(linux)
+    with open(os.path.join(ROOT, "packaging", "linux", LINUX_SCRIPT), "rb") as f:
+        script = f.read().replace(b"\r\n", b"\n")   # bash takes no CRLF, whatever git checked out
+    for to in (linux, out):   # beside the zip too: the release has it as a file of its own
+        with open(os.path.join(to, LINUX_SCRIPT), "wb") as f:
+            f.write(script)
+    shutil.copyfile(os.path.join(ROOT, "docs", "images", "icon.png"), os.path.join(linux, "icon.png"))
     sdk = os.path.dirname(os.path.dirname(os.path.dirname(fsr)))
     third = os.path.join(PS3RECOMP, "third_party")
     for src, to in ((os.path.join(ROOT, "LICENSE"), "Ascension-R.txt"),

@@ -20,6 +20,8 @@ using std::min;
 #include "libs/input/cellPad.h"
 #include "ps3emu/ps3_settings.h"
 
+extern "C" const wchar_t* rsx_ui_font_w(void);   /* rsx_dxc.h */
+
 #pragma comment(lib, "gdiplus.lib")
 
 namespace gp = Gdiplus;
@@ -209,7 +211,7 @@ Path outline(const Label& l, float cx, float cy, float w, float size)
         return p;
     }
     if (l.text.empty()) return p;
-    gp::FontFamily segoe(L"Segoe UI");
+    gp::FontFamily segoe(rsx_ui_font_w());
     const gp::FontFamily* f = segoe.IsAvailable() ? &segoe : gp::FontFamily::GenericSansSerif();
     p->AddString(l.text.c_str(), (INT)l.text.size(), f, gp::FontStyleBold, size, gp::PointF(0, 0),
                  gp::StringFormat::GenericTypographic());

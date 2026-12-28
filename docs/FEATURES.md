@@ -10,7 +10,7 @@ game's folder there), before either, with the shader caches in its `cache`.
 The launcher finds the game's folder and decrypts `GOWA.SELF` by itself, with RPCS3 and the game's license file (`.rap`). It looks for
 both beside the game when the game is installed in RPCS3, and otherwise asks. It can download the official RPCS3 build for this, once, if
 you say so, and it removes it again. It works on copies in the folder of the settings and writes nothing to the game's folder or to an
-RPCS3 of yours. `Ascension-R --prepare-game <folder> [--rpcs3 <rpcs3.exe>] [--rap <file>]` does the same without the window.
+RPCS3 of yours. `Ascension-R --prepare-game <folder> [--rpcs3 <rpcs3.exe>|download] [--rap <file>]` does the same without the window.
 
 In the System tab, **Save files** has **Open folder**, **Export zip…** and **Import zip…**. **Export zip…** packs the
 `savedata` folder into a zip file (written to a temporary file first and renamed when done, refusing destinations inside

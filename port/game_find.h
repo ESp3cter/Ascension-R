@@ -116,6 +116,9 @@ int game_rank(const GameInfo* g);
 /* A file's SHA-256 in lower-case hex. 1 = read. */
 int game_file_sha256(const wchar_t* path, char hex[65]);
 
+/* Whether this runs on Wine (Proton, on Linux). GOWA_ON_WINE=0 or 1: as said (tests). */
+int game_on_wine(void);
+
 /* What a folder given as it is holds. A disc's PS3_GAME is paired with its update, and an update with its disc,
  * from the RPCS3 folders known (game_note_rpcs3, its games.yml and dev_hdd0) and the copies a search saw. */
 GameState game_probe(const wchar_t* dir, GameInfo* g);

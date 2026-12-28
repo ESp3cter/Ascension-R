@@ -36,6 +36,20 @@ FIRST START
    the first time. The other shaders are built the first time they are needed, so expect some stutter at first.
 
 
+ON LINUX (BETA)
+
+linux/Ascension-R-linux.sh sets this program up with Proton: it is not a native Linux version. The script is on the
+release's page too, and is all you need to download. In a terminal, as yourself (no root):
+
+  bash Ascension-R-linux.sh
+
+It downloads GE-Proton, umu-launcher and the latest Ascension-R, checks them, puts everything in
+~/.local/share/ascension-r and makes an entry in the applications menu. It needs about 9 GB, a 64-bit distribution with
+Python 3.10 or newer, and your graphics card's Vulkan driver. "steam" after the script's name adds it to Steam, for the
+Steam Deck's Gaming Mode; "uninstall" removes it and keeps your saves; --help lists the rest. In the launcher your own
+files are under Z:. The launcher's Update button works there as on Windows.
+
+
 CONTROLLERS
 
 Xbox controllers and other XInput pads, and through SDL3 the DualShock 4, the DualSense, Switch controllers and many

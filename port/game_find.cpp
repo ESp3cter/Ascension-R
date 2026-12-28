@@ -683,6 +683,46 @@ void game_note_rpcs3(const wchar_t* root)
     ReleaseSRWLockExclusive(&s_seen_lock);
 }
 
+int game_on_wine(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("GOWA_ON_WINE");
+        const HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+        on = e && *e ? *e != '0' : nt && GetProcAddress(nt, "wine_get_version") != NULL;
+    }
+    return on;
+}
+
+/* The home folder on Linux, as a path here. Proton's own word for it first: its WINEHOMEDIR is X:, another way into the
+ * same folder, where every copy would be found a second time. "" = not known. */
+static std::wstring wine_home(void)
+{
+    wchar_t home[GAME_PATH_MAX] = L"";
+    std::wstring h;
+    DWORD k = GetEnvironmentVariableW(L"WINE_HOST_HOME", home, GAME_PATH_MAX);
+    if (k && k < GAME_PATH_MAX && home[0] == L'/') h = std::wstring(L"Z:") + home;
+    else if ((k = GetEnvironmentVariableW(L"WINEHOMEDIR", home, GAME_PATH_MAX)) != 0 && k < GAME_PATH_MAX)
+        h = !wcsncmp(home, L"\\??\\", 4) ? home + 4 : home;
+    for (wchar_t& c : h)
+        if (c == L'/') c = L'\\';
+    if (h.size() < 3 || h[1] != L':') return L"";
+    while (h.size() > 3 && h.back() == L'\\') h.pop_back();
+    return h;
+}
+
+/* Where the Linux RPCS3 keeps its files (its own, and Flatpak's), those that are there. It has no rpcs3.exe. */
+static std::vector<std::wstring> wine_rpcs3(void)
+{
+    std::vector<std::wstring> out;
+    const std::wstring h = game_on_wine() ? wine_home() : L"";
+    if (h.empty()) return out;
+    const std::wstring in = h.back() == L'\\' ? h : h + L"\\";
+    for (const wchar_t* p : { L".config\\rpcs3", L".var\\app\\net.rpcs3.RPCS3\\config\\rpcs3" })
+        if (GetFileAttributesW((in + p + L"\\dev_hdd0").c_str()) != INVALID_FILE_ATTRIBUTES) out.push_back(in + p);
+    return out;
+}
+
 /* The RPCS3 folders to look in: those noted, the usual places, and the ones beside a folder: an RPCS3 in it, or in a
  * folder next to it or next to one of the three above it (E:\PS3\Games\<disc> finds E:\PS3\rpcs3). */
 static std::vector<std::wstring> rpcs3_roots(const wchar_t* beside)
@@ -704,6 +744,7 @@ static std::vector<std::wstring> rpcs3_roots(const wchar_t* beside)
         swprintf(p, sizeof p / sizeof p[0], L"%ls\\rpcs3", e);
         if (has_rpcs3(p)) add(p);
     }
+    for (const std::wstring& w : wine_rpcs3()) add(w);
     if (beside && *beside) {
         std::wstring up(beside);
         for (int level = 0; level < 4; level++) {
@@ -761,6 +802,12 @@ static int games_yml_dir(const wchar_t* root, const char* id, wchar_t* out, size
             if (!MultiByteToWideChar(CP_UTF8, 0, v.c_str(), -1, out, (int)n)) continue;
             for (wchar_t* c = out; *c; c++)
                 if (*c == L'/') *c = L'\\';
+            /* The Linux RPCS3's paths, from /: Wine has those under Z:. */
+            if (game_on_wine() && out[0] == L'\\' && out[1] != L'\\' && wcslen(out) + 3 < n) {
+                memmove(out + 2, out, (wcslen(out) + 1) * sizeof *out);
+                out[0] = L'Z';
+                out[1] = L':';
+            }
             folder_copy(out, n, std::wstring(out).c_str());
             return 1;
         }
@@ -1028,6 +1075,25 @@ static int not_worth_it(const wchar_t* name)
 
 struct Dir { std::wstring path; int depth; };
 
+/* On Wine the disks are Linux's one tree under Z:, and other letters lead into it again. From the likeliest up: the
+ * folders the Linux RPCS3 keeps its files in (Flatpak's too), the home folder, where games are put and disks are
+ * mounted. The system's own folders (/proc and /sys never end) are not looked in; links are not followed. */
+static void wine_roots(std::deque<Dir>& hot, std::deque<Dir>& cold)
+{
+    const std::wstring h = wine_home();
+    if (!h.empty()) cold.push_back({ h, 2 });
+    for (const std::wstring& r : wine_rpcs3()) hot.push_back({ r, 3 });
+    static const wchar_t* const places[] = { L"home", L"mnt", L"media", L"run\\media", L"var\\home", L"var\\mnt",
+                                             L"games", L"data", L"srv", L"opt" };
+    for (const wchar_t* p : places) {
+        const std::wstring d = std::wstring(L"Z:\\") + p;
+        const DWORD a = GetFileAttributesW(d.c_str());
+        if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) && !(a & FILE_ATTRIBUTE_REPARSE_POINT))
+            cold.push_back({ d, 1 });
+    }
+    cold.push_back({ L"C:\\", 0 });
+}
+
 static void keep_best(GameSearch* s, GameInfo* best, const GameInfo& g, std::set<std::wstring>& seen)
 {
     /* Another title counts only if it is this game: another release of it. A disc and its update are one copy,
@@ -1076,10 +1142,11 @@ GameState game_search(GameSearch* s, GameInfo* best)
             GameInfo g;
             if (game_locate(p, &g) > GAME_NONE) keep_best(s, best, g, seen);
         }
+        if (game_on_wine()) wine_roots(hot, cold);
         /* Every disk, the system's last: games are mostly on another one. */
         wchar_t sys[MAX_PATH] = L"C";
         GetSystemWindowsDirectoryW(sys, MAX_PATH);
-        const DWORD drives = GetLogicalDrives();
+        const DWORD drives = game_on_wine() ? 0 : GetLogicalDrives();
         for (int i = 0; i < 26; i++) {
             if (!(drives & (1u << i))) continue;
             wchar_t root[4] = { (wchar_t)(L'A' + i), L':', L'\\', 0 };

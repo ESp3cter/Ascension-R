@@ -70,6 +70,7 @@ int main(int argc, char** argv)
         char line[256];
         int found = 0;
         if (o) fprintf(o, "self %s\n", cfg);
+        if (getenv("FAKE_CONSOLE") && !freopen("CONIN$", "r", stdin)) return 4;   /* as RPCS3 does on Wine */
         while (fgets(line, sizeof line, stdin)) {
             line[strcspn(line, "\r\n")] = 0;
             if (o) fprintf(o, "key %s\n", line);
@@ -177,10 +178,10 @@ class DiscDecrypt(unittest.TestCase):
         return sorted((os.path.relpath(os.path.join(d, f), top), os.path.getsize(os.path.join(d, f)),
                        os.path.getmtime(os.path.join(d, f))) for d, _, fs in os.walk(top) for f in fs)
 
-    def run_disc(self, klic, tries=None):
+    def run_disc(self, klic, tries=None, **more):
         """game_prepare_disc on the update: its result line, and the tries RPCS3 saw, each the keys it was given."""
         before = self.tree(self.emu)
-        env = dict(os.environ, FAKE_OUT=self.out, FAKE_KLIC=klic)
+        env = dict(os.environ, FAKE_OUT=self.out, FAKE_KLIC=klic, **more)
         env.pop("GOWA_KLIC_TRIES", None)
         if tries:
             env["GOWA_KLIC_TRIES"] = tries
@@ -228,6 +229,19 @@ class DiscDecrypt(unittest.TestCase):
             self.assertNotIn(hexs(w), wide)
         self.assertIn("narrow key to try", err)
         self.assertIn("wide keys to try", err)
+
+    def test_the_keys_are_typed_on_wine(self):
+        # There RPCS3 reads them from the console it opens, not from its standard input.
+        wine = {"GOWA_ON_WINE": "1", "FAKE_CONSOLE": "1"}
+        out, err, tried = self.run_disc(hexs(KEY), **wine)
+        self.assertEqual(out, self.FOUND)
+        self.assertEqual(tried, [[hexs(KEY)]])
+        os.remove(self.out)
+        out, err, tried = self.run_disc(hexs(FOUR), **wine)    # many lines, and a try that finds nothing before
+        self.assertEqual(out, self.FOUND)
+        self.assertEqual(len(tried), 2)
+        for w in (KEY, TEXT, FOUR):
+            self.assertIn(hexs(w), tried[1])
 
     def test_the_key_rpcs3_logged(self):
         log = Path(self.emu, "log")
