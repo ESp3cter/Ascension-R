@@ -12,6 +12,12 @@ both beside the game when the game is installed in RPCS3, and otherwise asks. It
 you say so, and it removes it again. It works on copies in the folder of the settings and writes nothing to the game's folder or to an
 RPCS3 of yours. `Ascension-R --prepare-game <folder> [--rpcs3 <rpcs3.exe>] [--rap <file>]` does the same without the window.
 
+In the System tab, **Save files** has **Open folder**, **Export zip…** and **Import zip…**. **Export zip…** packs the
+`savedata` folder into a zip file (written to a temporary file first and renamed when done, refusing destinations inside
+`savedata`). **Import zip…** unpacks a zip on a background thread, takes only save folders containing a `PARAM.SFO`,
+asks first, saves a pre-import backup zip in `save-backups\` beside `savedata`, and replaces each matching save folder
+as a whole (rolling back on failure and showing where the backup is).
+
 RPCS3 is not needed if you have decrypted `GOWA.SELF` yourself (of a disc, the one in its update; `EBOOT.BIN` is another program):
 put `GOWA.elf` beside it, or pick it with **Choose GOWA.elf…** in the System tab. It is checked against version 1.12 either way. The
 disc and its update can be in any folders: Browse links to them, or set them in the settings, `[paths] vfs` the folder that holds

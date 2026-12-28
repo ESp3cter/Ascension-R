@@ -57,6 +57,9 @@ from %LOCALAPPDATA%\Ascension-R into it, so the game is not decrypted and built 
 Started from RecompLauncher, the program keeps them all in the recompdata folder beside Ascension-R.exe, portable.txt
 or not. Start it from there each time: on its own it uses the folders above.
 
+In the System tab, Export zip packs your saves into a zip file, and Import zip restores save folders (containing
+PARAM.SFO) from a zip after asking and making a safety backup in save-backups\ beside your savedata folder.
+
 
 TO UPDATE
 
