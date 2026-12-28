@@ -611,7 +611,10 @@ static bool is_protected_user_entry(const wchar_t* name)
     return false;
 }
 
-static bool copy_tree_update(const std::wstring& src, const std::wstring& dst, int root, std::wstring* err_file,
+/* level: 1 the release's own folder, 2 its kit\, 0 any other. The program comes last, and kit\kit-id.txt just before
+ * it: the id says which Kit the game's code was built with. When a copy fails with only some of the new files in, the
+ * old program still finds the old id: it plays with the code it has, and builds none from a mix of the two. */
+static bool copy_tree_update(const std::wstring& src, const std::wstring& dst, int level, std::wstring* err_file,
                              DWORD* last_err)
 {
     if (!make_dir_recursive(dst)) {
@@ -630,14 +633,16 @@ static bool copy_tree_update(const std::wstring& src, const std::wstring& dst, i
     bool ok = true;
     do {
         if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
-        if (root && is_protected_user_entry(fd.cFileName)) continue;
+        if (level == 1 && is_protected_user_entry(fd.cFileName)) continue;
         const std::wstring sp = src + L"\\" + fd.cFileName;
         const std::wstring dp = dst + L"\\" + fd.cFileName;
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;
-            if (!copy_tree_update(sp, dp, 0, err_file, last_err)) { ok = false; break; }
+            const int sub = level == 1 && !_wcsicmp(fd.cFileName, L"kit") ? 2 : 0;
+            if (!copy_tree_update(sp, dp, sub, err_file, last_err)) { ok = false; break; }
         } else {
-            if (root && !_wcsicmp(fd.cFileName, L"Ascension-R.exe")) { defer_exe = true; continue; }
+            if (level == 1 && !_wcsicmp(fd.cFileName, L"Ascension-R.exe")) { defer_exe = true; continue; }
+            if (level == 2 && !_wcsicmp(fd.cFileName, L"kit-id.txt")) continue;
             if (!copy_file_retry(sp, dp, last_err)) {
                 if (err_file) *err_file = dp;
                 ok = false;
@@ -652,6 +657,12 @@ static bool copy_tree_update(const std::wstring& src, const std::wstring& dst, i
         const std::wstring tmp = dp + L".new";
         if (!copy_file_retry(sp, tmp, last_err)) {
             if (err_file) *err_file = tmp;
+            return false;
+        }
+        const std::wstring id = L"\\kit\\kit-id.txt";
+        if (path_exists_file(src + id) && !copy_file_retry(src + id, dst + id, last_err)) {
+            DeleteFileW(tmp.c_str());
+            if (err_file) *err_file = dst + id;
             return false;
         }
         bool moved = false;
