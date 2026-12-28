@@ -249,7 +249,7 @@
   }
  },
  "TransportConfig": {
-  "GameMeshReceiveTimeOutSecs": 10,
+  "GameMeshReceiveTimeOutSecs": 20,
   "GameMeshInitialRecvTimeOutSecs": 10,
   "GameMeshKeepAliveSendSecs": 1,
   "GameMeshTimeOutLogSecs": 2,
@@ -260,7 +260,7 @@
   "MeshStateUpdateListSizeLocal": 32,
   "MeshStateUpdateListSizePerCon": 32,
   "MeshDisconnectProcessInterval": 1,
-  "MeshDisconnectBufferTime": 11,
+  "MeshDisconnectBufferTime": 21,
   "BandwidthPerNode": 16384,
   "EnablePacketForwarding": true,
   "MinForwardLimit": 0,
@@ -278,7 +278,7 @@
   "EnableForwardingClearFix": true
  },
  "PartyTransportConfig": {
-  "GameMeshReceiveTimeOutSecs": 10,
+  "GameMeshReceiveTimeOutSecs": 20,
   "GameMeshInitialRecvTimeOutSecs": 10,
   "GameMeshKeepAliveSendSecs": 1,
   "GameMeshTimeOutLogSecs": 2,
@@ -289,7 +289,7 @@
   "MeshStateUpdateListSizeLocal": 32,
   "MeshStateUpdateListSizePerCon": 32,
   "MeshDisconnectProcessInterval": 1,
-  "MeshDisconnectBufferTime": 11,
+  "MeshDisconnectBufferTime": 21,
   "BandwidthPerNode": 16384,
   "EnablePacketForwarding": true,
   "MinForwardLimit": 0,

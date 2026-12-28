@@ -13,7 +13,7 @@ none), which the game applies before anything reads it. join then ends; host run
 server on every address, for this PC's game and for the players who join it; auto runs the node of multiplayer with
 no host (mp_p2p.py), which finds the other players' nodes itself. Both run until the game ends (the node is in the
 game's job). Anything that stops it writes the reason into <dir>/node.error and ends with 2; what it does goes into
-<dir>/node.log.
+<dir>/node.log, after what the nodes before it wrote (the last 128 KB of it).
 """
 import argparse
 import os
@@ -32,6 +32,7 @@ SAM_PORT, GEO_PORT = 10070, 10012
 SIGNALING_PORT = mp_play.SIGNALING_PORT
 TSS_BLOCKS = os.path.join(ROOT, "online", "tss")
 ENV_FILE, ERROR_FILE, LOG_FILE = "game.env", "node.error", "node.log"
+LOG_KEEP = 128 << 10          # a report takes 256 KB of it (port/report.cpp): this much of the runs before
 P2P = {}      # more for mp_p2p.Node (tests: no LAN, no DHT)
 # Every variable the node decides: one it leaves out of a run is cleared, so nothing of another run or of the
 # player's own environment says otherwise.
@@ -50,6 +51,23 @@ def clean_online_id(name):
     ok = 3 <= len(name or "") <= 16 and name[0].isascii() and name[0].isalpha() and \
         all(c.isascii() and (c.isalnum() or c in "-_") for c in name)
     return name if ok else None
+
+
+def open_log(path):
+    """The log, going on after the runs before: the launcher starts a node of its own once the game has ended, and a
+    report made then had lost the match (#80)."""
+    try:
+        with open(path, "rb") as f:
+            old = f.read()
+        if len(old) > LOG_KEEP:
+            old = old[-LOG_KEEP:]
+            with open(path, "wb") as f:
+                f.write(old[old.find(b"\n") + 1:])
+    except OSError:
+        pass
+    f = open(path, "a", encoding="utf-8", errors="replace")
+    f.write("---- %s\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
+    return f
 
 
 def build_tss(elf, out, server_ip, sam_port=SAM_PORT, geo_port=GEO_PORT):
@@ -120,7 +138,7 @@ def main(argv):
             os.remove(os.path.join(a.dir, n))
         except FileNotFoundError:
             pass
-    log_file = open(os.path.join(a.dir, LOG_FILE), "w", encoding="utf-8")
+    log_file = open_log(os.path.join(a.dir, LOG_FILE))
 
     def log(text):
         line = time.strftime("%H:%M:%S ") + text

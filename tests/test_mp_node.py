@@ -134,6 +134,22 @@ class Node(unittest.TestCase):
         self.assertGreaterEqual(seen["p2p"], 3658)
         self.assertEqual(env["PS3_NP_ONLINE_ID"], "PlayerA")
 
+    def test_the_log_goes_on_after_the_runs_before(self):
+        """The launcher's own node starts when the game ends, and a report made then needs the match's log (#80)."""
+        path = Path(self.dir, mp_node.LOG_FILE)
+        for name in ("PlayerA", "PlayerB"):
+            self.assertEqual(mp_node.main(["join", "--server", "127.0.0.1", "--name", name, "--elf", "x.elf", "--dir",
+                                           self.dir]), 0)
+        text = path.read_text(encoding="utf-8")
+        self.assertEqual(text.count("---- "), 2)
+        self.assertLess(text.index("PlayerA"), text.index("PlayerB"))
+        path.write_text("".join("line %d\n" % i for i in range(40000)), encoding="utf-8")
+        mp_node.open_log(path).close()
+        lines = path.read_text(encoding="utf-8").splitlines()
+        self.assertLessEqual(path.stat().st_size, mp_node.LOG_KEEP + 64)
+        self.assertRegex(lines[0], r"^line \d+$")           # cut at a line
+        self.assertEqual(lines[-2], "line 39999")
+
     def test_a_taken_port_stops_the_host(self):
         s = socket.socket()
         s.bind(("0.0.0.0", 0))

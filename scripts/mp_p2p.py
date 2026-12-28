@@ -67,6 +67,10 @@ KEY = mp_dht.key("ascension-r/multiplayer/%d" % PROTOCOL)   # what every node an
 NODE_PORT = 36102
 LAN_GROUP, LAN_PORT = "239.255.65.82", 36103                 # the nodes on this PC's network
 PING_EVERY, PEER_TIMEOUT = 15.0, 60.0
+# In a match (#80): the game gives a player up after some seconds without data (MatchConfig.json). With none for
+# SILENT_AFTER its node is asked for an answer the way we go to it; none in ANSWER_IN, and every other way is asked,
+# again each WAYS_EVERY. A way just taken stays for WAY_STAYS: the answers over the others come in after it.
+SILENT_AFTER, ANSWER_IN, WAYS_EVERY, WAY_STAYS, WAYS_MAX = 1.5, 1.0, 1.0, 2.0, 6
 SEARCH_EVERY, SEARCH_TIMEOUT = 2.0, 7.0
 PROPOSE_TIMEOUT, LOCK_TIMEOUT, BUSY = 2.5, 4.0, 5.0
 LAN_EVERY, CONTACT_AGAIN = 5.0, 30.0
@@ -130,6 +134,9 @@ class Peer:
         self.knows = {}             # the nodes it told us it knows: id -> what it said of them
         self.state = "ready"        # what its player is doing (STATES)
         self.last = self.pinged = self.gossiped = time.monotonic()
+        self.froms = {}             # the addresses its own messages came straight from -> when the last one did
+        self.ways = False           # it understands "way" messages (0.7.2)
+        self.way_at = -1e9          # when a way to it was last taken in a match
         self.search = None          # its game's search while it searches (the message)
         self.search_at = 0.0
         self.busy_until = 0.0       # said no to a world, or did not answer: not proposed to before then
@@ -153,6 +160,10 @@ class RemotePlayer:
         self.token = 0
         self.activated = set()
         self.sent = self.got = 0      # game datagrams relayed to it and from it
+        self.got_at = 0.0             # when the last one came
+        self.asked = None             # its node asked for an answer since they stopped: when
+        self.ways_at = 0.0            # and when every way to it was last asked
+        self.answers = False          # said once in the log: its node answers, its game sends nothing
         self.said = None              # our player's activation of it, said again for a while: [payload, since, times]
 
     @property
@@ -281,6 +292,7 @@ class Node:
         self.carrying = {}              # (id, id) -> when we last carried a message between the two
         self.carrying_games = {}        # the same for their games' datagrams
         self.refused_at = -1e9
+        self.probed = {}                # address -> when a player of our match was last asked for an answer there
         self.dropped = {}               # (node id, why) -> when we last said that its game data is dropped
         self.dht_found, self.poked = [], 0.0
         self.search = None              # our game's search, as the others are told it
@@ -431,7 +443,8 @@ class Node:
 
     def hello(self, re):
         return {"t": "hello", "name": self.name, "v": PROTOCOL, "re": re, "nat": self.nat, "lan": self.lan_addrs,
-                "relays": self.relays, "state": self.state(), "fwd": list(self.forwarded) if self.forwarded else None}
+                "relays": self.relays, "state": self.state(), "fwd": list(self.forwarded) if self.forwarded else None,
+                "ways": True}
 
     def state(self):
         if self.community:
@@ -528,12 +541,15 @@ class Node:
     def game_from(self, data, addr):
         """The node a game datagram straight from addr is of. One we go through another node to may reach us itself:
         known by its player's name and the address it is seen at, and said hello to, so that we reach it so too."""
-        p = self.peer_at(addr)
+        p = self.peer_at(addr) or next((q for q in self.peers.values() if addr in q.froms), None)
         if p is None and len(data) >= 32:
             r = self.srv.players.get(nss.name_of(data[:16]).lower())
             if isinstance(r, RemotePlayer) and addr[0] in (r.peer.ip(), r.peer.heard and r.peer.heard[0]):
                 p = r.peer
-            self.contact(addr)
+            if p is not None and self.proves(p):
+                self.probe(p, addr)
+            else:
+                self.contact(addr)
         return p
 
     def handle(self, m, addr, via=None):
@@ -542,15 +558,22 @@ class Node:
         if t == "hello":
             self.hello_in(m, addr, via)
             return
+        if t == "way":
+            self.on_way(m, addr, via)
+            return
         p = self.peers.get(m["id"])
         if p is None:
             if via is None:
                 self.contact(addr)                   # a node that knows us and we not it: hello (now and then)
             return
         p.last = time.monotonic()
-        if via is None and p.via is None and p.addr != addr:   # its router gave it another port
-            self.log("node %s now at %s:%d" % ((p.id[:8],) + addr))
-            p.addr = addr
+        if via is None:
+            self.heard_at(p, addr)
+        if via is None and self.proves(p):
+            if p.via is not None or p.addr != addr:
+                self.probe(p, addr)
+        elif via is None and p.via is None:
+            self.moved(p, addr)
         elif via is None and p.via is not None:     # it reaches us itself and we go through another: hello, to do as it
             p.heard = addr
             self.contact(addr)
@@ -560,6 +583,118 @@ class Node:
                 handler(p, m)
             except (KeyError, TypeError, ValueError, AttributeError, IndexError) as e:
                 self.log("node %s: %s message not understood (%r)" % (p.id[:8], t, e))
+
+    def heard_at(self, p, addr):
+        """A message of p's own came straight from addr."""
+        p.froms[addr] = time.monotonic()
+        if len(p.froms) > 8:
+            del p.froms[min(p.froms, key=p.froms.get)]
+
+    def moved(self, p, addr):
+        """A message straight from p, from another address than the one we send to: its router gave it another port, or
+        there are two networks between us. Then each side followed the other's address and never met: so the node with
+        the higher id holds on to the one it has while p is heard there (up to 0.7.1 neither did)."""
+        if p.addr == addr or (p.ways and self.id > p.id and
+                              time.monotonic() - p.froms.get(p.addr, -1e9) < SILENT_AFTER):
+            return
+        self.log("node %s now at %s:%d" % ((p.id[:8],) + addr))
+        p.addr = addr
+
+    # -- the way to a player of our match ------------------------------------------------------------------------
+    # What comes in one way does not say that we get through there as well, and a match has no time to find out. So a
+    # way is asked (n 0), answered the way it came (n 1), which proves it to the node that asked, and that said back
+    # (n 2) proves it to the other: both take it.
+
+    def plays_with(self, p):
+        """Whether p's player is in the match our game is in."""
+        return bool(self.playing and self.world and any(x["id"] == p.id for x in self.world["players"]))
+
+    def proves(self, p):
+        return p.ways and self.plays_with(p)
+
+    def say_way(self, p, n, addr, via):
+        m = {"t": "way", "n": n, "id": self.id}
+        if via is not None:
+            self.send_json(via.addr, t="fwd", to=p.id, m=m)
+        else:
+            self.send_json(addr, **m)
+
+    def probe(self, p, addr):
+        now = time.monotonic()
+        if now - self.probed.get(addr, -1e9) >= WAYS_EVERY:
+            self.probed[addr] = now
+            self.say_way(p, 0, addr, None)
+
+    def on_way(self, m, addr, via):
+        nid, n = m["id"], m.get("n")
+        p = self.peers.get(nid) or next((r.known for r in self.srv.players.values()
+                                         if isinstance(r, RemotePlayer) and r.known.id == nid), None)
+        if p is None or not self.plays_with(p) or n not in (0, 1, 2):
+            return
+        if via is None:
+            self.heard_at(p, addr)
+        if n == 0:
+            self.say_way(p, 1, addr, via)
+        elif self.take(p, addr, via) and n == 1:
+            self.say_way(p, 2, addr, via)
+
+    def take(self, p, addr, via):
+        """The way to p from now on, proven both ways; False when one was taken just before."""
+        now = time.monotonic()
+        same = p.via is via and (via is not None or p.addr == addr) and self.peers.get(p.id) is p
+        if not same and now - p.way_at < WAY_STAYS:
+            return False
+        p.way_at = now
+        if not same:
+            self.log("node %s (%s) now %s, in the match" % (
+                p.id[:8], p.name, "through node " + via.id[:8] if via is not None else "at %s:%d" % addr))
+            if via is not None and p.addr is not None:
+                p.public = p.addr                   # asked again if this way goes too
+            p.via, p.addr = via, addr if via is None else None
+            p.last = now
+            self.peers[p.id] = p
+        return True
+
+    def watch(self, r, now):
+        """A player whose game data stopped in the match. Its node may still answer (its game stands still, or is
+        gone), or the way to it is lost: the node between ended, a router changed. Then every way is asked."""
+        p = r.peer
+        ours = self.srv.players.get(self.name.lower())
+        if ours is None or ours is r or not nss.linked(r, ours) or now - r.got_at < SILENT_AFTER:
+            r.asked, r.answers = None, False
+            return
+        if r.asked is None:
+            r.asked, r.ways_at = now, 0.0
+            self.log("no game data of %s for %.1f s: asking its node, %s" % (
+                r.name, now - r.got_at, "through node " + p.via.id[:8] if p.via is not None else "straight"))
+            self.send_to(p, t="ping", state=self.state())
+            return
+        if now - max(p.last, r.asked) < ANSWER_IN + (WAYS_EVERY if p.last > r.asked else 0.0):
+            if p.last > r.asked:
+                if not r.answers:
+                    r.answers = True
+                    self.log("the node of %s answers, its game sends nothing" % r.name)
+                if now - r.ways_at >= WAYS_EVERY:
+                    r.ways_at = now
+                    self.send_to(p, t="ping", state=self.state())
+            return
+        if now - r.ways_at < WAYS_EVERY:
+            return
+        r.ways_at = now
+        between = sorted((q for q in self.peers.values() if q is not p and q.via is None and q.addr is not None and
+                          q.relays), key=lambda q: (p.id not in q.knows, -q.last))[:WAYS_MAX]
+        self.log("node %s (%s) does not answer: asking through %d nodes and at its own addresses" % (
+            p.id[:8], r.name, len(between)))
+        for a in dict.fromkeys(a for a in [p.addr, p.forwarded, p.heard, p.public] + p.lan + list(p.froms) if a):
+            if p.ways:
+                self.say_way(p, 0, a, None)
+            else:
+                self.send_json(a, **self.hello(0))
+        for q in between:
+            if p.ways:
+                self.say_way(p, 0, None, q)
+            else:                                   # up to 0.7.1: it follows the node a hello comes through
+                self.send_json(q.addr, t="fwd", to=p.id, m=dict(self.hello(0), id=self.id))
 
     def contact(self, addr):
         now = time.monotonic()
@@ -588,12 +723,21 @@ class Node:
                 if self.proposal and old.id in self.proposal["members"]:
                     self.abort("%s started again before the world started" % (old.name or old.id[:8]))
         if via is None:
-            if p.via is not None:
-                self.log("node %s (%s) reached at %s:%d itself" % ((nid[:8], p.name) + addr))
-            p.via, p.addr = None, addr
+            self.heard_at(p, addr)
+            if not new and self.proves(p):
+                if p.via is not None or p.addr != addr:
+                    self.probe(p, addr)
+            elif p.via is None and p.addr is not None:
+                self.moved(p, addr)
+            else:
+                if p.via is not None:
+                    self.log("node %s (%s) reached at %s:%d itself" % ((nid[:8], p.name) + addr))
+                p.via, p.addr = None, addr
             self.punching.pop(nid, None)
         elif p.via is None and p.addr is not None:
             pass                                    # it reaches us itself: that stays
+        elif p.via is not None and self.proves(p):
+            pass                                    # in a match the way changes by "way" messages alone
         else:
             p.via, p.addr = via, None
         p.name, p.last = str(m.get("name", ""))[:16], time.monotonic()
@@ -601,6 +745,7 @@ class Node:
         p.lan = [a for a in (addr_of(x) for x in (m.get("lan") or [])[:4]) if a]
         p.forwarded = addr_of(m.get("fwd")) if m.get("fwd") else None
         p.relays = bool(m.get("relays"))
+        p.ways = bool(m.get("ways"))
         if m.get("state") in STATES:
             p.state = m["state"]
         if new:
@@ -827,6 +972,8 @@ class Node:
         for r in list(self.srv.players.values()):
             if isinstance(r, RemotePlayer):
                 r.say_again(now)
+                if r.known.id in playing:
+                    self.watch(r, now)
         self.match()
         self.presence()
         self.write_status()
@@ -1161,6 +1308,7 @@ class Node:
             if to in sender.activated:
                 return              # said again: the game has it
             sender.activated.add(to)
+            sender.got_at = time.monotonic()        # its data may start
         elif kind == nss.DEACTIVATED:
             sender.activated.discard(to)
         elif kind == nss.GONE:
@@ -1199,6 +1347,7 @@ class Node:
         if not sender.got:
             self.log("game data of %s comes in, %s" % (sender.name, how))
         sender.got += 1
+        sender.got_at = time.monotonic()
         self.sig_udp.sendto(nss.UDP_MAGIC + bytes([nss.U_RELAYED]) + nss.oid(sender.name) + data[32:], to.udp)
 
 
