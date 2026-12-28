@@ -12,4 +12,7 @@
  * or makes others, so that the next start builds them. */
 #define AR_SHADERS_FOR "Ascension-R " AR_VERSION " shaders 1"
 
+/* Which changed defaults a settings file has been through ([launcher] defaults; main.cpp, saved_defaults). */
+#define GOWA_DEFAULTS_FORM "1"
+
 #endif

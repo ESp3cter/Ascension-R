@@ -383,7 +383,7 @@ static Opt s_opt[] = {
       "The pixel shaders of the game's files are built before play, after the vertex shaders on the first start (Enter "
       "or Start leaves them for the next), or by Build all shaders now below Clear shaders: some minutes, once. Places "
       "you reach later wait for fewer of them." },
-    { T_GRAPHICS, "graphics", "driver_warm", "vertex", "Prepare the graphics driver", 0, LIST(k_warm, k_warm_n), k_warm_s,
+    { T_GRAPHICS, "graphics", "driver_warm", "all", "Prepare the graphics driver", 0, LIST(k_warm, k_warm_n), k_warm_s,
       "The GPU's driver compiles each shader once more the first time it is used, and what needs it turns up late. Here "
       "it does so before play, at the first start and after each driver update; Enter or Start leaves the rest for the "
       "next. The times are a six-core processor's, the space is the driver's own cache on the system disk." },
@@ -829,6 +829,7 @@ static int save_all(void)
 {
     for (int i = 0; i < N_OPT; i++) ps3_settings_set(s_opt[i].section, s_opt[i].key, s_opt[i].cur);
     for (int i = 0; i < s_npopt; i++) ps3_settings_set(s_popt[i].section, s_popt[i].key, s_popt[i].cur);
+    ps3_settings_set("launcher", "defaults", GOWA_DEFAULTS_FORM);
     mods_keep();
     if (ps3_settings_save(NULL) != 0) {
         char m[1200];

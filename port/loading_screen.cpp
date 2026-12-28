@@ -24,8 +24,8 @@
  * Never while the game plays (it cost 7% of the frames beside it, docs/notes/2026-11-18-pixel-shader-prebuild-step2.md).
  *
  * Last, the GPU driver's own cache (graphics.driver_warm, --warm-driver): the driver compiles what the two builds made
- * once more, the first time each is used, and here that is done before play: under a minute for the vertex shaders on
- * six cores, once for each version and again after a driver update, seconds when the driver has them. Enter or Start
+ * once more, the first time each is used, and here that is done before play: some three minutes on six cores, under one
+ * for the vertex shaders alone, once for each version and again after a driver update, seconds when the driver has them. Enter or Start
  * leaves the rest for the next start here too. Done: <shader cache>.warmed names this version, the GPU and its driver
  * (precompile.cpp). If it fails it is not tried again until one of them changes.
  *

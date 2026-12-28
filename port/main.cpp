@@ -37,6 +37,7 @@
  * passthrough to <windows.h>; off Windows the toolkit's shim supplies the same
  * names over pthreads and mmap, so the call sites below are written once. */
 #include "win32_compat.h"
+#include "version.h"
 #include "ps3emu/thread_name.h"   /* ps3_thread_name: per-thread CPU tables and debuggers */
 #include "ps3emu/ps3_ftrace.h"    /* ps3_ft_dump: write a PS3_FTRACE trace on quitting */
 #include "report.h"               /* what a session leaves behind */
@@ -1319,6 +1320,21 @@ static void moved_paths(const char* settings_path)
     if (changed) ps3_settings_save(NULL);
 }
 
+/* A default that changed: the launcher writes every setting whole, so the file of who never touched it holds the old
+ * one. Taken over once: [launcher] defaults says the file has been through it (the launcher writes it too), and a
+ * value chosen after that stays. Form 1: graphics.driver_warm, vertex up to 0.7.0, is all. */
+static void saved_defaults(void)
+{
+    if (ps3_settings_int("launcher", "defaults", NULL, 0) >= atoi(GOWA_DEFAULTS_FORM)) return;
+    const char* v = ps3_settings_str("graphics", "driver_warm", NULL, NULL);
+    if (v && ps3_settings_ieq(v, "vertex")) {
+        ps3_settings_set("graphics", "driver_warm", "all");
+        printf("[settings] graphics.driver_warm: vertex was the default, now all\n");
+    }
+    ps3_settings_set("launcher", "defaults", GOWA_DEFAULTS_FORM);
+    ps3_settings_save(NULL);
+}
+
 /* ---------------------------------------------------------------------------
  * The session's log
  *
@@ -2040,6 +2056,9 @@ int main(int argc, char** argv)
     printf("[settings] %s: %s\n", settings,
            src == 0 ? "loaded" : src == 1 ? "no file, defaults" : "could not be read, defaults");
     if (portable_note[0]) printf("%s\n", portable_note);
+#ifdef _WIN32
+    if (src == 0 && !no_launcher && !elf && !precompile && !report) saved_defaults();   /* before --set: the file's own */
+#endif
     for (int i = 0; i < nsets; i++) {
         char sk[256];
         snprintf(sk, sizeof sk, "%s", sets[i]);

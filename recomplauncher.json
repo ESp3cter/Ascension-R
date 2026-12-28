@@ -412,7 +412,7 @@
         { "label": "Vertex shaders", "set": { "graphics/driver_warm": "vertex" } },
         { "label": "All shaders", "set": { "graphics/driver_warm": "all" } }
       ],
-      "defaults": { "graphics/driver_warm": "vertex" }
+      "defaults": { "graphics/driver_warm": "all" }
     },
     {
       "id": "preset", "label": "Preset", "group": "Game patches",

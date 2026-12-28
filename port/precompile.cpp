@@ -862,7 +862,7 @@ static int file_line(const std::string& path, char* line, int n)
 /* What graphics.driver_warm asks for: 0 nothing, 1 the vertex programs, 2 the pixel programs too. */
 static int warm_wanted(void)
 {
-    const char* v = ps3_settings_str("graphics", "driver_warm", "GOWA_DRIVER_WARM", "vertex");
+    const char* v = ps3_settings_str("graphics", "driver_warm", "GOWA_DRIVER_WARM", "all");
     return ps3_settings_ieq(v, "all") ? 2 : ps3_settings_ieq(v, "off") || !strcmp(v, "0") ? 0 : 1;
 }
 
