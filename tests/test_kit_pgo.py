@@ -89,6 +89,33 @@ class Imports(unittest.TestCase):
         self.assertLessEqual({"CreateThread", "Sleep", "MoveFileExA"}, def_names("kernel32_pgo.def"))
 
 
+class WithoutTheProfile(unittest.TestCase):
+    """The profiled DLL did not link on a player's PC (#117): the player still gets one, built without the profile."""
+    def build(self, profile, fails):
+        made, was, say = [], gowa.cmd_module, gowa.say
+
+        def module(args):
+            made.append(args.pgo)
+            if args.pgo in fails:
+                gowa.die("lld-link failed (x)")
+        gowa.cmd_module, gowa.say = module, lambda *a: None
+        try:
+            return gowa.kit_module("mod", 4, profile, "on (trained)" if profile else "off", "avx2"), made
+        finally:
+            gowa.cmd_module, gowa.say = was, say
+
+    def test_the_profile_is_kept_when_it_builds(self):
+        self.assertEqual(self.build("p", ()), ("on (trained)", ["p"]))
+
+    def test_a_build_that_fails_with_it_is_made_without(self):
+        self.assertEqual(self.build("p", ("p",)), ("none (with the profile: lld-link failed (x))", ["p", None]))
+
+    def test_a_build_that_fails_without_one_fails(self):
+        for profile, fails in ((None, (None,)), ("p", ("p", None))):
+            with self.assertRaises(SystemExit):
+                self.build(profile, fails)
+
+
 class Bar(unittest.TestCase):
     def test_the_training_is_on_the_bar_only_when_asked(self):
         off = gowa.KitProgress(io.StringIO(), 4, gowa.KIT_CHUNKS)

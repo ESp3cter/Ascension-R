@@ -21,7 +21,7 @@
  * 16: gowa_cheat_unlock (port/cheats.cpp). 17: gowa_photo_step and gowa_photo_place (port/photo_camera.cpp).
  * 18: gowa_ray_seen (port/god_rays.cpp). 19: cellGcm_zpass_hidden, the meshes not seen (native/spu_edge_copy.c).
  * 20: gowa_level_unload (port/level_unload.cpp). 21: gowa_boot_screens (port/boot_screens.cpp). */
-#define GAME_MODULE_ABI 21
+#define GAME_MODULE_ABI 22
 
 /* The program's functions. In the DLL each is one jump through the table. */
 #define GAME_MODULE_FUNCS(X)                                                                                                  \
@@ -39,8 +39,9 @@
     X(cellGcm_zpass_expect) X(cellGcm_zpass_hidden) X(gowa_edge_prop) X(gowa_game_log) X(gowa_mp_tutorial) X(gowa_online_pass) X(gowa_sam_ssl) X(gowa_tss_seen) X(gowa_sound_stop) \
     X(gowa_level_unload) X(gowa_boot_screens)
 
-/* The C runtime's, called by name. */
-#define GAME_MODULE_CRT(X) X(atexit) X(fputc) X(fwrite) X(memcmp) X(memcpy) X(memmove) X(sqrt) X(sqrtf)
+/* The C runtime's, called by name. The compiler calls memcpy, memmove, memset and memcmp on its own too, and which it
+ * calls hangs on the profile of "Optimise for this PC": a part the training never ran is compiled for size (#117). */
+#define GAME_MODULE_CRT(X) X(atexit) X(fputc) X(fwrite) X(memcmp) X(memcpy) X(memmove) X(memset) X(sqrt) X(sqrtf)
 
 /* The C runtime's, called through an import. */
 #define GAME_MODULE_IMPORTS(X)                                                                                                \

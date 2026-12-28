@@ -38,10 +38,14 @@ UCRT_INLINE = {"fprintf": "__stdio_common_vfprintf", "printf": "__stdio_common_v
                "snprintf": "__stdio_common_vsprintf", "sprintf": "__stdio_common_vsprintf",
                "vsnprintf": "__stdio_common_vsprintf", "vsprintf": "__stdio_common_vsprintf",
                "_snprintf": "__stdio_common_vsprintf", "sscanf": "__stdio_common_vsscanf"}
-# Called in native/ and taken by the compiler itself: the alpha.4 DLL's map has no reference to any of them. memset of
-# a known size is stores, fabs and fminf are instructions, fmaf is FMA, ldexpf is folded. A memset of a size known only
-# when it runs would be a call: then memset goes into the table, as any of these must if the link says so.
-INLINED = {"memset", "fabs", "fabsf", "fminf", "fmaf", "ldexpf"}
+# Called in native/ and taken by the compiler itself: the alpha.4 DLL's map has no reference to any of them. fabs and
+# fminf are instructions, fmaf is FMA, ldexpf is folded, in code compiled for size too. If the link says otherwise, it
+# goes into the table.
+INLINED = {"fabs", "fabsf", "fminf", "fmaf", "ldexpf"}
+# What clang calls on its own, for a copy, a fill or a comparison in the source or one it makes of a loop. Which ones
+# hangs on the profile of "Optimise for this PC": memset of a known size is stores where the code is hot and a call
+# where the training never ran it, and 0.7.0's build stopped at the link on a player's PC for it (#117).
+COMPILERS_OWN = {"memcpy", "memmove", "memset", "memcmp"}
 # In a branch for other systems only: spu_edge_verify.h takes _aligned_malloc on Windows.
 OTHER_SYSTEMS = {"aligned_alloc"}
 
@@ -80,6 +84,9 @@ class Table(unittest.TestCase):
                 missing.setdefault("%s (%s)" % (name, need) if need != name else name, []).append(f.name)
         self.assertEqual(missing, {}, "C runtime calls the DLL's table lacks: put each in GAME_MODULE_IMPORTS "
                                       "(or GAME_MODULE_CRT), and change GAME_MODULE_ABI")
+
+    def test_what_the_compiler_calls_on_its_own_is_there(self):
+        self.assertLessEqual(COMPILERS_OWN, table())
 
     def test_the_two_that_were_missing(self):
         self.assertTrue({"atol", "calloc"} <= table())

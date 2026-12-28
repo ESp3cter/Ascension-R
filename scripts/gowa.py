@@ -2588,6 +2588,22 @@ def cmd_kit_build(args):
     return rc
 
 
+def kit_module(mod, jobs, profile, note, cpu):
+    """The DLL a player plays with, from the training's profile when there is one: what ascension_game.ini says of the
+    profile. The code clang makes of it is another on every PC, so a build with it can stop where the normal one never
+    does (issue #117): then the DLL is built without, as when the training itself fails."""
+    try:
+        cmd_module(argparse.Namespace(out=mod, jobs=str(jobs), pgo=profile, cpu=cpu))
+        return note
+    except SystemExit:
+        if not profile:
+            raise
+        why = LAST_ERROR[0] if LAST_ERROR else "stopped"
+        say("[pgo] with the profile: %s; built again without one" % why)
+    cmd_module(argparse.Namespace(out=mod, jobs=str(jobs), pgo=None, cpu=cpu))
+    return "none (with the profile: %s)" % why.splitlines()[0]
+
+
 def put_on_disk(src, to):
     """src copied to `to`, on the disk itself before it takes that name: (its size, its SHA-256). A PC that stopped
     right after a build kept the names of what Windows had not written yet, with zeros in the files (issue #93)."""
@@ -2640,7 +2656,7 @@ def kit_build(out, jobs, args, t0):
     profile, pgo_note = None, "off"
     if getattr(args, "pgo", False):
         profile, pgo_note = kit_pgo_profile(out, jobs, args.cpu)
-    cmd_module(argparse.Namespace(out=mod, jobs=str(jobs), pgo=profile, cpu=args.cpu))
+    pgo_note = kit_module(mod, jobs, profile, pgo_note, args.cpu)
     # The DLL first, then what it was made from: the launcher takes the DLL only with that.
     dll = os.path.join(out, MODULE_DLL)
     size, digest = put_on_disk(os.path.join(mod, MODULE_DLL), dll)

@@ -22,7 +22,6 @@ EXPORTS
     fread
     fseek
     ftell
-    memset
     realloc
     strchr
     strcmp
