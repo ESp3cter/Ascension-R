@@ -2742,10 +2742,55 @@ static void w_label(const wchar_t* label, const wchar_t* desc, float x, float y,
 
 static void w_rule(float x, float y, float w) { fill(R(x, y - 1.0f, w, 2.0f), C_LINE); }
 
+/* The height of the game's picture in its window as Display sets it: the monitor this window is on (the game opens
+ * there), the window's size, or 720p times Windows' scale. */
+static float game_view_h(void)
+{
+    const Opt* mode = opt_find("display", "mode");
+    const Opt* size = opt_find("display", "window_size");
+    float w = 1280.0f * (float)s_dpi / 96.0f, h = 720.0f * (float)s_dpi / 96.0f;
+    unsigned a = 0, c = 0;
+    MONITORINFO mi;
+    mi.cbSize = sizeof mi;
+    if (mode && ps3_settings_ieq(mode->cur, "borderless")) {
+        if (GetMonitorInfoA(MonitorFromWindow(s_main, MONITOR_DEFAULTTOPRIMARY), &mi)) {
+            w = (float)(mi.rcMonitor.right - mi.rcMonitor.left);
+            h = (float)(mi.rcMonitor.bottom - mi.rcMonitor.top);
+        }
+    } else if (size && sscanf(size->cur, "%ux%u", &a, &c) == 2 && a >= 320 && c >= 180) {
+        w = (float)a;
+        h = (float)c;
+    }
+    return w * 9.0f / 16.0f < h ? w * 9.0f / 16.0f : h;
+}
+
+/* A warning under a setting's line, in the language shown; "" none. Scaling: DLSS with nothing to scale up (DLAA),
+ * which costs frames where most pick it to win some. */
+static const wchar_t* opt_warn(const Opt& o)
+{
+    static wchar_t b[400];
+    b[0] = 0;
+    if (strcmp(o.section, "graphics") || strcmp(o.key, "scaling") || !ps3_settings_ieq(o.cur, "dlss")) return b;
+    const Opt* rs = opt_find("graphics", "render_scale");
+    if (!rs) return b;
+    const float view = game_view_h(), full = view * 0.99f;
+    const float scene = ps3_settings_ieq(rs->cur, "native") ? view : 720.0f * (float)atof(rs->cur);
+    if (scene < full) return b;
+    const wchar_t* lower = 1440.0f < full ? L"1440p" : 1080.0f < full ? L"1080p" : 720.0f < full ? L"720p" : NULL;
+    if (lower)
+        swprintf(b, 400, TW(L"DLSS makes the picture cleaner here, but the game slower: the internal resolution is not "
+                            L"below the window's (DLAA). For more frames a second set Internal resolution to %ls."), lower);
+    return b;
+}
+
+/* The warning's height under a row's line, its gap with it; 0 without one. */
+static float warn_h(const wchar_t* warn, float tw) { return *warn ? 4.0f + text_h(warn, s_tf_desc, tw) : 0.0f; }
+
 static float opt_row_h(const Opt& o, float w)
 {
     float dh;
-    return row_h(label_h(o.desc ? W(o.desc) : NULL, w - ctl_w(o) - 32, &dh));
+    const float tw = w - ctl_w(o) - 32;
+    return row_h(label_h(o.desc ? W(o.desc) : NULL, tw, &dh) + warn_h(opt_warn(o), tw));
 }
 
 static float w_row(Opt& o, int oi, float x, float y, float w, int sw_id)
@@ -2753,8 +2798,10 @@ static float w_row(Opt& o, int oi, float x, float y, float w, int sw_id)
     const float cw = ctl_w(o), tw = w - cw - 32;
     float dh;
     const wchar_t* desc = o.desc ? W(o.desc) : NULL;
-    const float lh = label_h(desc, tw, &dh), rh = row_h(lh);
+    const wchar_t* warn = opt_warn(o);
+    const float wh = warn_h(warn, tw), lh = label_h(desc, tw, &dh) + wh, rh = row_h(lh);
     w_label(W(o.label), desc, x, y, tw, rh, lh, dh);
+    if (wh > 0.0f) text(warn, s_tf_desc, R(x, y + (rh + lh) * 0.5f - wh + 4.0f, tw, wh), C_WARN_T);
     const float cx = x + w - cw, cy = y + (rh - (o.check ? SW_H : SEG_H)) * 0.5f;
     if (o.check) w_switch(opt_on(o), cx, cy, sw_id);
     else if (o.text) w_textbox(o, oi, cx, cy, cw);
@@ -6197,7 +6244,7 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
  * or at GOWA_LAUNCHER_SHOT_DPI. The scene stands still in them, and nothing
  * runs: each state is only set while its shot is drawn, then put back. */
 enum { S_TAB, S_LIST, S_SEARCH, S_END, S_TOAST, S_DECRYPT, S_KEYS, S_KEYS_WAIT, S_KIT_RUN, S_KIT_NEED, S_KIT_ROW,
-       S_UPDATE, S_PREBUILD, S_ONLINE_JOIN, S_ONLINE_LIST };
+       S_UPDATE, S_PREBUILD, S_ONLINE_JOIN, S_ONLINE_LIST, S_SCALING };
 static const int k_shots[][2] = {
     { T_PLAY, S_TAB }, { T_GRAPHICS, S_TAB }, { T_DISPLAY, S_TAB }, { T_CONTROLS, S_TAB }, { T_PATCHES, S_TAB },
     { T_CHEATS, S_TAB }, { T_MODS, S_TAB }, { T_TROPHIES, S_TAB }, { T_TROPHIES, S_END }, { T_SYSTEM, S_TAB },
@@ -6210,7 +6257,7 @@ static const int k_shots[][2] = {
 #endif
     { T_PLAY, S_UPDATE }, { T_PLAY, S_PREBUILD }, { T_MODS, S_END },
     { T_ONLINE, S_TAB }, { T_ONLINE, S_ONLINE_JOIN }, { T_ONLINE, S_END }, { T_ONLINE, S_ONLINE_LIST },
-    { T_PLAY, S_ONLINE_LIST },
+    { T_PLAY, S_ONLINE_LIST }, { T_GRAPHICS, S_SCALING },
 };
 
 static void shot_state(int what, int on)
@@ -6334,7 +6381,7 @@ static void shots(const char* dir)
     for (int t = 0; t < (int)(sizeof k_shots / sizeof k_shots[0]); t++) {
         const int what = k_shots[t][1];
         s_tab = k_shots[t][0];
-        s_scroll[s_tab] = what == S_END || what == S_ONLINE_LIST ? 1e9f : 0.0f;   /* to its end */
+        s_scroll[s_tab] = what == S_END || what == S_ONLINE_LIST ? 1e9f : what == S_SCALING ? 640.0f : 0.0f;   /* 1e9: its end */
         s_dd = -1;
         s_hover = -1;
         shot_state(what, 1);

@@ -208,7 +208,7 @@
     },
     {
       "id": "scaling", "label": "Scaling", "group": "Picture",
-      "help": "How the picture is fitted to the window. AMD FSR and NVIDIA DLSS build detail from past frames and need MLAA off. DLSS needs an RTX card and NVIDIA's file: pick it once in Ascension-R's own launcher, which offers to download it from NVIDIA's GitHub.",
+      "help": "How the picture is fitted to the window. AMD FSR and NVIDIA DLSS build detail from past frames and need MLAA off. DLSS needs an RTX card and NVIDIA's file: pick it once in Ascension-R's own launcher, which offers to download it from NVIDIA's GitHub. DLSS adds frames only with an Internal resolution below the window's (720p in a 1080p window); at the same size it runs as DLAA, cleaner but slower.",
       "choices": [
         { "label": "Bilinear", "set": { "graphics/scaling": "bilinear" } },
         { "label": "Sharp bilinear", "set": { "graphics/scaling": "sharp" } },

@@ -81,6 +81,13 @@ class P2P(unittest.TestCase):
         wb = sam_t.reserved(gb.recv_kind(mp_sam.WORLD_RESERVED, timeout=15))
         return a, b, wa, wb
 
+    def test_a_range_kept_for_udp(self):
+        """The signaling server comes up where Windows keeps the ports it gives for UDP (Hyper-V and the like)."""
+        with sig_t.KeptPorts() as k:
+            r = self.node("PlayerA")
+        self.assertTrue(k.refused)
+        self.assertIn(r.ports[2], k.free)
+
     def test_two_nodes_give_their_games_one_world(self):
         a, b, wa, wb = self.two_in_a_world()
         self.assertEqual(wa, wb)                                   # one world: id, head, players, order

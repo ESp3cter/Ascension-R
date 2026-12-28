@@ -319,8 +319,8 @@ class Node:
         async def signaling(port):
             """The signaling server's TCP and UDP, on one number as the game has them: port, or another when it is
             taken, or when UDP cannot have it (Windows keeps ranges of ports by protocol, for Hyper-V and the like)."""
-            for attempt in range(20):
-                sig = await server(lambda r, w: nss.Player(self.srv, r, w).run(), port if attempt == 0 else 0)
+            for attempt in range(nss.PORT_TRIES):
+                sig = await server(lambda r, w: nss.Player(self.srv, r, w).run(), nss.port_to_try(attempt, port))
                 number = sig.sockets[0].getsockname()[1]
                 try:
                     udp, _ = await loop.create_datagram_endpoint(lambda: nss.Udp(self.srv),
