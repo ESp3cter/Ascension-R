@@ -708,13 +708,19 @@ class Node:
             if now >= pu["until"]:
                 del self.punching[nid]
                 via = pu["via"]
-                if self.peers.get(via.id) is via and via.via is None:
-                    if q is None:
-                        q = self.peers[nid] = Peer(nid, None)
-                        q.name = pu["name"]
-                    q.via, q.addr, q.public = via, None, pu["public"]
-                    self.log("node %s (%s): nothing got through; through node %s" % (nid[:8], q.name, via.id[:8]))
-                    self.send_to(q, **self.hello(0))
+                if q is not None and q.via is not None and self.peers.get(q.via.id) is q.via and q.via.via is None \
+                        and q.via.relays:
+                    continue
+                relay = via if (self.peers.get(via.id) is via and via.via is None and via.relays) else self.way_to(nid)
+                if relay is None:
+                    self.log("node %s (%s): nothing got through, and no node to carry it" % (nid[:8], pu["name"]))
+                    continue
+                if q is None:
+                    q = self.peers[nid] = Peer(nid, None)
+                    q.name = pu["name"]
+                q.via, q.addr, q.public = relay, None, pu["public"]
+                self.log("node %s (%s): nothing got through; through node %s" % (nid[:8], q.name, relay.id[:8]))
+                self.send_to(q, **self.hello(0))
                 continue
             if now >= pu["next"]:
                 pu["next"] = now + PUNCH_EVERY
