@@ -319,7 +319,7 @@ bool make_dirs(const std::wstring& base, const std::wstring& rel)
 }
 
 /* The zip's files into the folder `to`, which is made. "" when done, else why not. */
-std::string unzip(const std::wstring& zip, const std::wstring& to)
+std::string unzip(const std::wstring& zip, const std::wstring& to, volatile long* stop = nullptr)
 {
     FILE* f = _wfopen(zip.c_str(), L"rb");
     if (!f) return "it could not be opened";
@@ -347,6 +347,7 @@ std::string unzip(const std::wstring& zip, const std::wstring& to)
     std::vector<unsigned char> in(1 << 16), out(1 << 16);
     size_t at = 0;
     for (uint32_t k = 0; k < count; k++) {
+        if (stop && *stop) return "stopped";
         if (at + 46 > cd.size() || rd32(&cd[at]) != 0x02014B50u) return "its list of files is damaged";
         const unsigned char* c = &cd[at];
         const uint32_t flags = rd16(c + 8), method = rd16(c + 10), crc = rd32(c + 16), csize = rd32(c + 20),
@@ -375,6 +376,7 @@ std::string unzip(const std::wstring& zip, const std::wstring& to)
         if (method == 0) {
             if (csize != usize) why = "its files are damaged";
             while (why.empty() && left) {
+                if (stop && *stop) { why = "stopped"; break; }
                 const size_t take = (size_t)(left < in.size() ? left : in.size());
                 if (fread(in.data(), 1, take, f) != take) { why = "it ends early"; break; }
                 if (fwrite(in.data(), 1, take, o) != take) { why = "it could not write " + u8(rel); break; }
@@ -388,6 +390,7 @@ std::string unzip(const std::wstring& zip, const std::wstring& to)
             if (inflateInit2(&z, -MAX_WBITS) != Z_OK) why = "out of memory";
             int r = Z_OK;
             while (why.empty() && r != Z_STREAM_END) {
+                if (stop && *stop) { why = "stopped"; break; }
                 if (!z.avail_in) {
                     if (!left) { why = "it ends early"; break; }
                     const size_t take = (size_t)(left < in.size() ? left : in.size());
@@ -761,7 +764,10 @@ void read_result(ModList* l, const std::wstring& out)
 
 }  // namespace
 
-std::string mods_unzip(const std::wstring& zip, const std::wstring& to) { return unzip(zip, to); }
+std::string mods_unzip(const std::wstring& zip, const std::wstring& to, volatile long* stop)
+{
+    return unzip(zip, to, stop);
+}
 
 void mods_remove_tree(const std::wstring& dir, const std::wstring& within) { remove_tree(dir, within); }
 

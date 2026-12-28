@@ -431,7 +431,7 @@ static DWORD WINAPI update_dl_thread(void*)
     if (err.empty() && s_dl.p.stop) err = "stopped";
     if (err.empty()) {
         InterlockedExchange(&s_dl.p.phase, GP_UNPACK);
-        err = mods_unzip(zip, stage);
+        err = mods_unzip(zip, stage, &s_dl.p.stop);
     }
     if (err.empty() && s_dl.p.stop) err = "stopped";
     if (err.empty()) {
@@ -698,26 +698,30 @@ int update_apply_cli(void)
             CloseHandle(hp);
         }
     }
+    const std::wstring exe = dst + L"\\Ascension-R.exe";
+    std::wstring cmd = quote_win_arg(exe) + L" --clean-update " + quote_win_arg(update_root);
+    auto relaunch_and_clean = [&]() {
+        STARTUPINFOW si = {};
+        si.cb = sizeof si;
+        PROCESS_INFORMATION pi = {};
+        if (CreateProcessW(exe.c_str(), &cmd[0], NULL, NULL, FALSE, 0, NULL, dst.c_str(), &si, &pi)) {
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
+    };
     std::wstring err_file;
     DWORD last_err = 0;
     if (!copy_tree_update(src, dst, 1, &err_file, &last_err)) {
         wchar_t msg[1024];
         swprintf(msg, 1024,
                  L"Ascension-R could not finish installing the update.\n\nFile: %ls\nError: %lu\n\n"
-                 L"The downloaded files are still in:\n%ls",
-                 err_file.c_str(), (unsigned long)last_err, src.c_str());
+                 L"The temporary update folder will be cleaned up and your previous launcher will reopen.",
+                 err_file.c_str(), (unsigned long)last_err);
         MessageBoxW(NULL, msg, L"Ascension-R", MB_OK | MB_ICONERROR);
+        relaunch_and_clean();
         return 1;
     }
-    const std::wstring exe = dst + L"\\Ascension-R.exe";
-    std::wstring cmd = quote_win_arg(exe) + L" --clean-update " + quote_win_arg(update_root);
-    STARTUPINFOW si = {};
-    si.cb = sizeof si;
-    PROCESS_INFORMATION pi = {};
-    if (CreateProcessW(exe.c_str(), &cmd[0], NULL, NULL, FALSE, 0, NULL, dst.c_str(), &si, &pi)) {
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-    }
+    relaunch_and_clean();
     return 0;
 }
 
