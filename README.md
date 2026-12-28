@@ -171,9 +171,9 @@ The first start of each version builds the game's vertex shaders before the game
 minute or two the first time, seconds after an update. Then the same screen builds the pixel shaders of the game's
 files that the game draws with, two to three minutes on six cores the first time: **Enter** or a controller's **Start** leaves the rest for the next
 start, or for **Build all shaders now** in the launcher's sidebar (Build on the Play tab). The few it cannot build come
-the first time they are needed. Last, the graphics driver compiles the vertex shaders for your GPU, under a minute on six
-cores and again after a driver update (**Prepare the graphics driver**, in the Graphics tab: off, or the pixel shaders
-too). **Clear shaders**, in the launcher's sidebar, makes the next start build them again.
+the first time they are needed. Last, the graphics driver compiles the shaders for your GPU, some three minutes on six
+cores and again after a driver update (**Prepare the graphics driver**, in the Graphics tab: off, or the vertex shaders
+alone, under a minute). **Clear shaders**, in the launcher's sidebar, makes the next start build them again.
 
 A build from source keeps its settings, logs and shader caches in `build\`, and its saves in `gamedata\`.
 
@@ -259,8 +259,10 @@ For a copy that is not supported yet, its serial and version (RPCS3's game list 
 
 ### Does it run on Linux or the Steam Deck?
 
-One player plays it on Linux through Proton, in a Wine prefix made by Lutris
-([#12](https://github.com/rigaz29/Ascension-R/issues/12)). The Steam Deck has not been tried.
+Through Proton, as a beta: `Ascension-R-linux.sh`, on the [releases page](https://github.com/rigaz29/Ascension-R/releases),
+sets the Windows version up in one folder of your home, without root, and can add it to Steam. It has not been tried here
+with a real graphics card or on the Steam Deck, so reports are welcome. One player plays it in a Wine prefix made by Lutris
+([#12](https://github.com/rigaz29/Ascension-R/issues/12)).
 
 ### Can I use mods?
 
