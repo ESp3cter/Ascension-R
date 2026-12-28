@@ -2375,6 +2375,9 @@ KIT_SCRIPTS = ("gowa.py", "bench.py", "frames.py", "gametext.py", "modpack.py", 
 KIT_PLAY = ("scripts/mp_node.py", "scripts/mp_play.py", "scripts/mp_tss.py", "scripts/mp_sam.py", "scripts/mp_p2p.py",
             "scripts/mp_dht.py", "scripts/mp_upnp.py", "ps3recomp/tools/np_signaling_server.py")
 KIT_PLAY_FOLDERS = ("online/tss",)
+# The mods' packer and tools (port/mods.cpp, packaging/modtools.bat; `gowa.py text` is gametext.py's): not in the
+# Kit's id either. The launcher packs the mods again by itself when one of them changes.
+KIT_MODS = ("scripts/gametext.py", "scripts/modpack.py", "scripts/modtools.py")
 # Never in the Kit, whatever names them: what decrypts.
 KIT_NEVER = {"sdata_decrypt.h", "edat.c", "edat.h", "pkg_extract.py", "extract_jobmods.py", "check_repo.py"}
 KIT_ID = "kit-id.txt"
@@ -3123,19 +3126,23 @@ def cmd_kit_tree(args):
     return 0
 
 
-def kit_play_file(rel):
-    """Whether a path under the Kit (with /) is one the game runs while it plays (KIT_PLAY), not one of the build."""
-    return rel in KIT_PLAY or any(rel.startswith(d + "/") for d in KIT_PLAY_FOLDERS)
+def kit_beside_build(rel):
+    """Whether a path under the Kit (with /) is one that no DLL is made from: what the game runs while it plays
+    (KIT_PLAY), the mods' scripts (KIT_MODS), and the list of the Kit's files, whose names of sources the id has
+    already."""
+    return (rel in KIT_PLAY or rel in KIT_MODS or rel == KIT_FILES
+            or any(rel.startswith(d + "/") for d in KIT_PLAY_FOLDERS))
 
 
 def kit_digest(kit):
     """The Kit's id: the SHA-256 of the path and SHA-256 of every file in its folder but kit-id.txt, and but the
     __pycache__ the tools' own Pythons write there when they run (the Kit's runs with -B, the ones it starts do not),
-    and but what the game runs while it plays (KIT_PLAY): the id says which DLL the Kit builds."""
+    and but what no DLL is made from (kit_beside_build): the id says which DLL the Kit builds, and a player builds
+    the game's code again only when it changes."""
     h = hashlib.sha256()
     for r in sorted(os.path.relpath(os.path.join(d, f), kit) for d, _, fs in os.walk(kit) for f in fs):
         u = r.replace(os.sep, "/")
-        if r != KIT_ID and "__pycache__" not in r.split(os.sep) and not kit_play_file(u):
+        if r != KIT_ID and "__pycache__" not in r.split(os.sep) and not kit_beside_build(u):
             h.update(("%s %s\n" % (u, sha256(os.path.join(kit, r)))).encode())
     return h.hexdigest()
 

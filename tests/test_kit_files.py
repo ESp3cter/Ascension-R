@@ -73,6 +73,21 @@ class KitFiles(unittest.TestCase):
         Path(self.kit, "native", "spu_a.c").write_text("y")
         self.assertNotEqual(gowa.kit_digest(self.kit), before)
 
+    def test_the_mods_scripts_and_the_list_of_files_are_not_in_the_id(self):
+        """0.7.0 built the same DLL as 0.6.2, and yet every player had to build it again: only the mods' scripts
+        (KIT_MODS) had changed. Nor does a new line in kit-files.txt change the id; a new source does."""
+        before = gowa.kit_digest(self.kit)
+        for text in ("x", "y"):
+            for r in gowa.KIT_MODS:
+                Path(self.kit, r).write_text(text)
+            self.ship("native/spu_a.c", *(gowa.KIT_MODS if text == "y" else ()))
+            self.assertEqual(gowa.kit_digest(self.kit), before)
+        Path(self.kit, "scripts", "gowa.py").write_text("y")
+        self.assertNotEqual(gowa.kit_digest(self.kit), before)
+        Path(self.kit, "scripts", "gowa.py").write_text("x")
+        Path(self.kit, "native", "spu_c.c").write_text("x")
+        self.assertNotEqual(gowa.kit_digest(self.kit), before)
+
 
 if __name__ == "__main__":
     unittest.main()
