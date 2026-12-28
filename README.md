@@ -57,7 +57,8 @@ problems further in.
 ## Features
 
 - **Launcher:** a ready check, three presets (Smooth, Balanced, Ultra) and every setting below, in a Clean or a Retro
-  look. It finds the game's folder by itself, and says when a newer release is out, with a link to it.
+  look. It finds the game's folder by itself, says when a newer release is out, and installs it with **Update** on the
+  Play tab.
 - **Picture:** internal resolution from 1x to 4x or native, AMD FSR 1 and AMD FSR scaling (FSR 4.1 on AMD Radeon RX 6000 and
   newer, FSR 3.1 on other cards), NVIDIA DLSS on RTX cards in beta (see the FAQ), frame generation by AMD FSR or, in
   beta, by ANR FG (see the FAQ), SMAA 1x and anisotropic filtering. Shadow maps drawn 2x or 4x larger, bloom, blur and
@@ -88,11 +89,12 @@ problems further in.
 - **Trophies:** read from the game's own trophy list, in the game's language. A notice over the picture for each one
   won (Trophy notices in the Trophies tab turns it off), a Trophies page in the launcher, and the platinum once every
   single-player trophy is won.
-- **Saves:** backups kept before the game writes over a save.
+- **Saves:** backups kept before the game writes over a save, and export to a zip and import from one (System tab).
 - **Mods:** a `mods` folder beside the settings, which the launcher's Mods tab opens. A mod's folder or `.zip` dropped in shows on the
   launcher's Mods tab, where each one is switched on or off and ordered. Its files are read in place of the game's,
   files inside the game's archives and lines of its text go in as one more update, and its pictures take the place of
   the game's textures. A mod can add a language the game does not have; the game's own folder is never changed ([docs/MODDING.md](docs/MODDING.md)).
+  A game archive that a mod for version 1.00 has changed, a translation for example, is fitted to 1.12.
 - **Problem reports:** one button makes a zip of the logs, with your paths hidden.
 
 [docs/FEATURES.md](docs/FEATURES.md) describes each one and its setting.
@@ -103,7 +105,8 @@ The [releases page](https://github.com/rigaz29/Ascension-R/releases) has the Kit
 Its launcher finds your copy of the game, decrypts it with RPCS3 and builds the game's code on your PC, once, in about ten minutes.
 If you have decrypted the game's `GOWA.SELF` yourself, RPCS3 is not needed: **Choose GOWA.elf** in the System tab takes yours
 ([details](docs/FEATURES.md#game-folder-shaders-logs-and-recordings)).
-There is nothing else to install: the Kit brings its own Python and LLVM. Each release's notes have the steps.
+There is nothing else to install: the Kit brings its own Python and LLVM. Each release's notes have the steps. From 0.7.0 on,
+**Update** on the launcher's Play tab installs a newer release and keeps your settings, saves and mods.
 
 [RecompLauncher](https://recomplauncher.com/game/ascension-r) installs and updates the same Kit, and shows the settings on
 the game's page. Its Play goes straight into the game once the launcher above has set it up; hold Shift to see that
