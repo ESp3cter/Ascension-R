@@ -17,6 +17,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -247,6 +248,136 @@ class ListOfNodes(unittest.TestCase):
         c.via, c.addr = n.peers["2" * 16], None
         self.assertEqual(n.about(), {"title": "Example", "players": 1})
         self.assertNotIn("players", mp_p2p.Node("A", node_port=0, lan=False, dht=False).hello(0))
+
+
+class AtHome(unittest.TestCase):
+    """The community node beside a player's own (online.community): up only while the internet reaches it."""
+
+    def setUp(self):
+        self.lines = []
+        for mod, name, v in ((mp_reach, "WAIT", 0.05), (mp_p2p, "HOME_PROVEN", 0.3), (mp_p2p, "HOME_DOUBT", 0.2),
+                             (mp_p2p, "HOME_AGAIN", 0.3), (mp_p2p, "CONTACT_AGAIN", 0.5), (mp_p2p, "GOSSIP_EVERY", 0.5)):
+            self.addCleanup(setattr, mod, name, getattr(mod, name))
+            setattr(mod, name, v)
+        d = tempfile.TemporaryDirectory(prefix="node-")
+        self.addCleanup(d.cleanup)
+        self.dir = d.name
+
+    def run_with(self, what, gateway=None):
+        """what(own, player, stun, until): a player's node and the community node beside it, and a STUN server that
+        does (stun.back) or does not get through to it."""
+        async def run():
+            loop = asyncio.get_running_loop()
+            other, _ = await loop.create_datagram_endpoint(asyncio.DatagramProtocol, local_addr=("127.0.0.2", 0))
+            t, stun = await loop.create_datagram_endpoint(Stun, local_addr=("127.0.0.1", 0))
+            stun.elsewhere = other
+            player = mp_p2p.Node("Anna", self.lines.append, node_port=0, lan=False, dht=False,
+                                 status_file=os.path.join(self.dir, "players.txt"))
+            await player.start(sam_port=0, geo_port=0, sig_port=0)
+            own = mp_p2p.Node("community", self.lines.append, node_port=0, lan=False, dht=False, community=True, home=True,
+                              title="Anna (Oslo)", stun={"servers": [t.get_extra_info("sockname")], "private": True})
+            own.gateway_ip = gateway
+            await own.start()
+            player.kin, own.kin = own, player
+
+            async def until(cond, seconds=8):
+                for _ in range(int(seconds / 0.05)):
+                    if cond():
+                        return
+                    await asyncio.sleep(0.05)
+                self.fail("\n".join(self.lines))
+            try:
+                await what(own, player, stun, until)
+            finally:
+                own.close()
+                player.close()
+                t.close()
+                other.close()
+        asyncio.run(run())
+
+    def mine(self):
+        for _ in range(50):
+            try:
+                text = Path(self.dir, "players.txt").read_text(encoding="utf-8")
+                return [x.split("\t") for x in text.splitlines() if x.startswith(("mine", "node"))]
+            except OSError:         # being replaced
+                time.sleep(0.01)
+
+    def test_up_once_it_is_reached_and_down_when_it_is_no_more(self):
+        async def what(own, player, stun, until):
+            await until(lambda: own.home_state == "closed")
+            self.assertFalse(own.up)
+            await asyncio.sleep(0.6)
+            self.assertEqual((own.peers, player.peers), ({}, {}))                   # nobody is sent to it, nor is ours
+            self.assertEqual(self.mine(), [["mine", "closed", "0", "0", str(own.port)]])
+            stun.back = stun.elsewhere                                              # the port was opened
+            await until(lambda: own.up and own.id in player.peers and own.guests() == 1)
+            await until(lambda: self.mine()[0] == ["mine", "open", "1", "0", str(own.port)] and len(self.mine()) == 2)
+            self.assertEqual(self.mine()[1][4], "Anna (Oslo)")
+            stun.back = None                                                        # and closed again
+            await until(lambda: not own.up and own.id not in player.peers)
+            self.assertEqual((own.home_state, own.peers), ("closed", {}))
+        self.run_with(what)
+
+    def test_another_nat_in_front(self):
+        for gateway in ("192.168.1.2", "100.64.3.4", "203.0.113.9"):    # the servers see it at another address
+            async def what(own, player, stun, until):
+                await until(lambda: own.home_state != "checking")
+                self.assertEqual((own.home_state, own.up), ("shared", False))
+            self.run_with(what, gateway)
+
+    def test_no_server_says_nothing_of_the_port(self):
+        async def what(own, player, stun, until):
+            stun.back = stun.elsewhere
+            await until(lambda: own.up)
+            stun.t.close()
+            await asyncio.sleep(1.5)
+            self.assertTrue(own.up)
+        self.run_with(what)
+
+    def test_a_player_who_comes_in_opens_it(self):
+        n = mp_p2p.Node("community", self.lines.append, node_port=0, lan=False, dht=False, community=True, home=True)
+        n.t = type("T", (), {"sendto": lambda self, data, addr: None})()
+        hello = {"t": "hello", "v": mp_p2p.PROTOCOL, "id": "1" * 16, "name": "A"}
+        n.handle(hello, ("192.168.1.5", 5000))
+        self.assertEqual((n.up, n.peers), (False, {}))
+        n.handle(hello, ("8.8.8.8", 5000))
+        self.assertEqual((n.up, len(n.peers)), (True, 1))
+
+    def test_what_others_are_told_of_this_pcs_player(self):
+        n = mp_p2p.Node("community", node_port=0, lan=False, dht=False, community=True)
+        said = []
+        n.send_to = lambda p, /, **m: said.append((p.name, m))
+        ours, far, near = (mp_p2p.Peer(c * 16, (ip, 5000)) for c, ip in zip("123", ("127.0.0.1", "8.8.8.8", "192.168.1.7")))
+        for p, name in ((ours, "Ours"), (far, "Far"), (near, "Near")):
+            p.name = name
+            n.peers[p.id] = p
+
+        def told(to):
+            said.clear()
+            n.gossip(to)
+            return next(tuple(e["addr"]) for e in said[0][1]["list"] if e["name"] == "Ours")
+        self.assertEqual(told(far), ("127.0.0.1", 5000))        # it did not say: nothing better is known
+        ours.outside = ("203.0.113.5", 6000)
+        self.assertEqual((told(far), told(near)), (("203.0.113.5", 6000), ("127.0.0.1", 5000)))
+        ours.forwarded = ("203.0.113.5", 36102)
+        self.assertEqual(told(far), ("203.0.113.5", 36102))
+        said.clear()
+        n.on_intro(far, {"to": ours.id})
+        punch = {name: m["addrs"] for name, m in said}
+        self.assertEqual(punch["Far"][0], ["203.0.113.5", 36102])
+        self.assertNotIn(["127.0.0.1", 5000], punch["Far"])
+        self.assertEqual(punch["Ours"], [["8.8.8.8", 5000]])
+
+    def test_the_two_do_not_go_around_by_the_router(self):
+        a = mp_p2p.Node("Anna", node_port=0, lan=False, dht=False)
+        b = mp_p2p.Node("community", node_port=0, lan=False, dht=False, community=True, home=True)
+        a.kin, b.kin, sent = b, a, []
+        a.send_json = lambda addr, /, **m: sent.append(addr)
+        b.outside = ("203.0.113.5", 36104)
+        a.contact(("203.0.113.5", 36104))
+        a.contact(("203.0.113.6", 36104))
+        self.assertEqual(sent, [("203.0.113.6", 36104)])
 
 
 class OneFile(unittest.TestCase):

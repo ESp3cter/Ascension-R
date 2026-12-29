@@ -134,6 +134,30 @@ class Node(unittest.TestCase):
         self.assertGreaterEqual(seen["p2p"], 3658)
         self.assertEqual(env["PS3_NP_ONLINE_ID"], "PlayerA")
 
+    def test_a_community_node_beside_the_players(self):
+        """online.community: a node of its own, not up before it is reached; a port that is taken stops nothing."""
+        for name, v in (("P2P", {"lan": False, "dht": False, "node_port": 0}),
+                        ("HOME", {"dht": False, "upnp": False, "node_port": 0, "stun": {"servers": []}})):
+            self.addCleanup(setattr, mp_node, name, getattr(mp_node, name))
+            setattr(mp_node, name, v)
+        seen = []
+
+        async def wait(node):
+            seen.append((node.kin and (node.kin.up, node.kin.title, node.kin.community), node.home_state))
+            node.write_status()
+            seen.append(Path(self.dir, "players.txt").read_text(encoding="utf-8").splitlines()[1].split("\t")[:4])
+
+        a = mp_node.argparse.Namespace(name="PlayerA", elf="x.elf", dir=self.dir, relay=False, p2p_port=None, no_dht=True,
+                                       no_upnp=True, community=True, community_name="Anna (Oslo)")
+        self.assertEqual(mp_node.auto(a, "PlayerA", lambda t: None, wait=wait), 0)
+        self.assertEqual(seen[0], ((False, "Anna (Oslo)", True), None))
+        self.assertIn(seen[1][1], ("checking", "unknown"))
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("0.0.0.0", 0))
+            mp_node.HOME["node_port"] = s.getsockname()[1]
+            self.assertEqual(mp_node.auto(a, "PlayerA", lambda t: None, wait=wait), 0)
+        self.assertEqual(seen[2:], [(None, "taken"), ["mine", "taken", "0", "0"]])
+
     def test_the_log_goes_on_after_the_runs_before(self):
         """The launcher's own node starts when the game ends, and a report made then needs the match's log (#80)."""
         path = Path(self.dir, mp_node.LOG_FILE)

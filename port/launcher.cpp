@@ -98,6 +98,7 @@ extern "C" int  gowa_title_patch_default(int i);
 extern "C" int  gowa_online_name_ok(const char* name);
 extern "C" int  gowa_online_address_ok(const char* s);
 extern "C" int  gowa_online_nodes_ok(const char* s);
+extern "C" int  gowa_online_title_ok(const char* s);
 extern "C" const char* gowa_online_problem(void);
 extern "C" int  gowa_online_start(char* why, size_t n);
 extern "C" void gowa_online_lan(char* out, size_t n);
@@ -449,8 +450,14 @@ static Opt s_opt[] = {
     { T_ONLINE, "online", "relay_others", "on", "Help others connect", 1, SW,
       "Auto: two players who cannot reach each other may talk through your PC (a few pairs at most)." },
     { T_ONLINE, "online", "nodes", "", "Community nodes", 0, NULL, NULL, 0, NULL,
-      "Auto: nodes anyone can run on a reachable PC (scripts\\mp_p2p.py community), which introduce players and "
-      "carry for them: address:port, a comma between.", 63 },
+      "Auto: nodes anyone can run on a reachable PC, which introduce players and carry for them: address:port, a "
+      "comma between. They are found without this.", 63 },
+    { T_ONLINE, "online", "community", "off", "Make this PC a community node", 1, SW,
+      "Auto: while this window or the game is open, players who cannot reach each other play through your PC: about "
+      "6 KB/s each way for each pair of them, 24 pairs at most. It is only used once a check shows that the internet "
+      "reaches it. Every player can then find your internet address." },
+    { T_ONLINE, "online", "community_name", "", "Your node's name", 0, NULL, NULL, 0, NULL,
+      "What players see your node as in their list, such as Anna (Oslo): 24 characters at most.", 24 },
     { T_SYSTEM, "launcher", "language", "auto", "Launcher language", 0, LIST(k_uilang, k_uilang_n), NULL,
       "The language of this window. Windows language follows Windows' display language, and English where this window "
       "has no translation. The game's own text and speech are the next row's." },
@@ -676,6 +683,8 @@ static char s_mp_why[300];
 static char s_mp_text[8192];         /* players.txt as last read */
 static MpPlayer s_mp_players[24];
 static int s_mp_n, s_mp_total;       /* shown, and in all */
+static char s_mp_mine[12];           /* this PC's community node: how it does ("" for none), and with whom */
+static int s_mp_mine_n, s_mp_mine_pairs, s_mp_mine_port;
 static MpNode s_mp_nodes[6];
 static int s_mp_nn, s_mp_nodes_all;
 static char s_mp_nat[8];
@@ -685,7 +694,7 @@ static int s_mp_fake;
 static void mp_parse(void)
 {
     s_mp_n = s_mp_total = s_mp_nn = s_mp_nodes_all = 0;
-    s_mp_nat[0] = 0;
+    s_mp_nat[0] = s_mp_mine[0] = 0;
     s_mp_twin = 0;
     const char* p = s_mp_text;
     while (*p) {
@@ -713,6 +722,11 @@ static void mp_parse(void)
                 m.other = k >= 5 && !strcmp(f[4], "other");
                 snprintf(m.through, sizeof m.through, "%s", k >= 6 ? f[5] : "");
             }
+        } else if (k >= 5 && !strcmp(f[0], "mine")) {
+            snprintf(s_mp_mine, sizeof s_mp_mine, "%s", f[1]);
+            s_mp_mine_n = atoi(f[2]);
+            s_mp_mine_pairs = atoi(f[3]);
+            s_mp_mine_port = atoi(f[4]);
         } else if (k >= 5 && !strcmp(f[0], "node")) {
             s_mp_nodes_all++;
             if (s_mp_nn < (int)(sizeof s_mp_nodes / sizeof s_mp_nodes[0])) {
@@ -2668,6 +2682,7 @@ static int text_ok(const Opt& o)
 {
     if (!strcmp(o.key, "name")) return gowa_online_name_ok(o.cur);
     if (!strcmp(o.key, "nodes")) return gowa_online_nodes_ok(o.cur);
+    if (!strcmp(o.key, "community_name")) return gowa_online_title_ok(o.cur);
     return gowa_online_address_ok(o.cur);
 }
 static void w_textbox(Opt& o, int oi, float x, float y, float w)
@@ -2677,15 +2692,17 @@ static void w_textbox(Opt& o, int oi, float x, float y, float w)
     bevel(box, hovered(id) || on ? C_CARD_HI : C_BG, C_LO, C_EDGE, 2.0f, 1.0f, 1.0f, 0);
     if (on || bad) frame(box, bad ? C_BAD : C_GOLD, 1.0f, 2.0f);
     const wchar_t* shown = o.cur[0] ? W(o.cur) : on ? L"" : !strcmp(o.key, "name") ? L"Kratos" :
-                           !strcmp(o.key, "nodes") ? L"node.example.org:36102" : L"192.168.1.20";
+                           !strcmp(o.key, "nodes") ? L"node.example.org:36102" :
+                           !strcmp(o.key, "community_name") ? L"Anna (Oslo)" : L"192.168.1.20";
     text(shown, s_tf_ui, R(x + 12, y, w - 24, SEG_H), o.cur[0] ? C_TEXT : C_DIM);
     if (on) fill(R(x + 13 + text_w(o.cur[0] ? shown : L"", s_tf_ui), y + 8, 2, SEG_H - 16), C_GOLD);
     hit(box, id);
 }
 /* What a box takes: a name's letters, digits, - and _; an address's letters, digits, - and dots; the community
- * nodes', colons and commas too. */
+ * nodes', colons and commas too; the name of this PC's node, all but " and \. */
 static int text_char(const Opt& o, int c)
 {
+    if (!strcmp(o.key, "community_name")) return c >= 32 && c < 127 && c != '"' && c != '\\';
     if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-') return 1;
     if (!strcmp(o.key, "name")) return c == '_';
     return c == '.' || (!strcmp(o.key, "nodes") && (c == ':' || c == ','));
@@ -4008,9 +4025,9 @@ static void mods_draw(float x, float y, float w, float top, float bottom)
 /* The Multiplayer tab's notes, under its rows: why Play could not start multiplayer (until it does), where the players
  * who join find this PC (Host), and what they all see of it. */
 static char s_online_err[300];
-static int online_notes(const wchar_t* out[5], unsigned rgb[5])
+static int online_notes(const wchar_t* out[6], unsigned rgb[6])
 {
-    static wchar_t host[1400], err[400], node[400];
+    static wchar_t host[1400], err[400], node[400], mine[600];
     static char lan[400];
     static int lan_read;
     int n = 0;
@@ -4035,6 +4052,27 @@ static int online_notes(const wchar_t* out[5], unsigned rgb[5])
             out[n] = L"Another player online has the same online ID as you. The game tells players apart by it, so the "
                      L"two of you never meet in a match: change yours.";
             rgb[n++] = C_BAD;
+        }
+        if (s_mp_status == 1 && s_mp_mine[0]) {   /* this PC as a community node */
+            const char* st = s_mp_mine;
+            const int open = !strcmp(st, "open"), bad = !strcmp(st, "closed") || !strcmp(st, "shared") || !strcmp(st, "taken");
+            if (open) swprintf(mine, 600, TW(L"Your community node is on. Players on it: %d. Pairs that play through it now: %d."),
+                               s_mp_mine_n, s_mp_mine_pairs);
+            else if (!strcmp(st, "closed"))
+                swprintf(mine, 600, TW(L"Your PC is not a community node yet: nothing from the internet reaches it. Allow Python "
+                         L"in Windows' firewall, and forward UDP port %d on your router to this PC. It is checked again every "
+                         L"few minutes."), s_mp_mine_port);
+            else if (!strcmp(st, "shared"))
+                swprintf(mine, 600, TW(L"Your PC cannot be a community node on this connection: another router, or the address your "
+                         L"provider shares between its customers (CGNAT), is in front of your router, and lets nothing in."));
+            else if (!strcmp(st, "taken"))
+                swprintf(mine, 600, TW(L"Your PC is not a community node: another program uses UDP port %d."), s_mp_mine_port);
+            else if (!strcmp(st, "unknown"))
+                swprintf(mine, 600, TW(L"Your PC is not a community node yet: no server answered the check whether the internet "
+                         L"reaches it. It is tried again every few minutes."));
+            else swprintf(mine, 600, TW(L"Your community node: checking whether the internet reaches it\x2026"));
+            out[n] = mine;
+            rgb[n++] = bad ? C_BAD : open ? C_TEXT : C_TEXT2;
         }
         out[n] = L"Auto finds the other players through the BitTorrent DHT and on this PC's network: anyone who looks "
                  L"for Ascension-R players there can see this PC's address while this window or the game is open on Auto. "
@@ -4062,8 +4100,8 @@ static const wchar_t* k_nodes_note =
     L"itself. Each name is the one its owner gave it.";
 static float online_h(float w)
 {
-    const wchar_t* t[5];
-    unsigned c[5];
+    const wchar_t* t[6];
+    unsigned c[6];
     const int n = online_notes(t, c);
     float h = 10.0f;
     for (int i = 0; i < n; i++) h += text_h(t[i], s_tf_desc, w - 26) + 10.0f;
@@ -4107,8 +4145,8 @@ static void online_nodes(float x, float y, float w)
 }
 static void online_draw(float x, float y, float w)
 {
-    const wchar_t* t[5];
-    unsigned c[5];
+    const wchar_t* t[6];
+    unsigned c[6];
     const int n = online_notes(t, c);
     w_rule(x, y, w);
     y += 12.0f;
@@ -6726,8 +6764,8 @@ static void shot_state(int what, int on)
             s_mp_fake = 1;
             s_mp_status = 1;
             snprintf(s_mp_text, sizeof s_mp_text, "%s",
-                     what == S_ONLINE_TWIN ? "me\teasy\tready\t1\ttwin\nplayer\tready\tdirect\tKratos\n" :
-                     "me\teasy\tready\t4\nnode\t265\t3\tused\tExample (Europe)\nnode\t32\t5\t-\tExample (Singapore)\n"
+                     what == S_ONLINE_TWIN ? "me\teasy\tready\t1\ttwin\nmine\tshared\t0\t0\t36104\nplayer\tready\tdirect\tKratos\n" :
+                     "me\topen\tready\t4\nmine\topen\t5\t2\t36104\nnode\t265\t3\tused\tExample (Europe)\nnode\t32\t5\t-\tExample (Singapore)\n"
                      "node\t?\t1\t-\t\nplayer\tsearching\tdirect\tKratosFan\n"
                      "player\tplaying\tthrough\tDeimos_77\t\tExample (Europe)\n"
                      "player\tlobby\tdirect\tCallisto\tother\nplayer\tready\theard\tSpartanX\n");

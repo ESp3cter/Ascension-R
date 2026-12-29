@@ -12,6 +12,8 @@
  *   upnp       auto: on | off, the node asks the router to forward its port
  *   relay_others  auto: on | off, the node carries for players who cannot reach each other
  *   nodes      auto: community nodes, host[:port] with a comma between
+ *   community  auto: on | off, a community node beside the player's own, up while the internet reaches it (UDP 36104)
+ *   community_name  what players see that node as, 24 characters at most
  *   lan, dht   auto: on | off, the ways the node finds the others (tests turn them off)
  *
  * gowa_online_start runs scripts\mp_node.py with the Kit's Python (kit\ beside the program; in a build tree, scripts\
@@ -130,6 +132,14 @@ bool nodes_ok(const char* s)
     return strlen(s) <= 253;
 }
 
+/* A community node's name as the launcher takes it: printable ASCII without " and \\ (it goes on a command line). */
+bool title_ok(const char* s)
+{
+    for (size_t i = 0; s[i]; i++)
+        if (s[i] < 32 || s[i] > 126 || s[i] == '"' || s[i] == '\\') return false;
+    return strlen(s) <= 24;
+}
+
 /* A number setting, "" when it is not one (then left out). */
 std::wstring number(const char* key, long lo, long hi)
 {
@@ -167,8 +177,8 @@ std::string last_line(const std::string& s)
  * all: a node started with another sig is not the one the settings ask for now. */
 struct Args {
     int mode = 0;
-    std::string name, server, nodes, elf, game, sig;
-    bool relay = false, upnp = true, relay_others = true, lan = true, dht = true;
+    std::string name, server, nodes, elf, game, title, sig;
+    bool relay = false, upnp = true, relay_others = true, lan = true, dht = true, community = false;
     std::wstring port, game_mode, players, dir;
 };
 
@@ -227,6 +237,9 @@ extern "C" int gowa_online_address_ok(const char* s) { return s && address_ok(s)
 
 /* The community nodes setting as the launcher takes it. */
 extern "C" int gowa_online_nodes_ok(const char* s) { return s && nodes_ok(s); }
+
+/* The name of this PC's community node, as the launcher takes it. */
+extern "C" int gowa_online_title_ok(const char* s) { return s && title_ok(s); }
 
 /* What stops multiplayer from starting with these settings, or NULL: the launcher says it before Play (a toast, so
  * short). */
@@ -300,14 +313,16 @@ Args args_now(void)
     a.relay_others = ps3_settings_bool("online", "relay_others", NULL, 1) != 0;
     a.lan = ps3_settings_bool("online", "lan", NULL, 1) != 0;
     a.dht = ps3_settings_bool("online", "dht", NULL, 1) != 0;
+    a.community = a.mode == 3 && ps3_settings_bool("online", "community", NULL, 0) != 0;
+    if (a.community && title_ok(setting("community_name"))) a.title = setting("community_name");
     a.port = number("port", 1024, 65535);
     a.game_mode = number("game_mode", 1, 255);
     a.players = number("players", 1, 16);
     a.dir = settings_dir() + L"\\online";
     char sig[1200];
-    snprintf(sig, sizeof sig, "%d|%s|%s|%s|%s|%s|%d%d%d%d%d|%ls|%ls|%ls", a.mode, a.name.c_str(), a.server.c_str(),
-             a.nodes.c_str(), a.elf.c_str(), a.game.c_str(), a.relay, a.upnp, a.relay_others, a.lan, a.dht, a.port.c_str(),
-             a.game_mode.c_str(), a.players.c_str());
+    snprintf(sig, sizeof sig, "%d|%s|%s|%s|%s|%s|%d%d%d%d%d%d|%ls|%ls|%ls|%s", a.mode, a.name.c_str(), a.server.c_str(),
+             a.nodes.c_str(), a.elf.c_str(), a.game.c_str(), a.relay, a.upnp, a.relay_others, a.lan, a.dht, a.community,
+             a.port.c_str(), a.game_mode.c_str(), a.players.c_str(), a.title.c_str());
     a.sig = sig;
     return a;
 }
@@ -388,6 +403,10 @@ int start_with(const Args& a, char* why, size_t n)
         if (!a.relay_others) cmd += L" --no-relay-others";
         if (!a.lan) cmd += L" --no-lan";
         if (!a.dht) cmd += L" --no-dht";
+        if (a.community) {
+            cmd += L" --community";
+            if (!a.title.empty()) cmd += L" --community-name=\"" + wide(a.title.c_str()) + L"\"";
+        }
         if (!a.game.empty()) cmd += L" --game " + wide(a.game.c_str());
     }
     if (mode == 1) {
@@ -570,7 +589,8 @@ extern "C" int gowa_online_status(char* why, size_t n)
 }
 
 /* The node's players.txt (auto): "me\t<reachable>\t<state>\t<count>[\ttwin]" (another player has our name) and a
- * "node\t<ms>\t<players>\t<used or ->\t<name>" line for each community node it reaches (ms ? while not known; used: a player
+ * "mine\t<state>\t<players>\t<pairs>\t<port>" with online.community (state: checking, open, closed, shared, unknown, taken;
+ * pairs: of players, carried now), "node\t<ms>\t<players>\t<used or ->\t<name>" line for each community node it reaches (ms ? while not known; used: a player
  * goes through it), then a "player\t<state>\t<how>\t<name>[\t[other][\t<through>]]" line for each player it knows of (other:
  * a game of another region, whose multiplayer data is not ours: never in one match with us; through: the name of the
  * node between); "" when there is none. */

@@ -518,6 +518,9 @@ Play.
   server, or `community-node.bat` in the download's folder, with UDP port 36102 reachable. The tab lists the ones found:
   the name the owner gave it, how far it is, how many players are on it, and whether a player goes through it now. The
   quickest is taken by itself; the players in the list say which node they come through.
+- **Make this PC a community node** (`community`, off) and **Your node's name** (`community_name`): a community node of
+  your own while the launcher or the game is open, on UDP port 36104. The tab says whether the internet reaches it; until
+  it does, nobody is sent to it.
 
 The launcher's cheats go off once the game goes online for multiplayer, until it is started again.
 

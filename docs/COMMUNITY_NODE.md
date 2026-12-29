@@ -23,6 +23,10 @@ need to do nothing: Auto finds it by itself. Anyone can run one, and more than o
 
 ## Start it
 
+**In the launcher** (from 0.7.4 on): Multiplayer on Auto, then "Make this PC a community node". It runs while the launcher
+or the game is open, on UDP port **36104**, for 24 pairs of players at most. The tab says whether the internet reaches it;
+until a check has shown that, no player is sent to it. For a node that stays on, use one of the two below.
+
 **Linux**, with `Ascension-R-node.pyz` (one file, with the releases from 0.7.4 on; from the repository,
 `python3 scripts/community_node.py` writes it to `dist/node`):
 

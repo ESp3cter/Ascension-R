@@ -96,6 +96,10 @@ TITLE_MAX = 24                              # letters of the name its owner give
 COMMUNITY_EVERY = 600.0                     # announced under KEY_COMMUNITY
 CHECK_AGAIN, CHECK_PROVEN = 1800.0, 21600.0     # whether its port is reached, asked again: until it is, and after
 TOTALS_EVERY = 3600.0
+# A community node beside a player's own, switched on in the launcher: it is given out only while it is proven that the
+# internet reaches it, asked again at these: while it does, once it did not (one more no ends it), and until it does.
+HOME_PORT, HOME_PAIRS = 36104, 24
+HOME_PROVEN, HOME_DOUBT, HOME_AGAIN = 3600.0, 60.0, 300.0
 ACTIVATED_AGAIN = (0.5, 1.0, 2.0, 4.0, 8.0, 16.0)   # an activation is said again after these (a datagram may be lost)
 UPNP_LEASE, UPNP_RENEW = 3600, 1800
 MAX_PLAYERS = 8
@@ -119,6 +123,11 @@ def unb64(s, n=None):
     except (ValueError, TypeError):
         return None
     return b if n is None or len(b) == n else None
+
+
+def is_near(ip):
+    """An address of this PC or of a network at home: of no use to a node on the internet."""
+    return ip.startswith("127.") or mp_upnp.is_private(ip)
 
 
 def title_of(v):
@@ -202,6 +211,7 @@ class Peer:
         self.public = None          # its address as the node that told us of it sees it
         self.heard = None           # where a message of its own came from while we go through via
         self.forwarded = None       # the address and port its router forwards to it (UPnP), as it said
+        self.outside = None         # its address as the internet sees it, as it said: for one we see at a near one
         self.name = ""
         self.nat = "?"
         self.lan = []
@@ -355,7 +365,7 @@ class Node:
     def __init__(self, name, log=lambda text: None, p2p_port=3658, node_port=NODE_PORT, lan=True, dht=True,
                  dht_cache=None, quick_wait=5.0, boot=None, private=False, nodes=(), relays=True, upnp=False,
                  community=False, direct=True, status_file=None, stop_file=None, game=None, build_file=None,
-                 pairs=None, title=""):
+                 pairs=None, title="", home=False, stun=None):
         self.title = title_of(title)    # a community node's name
         self.id = os.urandom(8).hex()
         self.name, self.log, self.p2p_port = name, log, p2p_port
@@ -380,6 +390,14 @@ class Node:
         self.say_limit = Buckets(SAY_RATE, SAY_BURST) if community else None
         self.game_limit = Buckets(GAME_RATE, GAME_BURST) if community else None
         self.reach = None               # the question whether anyone reaches our port (a community node)
+        self.home = home                # a community node on a player's PC: not up before its port is proven to be reached
+        self.up = not home
+        self.kin = None                 # the player's node and the community node of one PC know each other
+        self.home_state = "checking" if home else None      # checking, open, closed, shared, unknown; taken: no port
+        self.stun = stun                # tests: the servers it asks
+        self.router_asked = False       # the router said yes or no to the port, or there is none that does
+        self.public_tasks = []
+        self.outside = None             # our address as the internet sees it, when it is one for everybody
         self.reached = None             # how we know that someone does: "servers", "player"
         self.totals = {"nodes": 0, "bytes": 0, "datagrams": 0, "over": 0}      # since the last line about them
         self.totals_at = time.monotonic()
@@ -465,10 +483,12 @@ class Node:
         if self.use_dht:
             self.dht = mp_dht.Dht(lambda d, a: self.t.sendto(d, a), self.log, self.dht_cache,
                                   boot=self.boot or mp_dht.BOOTSTRAP, private=self.private)
-            self.tasks.append(asyncio.ensure_future(self.dht_loop()))
-            if self.community:
-                self.tasks.append(asyncio.ensure_future(self.community_loop()))
+            if self.up:
+                self.announce()
+            if self.community and not self.home:
                 self.tasks.append(asyncio.ensure_future(self.reach_loop()))
+        if self.home:
+            self.tasks.append(asyncio.ensure_future(self.home_loop()))
         if self.use_upnp:
             self.tasks.append(asyncio.ensure_future(self.upnp_loop()))
         if self.nodes:
@@ -508,7 +528,7 @@ class Node:
         for pl in list(self.srv.players.values()):
             if not getattr(pl, "remote", False) and getattr(pl, "w", None) is not None:
                 pl.w.close()
-        for t in self.tasks:
+        for t in self.tasks + self.public_tasks:
             t.cancel()
         for t in (self.t, self.lan_t, self.sig_udp):
             if t:
@@ -551,7 +571,7 @@ class Node:
     def hello(self, re):
         return {"t": "hello", "name": self.name, "v": PROTOCOL, "re": re, "nat": self.nat, "lan": self.lan_addrs,
                 "relays": self.relays, "state": self.state(), "fwd": list(self.forwarded) if self.forwarded else None,
-                "ways": True, "build": self.build, **self.about()}
+                "pub": list(self.outside) if self.outside else None, "ways": True, "build": self.build, **self.about()}
 
     def about(self):
         """What a community node tells players of itself, for their list of nodes."""
@@ -673,6 +693,10 @@ class Node:
         rows = self.players()
         clean = lambda s: "".join(c for c in str(s) if c.isprintable() and c not in "\t\r\n")
         text = "me\t%s\t%s\t%d%s\n" % (self.nat, self.state(), len(rows), "\ttwin" if twin else "")
+        own = self.kin if self.kin is not None and self.kin.home else None
+        if own is not None or self.home_state:
+            text += "mine\t%s\t%d\t%d\t%d\n" % ((own or self).home_state, own.guests() if own else 0,
+                                               len(own.carrying_games) if own else 0, own.port if own else HOME_PORT)
         text += "".join("node\t%s\t%d\t%s\t%s\n" % ("?" if ms is None else ms, n, "used" if used else "-", clean(title))
                         for ms, n, used, title in self.community_nodes())
         text += "".join("player\t%s\t%s\t%s%s%s\n" % (
@@ -925,6 +949,8 @@ class Node:
         now = time.monotonic()
         if self.peer_at(addr) is not None or (not self.direct and addr not in self.node_addrs):
             return
+        if self.kin is not None and addr in (self.kin.forwarded, self.kin.outside):
+            return                  # this PC's other node: reached on this PC, not around by the router
         if now - self.contacted.get(addr, -1e9) < CONTACT_AGAIN:
             return
         self.contacted[addr] = now
@@ -934,6 +960,12 @@ class Node:
         if m.get("v") != PROTOCOL or (via is None and not self.direct and addr not in self.node_addrs):
             return
         nid = m["id"]
+        if not self.up:
+            if via is None and not m.get("re"):
+                self.came_in(addr)
+            if not self.reached:
+                return
+            self.go_up()
         p = self.peers.get(nid)
         new = p is None
         if new and self.community and not self.has_room(addr if via is None else via.addr):
@@ -973,6 +1005,7 @@ class Node:
         p.nat = m.get("nat") if m.get("nat") in ("open", "easy", "hard", "?") else "?"
         p.lan = [a for a in (addr_of(x) for x in (m.get("lan") or [])[:4]) if a]
         p.forwarded = addr_of(m.get("fwd")) if m.get("fwd") else None
+        p.outside = addr_of(m.get("pub")) if m.get("pub") else None
         p.relays = bool(m.get("relays"))
         p.ways = bool(m.get("ways"))
         p.build = build_of(m.get("build")) or p.build      # none said: an older node, known by its search
@@ -1048,12 +1081,20 @@ class Node:
     # -- what nodes know of each other: introductions, punching, carrying ----------------------------------------
 
     def gossip(self, p):
-        known = [{"id": q.id, "name": q.name, "nat": q.nat, "addr": list(q.addr), "lan": q.lan, "state": q.state,
+        known = [{"id": q.id, "name": q.name, "nat": q.nat, "addr": list(self.told(q, p)), "lan": q.lan, "state": q.state,
                   "build": q.build, "rtt": None if q.rtt is None else round(q.rtt),
                   "fwd": list(q.forwarded) if q.forwarded else None}
                  for q in self.peers.values() if q is not p and q.via is None and q.addr is not None]
         random.shuffle(known)
         self.send_to(p, t="peers", list=known[:GOSSIP_MAX])
+
+    @staticmethod
+    def told(q, p):
+        """Where p is told that q is: where we see it, unless that is an address of our PC or network and p is not
+        there; then where the internet sees it, if q said."""
+        if q.addr is not None and is_near(q.addr[0]) and not is_near(p.ip()):
+            return q.forwarded or q.outside or q.addr
+        return q.addr
 
     def on_peers(self, p, m):
         p.knows = {}
@@ -1092,10 +1133,10 @@ class Node:
         q = self.peers.get(m["to"])
         if q is None or q is p or q.via is not None or p.via is not None:
             return
-        def where(n):
-            return [list(a) for a in ([n.forwarded] if n.forwarded else []) + [n.addr] + n.lan]
-        self.send_to(q, t="punch", peer=p.id, name=p.name, addrs=where(p))
-        self.send_to(p, t="punch", peer=q.id, name=q.name, addrs=where(q))
+        def where(n, to):
+            return [list(a) for a in ([n.forwarded] if n.forwarded else []) + [self.told(n, to)] + n.lan]
+        self.send_to(q, t="punch", peer=p.id, name=p.name, addrs=where(p, q))
+        self.send_to(p, t="punch", peer=q.id, name=q.name, addrs=where(q, p))
 
     def on_punch(self, p, m):
         nid = m["peer"]
@@ -1222,6 +1263,9 @@ class Node:
             if p.via is None and p.id in self.peers and now - p.gossiped > GOSSIP_EVERY:
                 p.gossiped = now
                 self.gossip(p)
+        if self.kin is not None and self.kin.home and self.kin.up:
+            self.node_addrs.add(("127.0.0.1", self.kin.port))
+            self.contact(("127.0.0.1", self.kin.port))
         self.punch_tick(now)
         self.better_ways(now)
         if self.community:
@@ -1362,12 +1406,74 @@ class Node:
             nat = "hard"
         elif public:
             nat = "easy"
-        changed = nat != self.nat or forwarded != self.forwarded
+        outside = self.dht.public if public and not self.dht.symmetric else None
+        changed = nat != self.nat or forwarded != self.forwarded or outside != self.outside
         if nat != self.nat:
             self.log("reachable: %s" % nat)
-        self.nat, self.forwarded = nat, forwarded
+        self.nat, self.forwarded, self.outside = nat, forwarded, outside
         if changed:
             self.to_all(**self.hello(1))
+
+    def announce(self):
+        """On the DHT from now on."""
+        if self.dht:
+            self.public_tasks.append(asyncio.ensure_future(self.dht_loop()))
+            if self.community:
+                self.public_tasks.append(asyncio.ensure_future(self.community_loop()))
+
+    def go_up(self):
+        if not self.up:
+            self.up, self.home_state = True, "open"
+            self.log("up: players find this node now")
+            self.announce()
+
+    def go_down(self):
+        """Nobody comes in any more: the players are told, and find another way, and nobody new is sent here."""
+        self.log("down: %d nodes told" % len(self.peers))
+        for t in self.public_tasks:
+            t.cancel()
+        self.to_all(t="bye")
+        self.public_tasks, self.up, self.reached = [], False, None
+        self.peers.clear()
+        for d in (self.punching, self.carrying, self.carrying_games):
+            d.clear()
+
+    async def home_loop(self):
+        """The community node of a player's PC: up while the internet reaches it. Most homes' ports are not reached, and
+        a node that is not would only be one more that players try in vain."""
+        self.reach = mp_reach.Reach(lambda d, a: self.t.sendto(d, a), **(self.stun or {}))
+        for _ in range(48):                 # the router opens it first
+            if not self.use_upnp or self.router_asked:
+                break
+            await asyncio.sleep(0.25)
+        said, noes = None, 0
+        while True:
+            proven, seen, asked = False, [], 0
+            try:
+                proven, seen, asked = await self.reach.check()
+            except Exception as e:
+                self.log("the port could not be checked: %r" % e)
+            if proven:
+                state = "open"
+            elif not seen or not asked:
+                state = "unknown"
+            elif self.gateway_ip and (mp_upnp.is_private(self.gateway_ip) or self.gateway_ip not in [a[0] for a in seen]):
+                state = "shared"            # what the router has for its address outside is not that: another NAT
+            else:
+                state = "closed"
+            noes = 0 if proven or state == "unknown" else noes + 1
+            if state != said:
+                said = state
+                self.log("from the internet: %s (%d servers answered, %d asked for an answer from elsewhere)" % (
+                    state, len(seen), asked))
+            if proven:
+                self.reached = "servers"
+                self.go_up()
+            elif self.up and noes >= 2:
+                self.go_down()
+            if not self.up:
+                self.home_state = state
+            await asyncio.sleep(HOME_PROVEN if self.up and not noes else HOME_DOUBT if self.up else HOME_AGAIN)
 
     async def dht_loop(self):
         while True:
@@ -1437,6 +1543,7 @@ class Node:
         gw = await loop.run_in_executor(None, mp_upnp.discover)
         if gw is None:
             self.log("UPnP: no router answered")
+            self.router_asked = True
             return
         while True:
             try:
@@ -1447,9 +1554,11 @@ class Node:
                         self.port, "private (another NAT in front)" if mp_upnp.is_private(ext) else "public",
                         "" if ext else " (it did not say)"))
                 self.gateway, self.gateway_ip = gw, ext
+                self.router_asked = True
                 self.classify()
             except mp_upnp.Error as e:
                 self.log("UPnP: %s" % e)
+                self.router_asked = True
                 if self.gateway is not None:    # renewed no more: the port is not given out on its word now
                     self.gateway = self.gateway_ip = None
                     self.classify()

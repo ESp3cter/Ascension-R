@@ -2,7 +2,7 @@
 the launcher's Multiplayer is on ([online] in the settings; docs/notes/2026-11-22-multiplayer-phase5.md, phase6.md).
 
     mp_node.py auto --name <online id> --elf <GOWA.elf> --dir <folder> [--relay] [--p2p-port N] [--nodes H:P,...]
-                    [--no-upnp] [--no-relay-others] [--no-lan] [--no-dht]
+                    [--no-upnp] [--no-relay-others] [--no-lan] [--no-dht] [--community [--community-name <name>]]
     mp_node.py join --server <host> --name <online id> --elf <GOWA.elf> --dir <folder> [--relay] [--p2p-port N]
     mp_node.py host --name <online id> --elf <GOWA.elf> --dir <folder> [--relay] [--p2p-port N] [--mode N]
                     [--players N]
@@ -34,6 +34,7 @@ TSS_BLOCKS = os.path.join(ROOT, "online", "tss")
 ENV_FILE, ERROR_FILE, LOG_FILE = "game.env", "node.error", "node.log"
 LOG_KEEP = 128 << 10          # a report takes 256 KB of it (port/report.cpp): this much of the runs before
 P2P = {}      # more for mp_p2p.Node (tests: no LAN, no DHT)
+HOME = {}     # and for the community node beside it
 # Every variable the node decides: one it leaves out of a run is cleared, so nothing of another run or of the
 # player's own environment says otherwise.
 MANAGED = ("PS3_NET_ONLINE", "PSNR_SERVER", "PS3_NP_TEST_TICKET", "PS3_NP_TSS_FILE", "PS3_NP_TUS_DIR", "PS3_NET_HOSTS",
@@ -131,6 +132,9 @@ def main(argv):
     ap.add_argument("--no-relay-others", action="store_true", help="auto: carry no other players' messages")
     ap.add_argument("--no-lan", action="store_true", help="auto: no multicast on this network")
     ap.add_argument("--no-dht", action="store_true", help="auto: not on the BitTorrent DHT")
+    ap.add_argument("--community", action="store_true", help="auto: a community node beside the player's, once the "
+                                                             "internet is proven to reach it")
+    ap.add_argument("--community-name", default="", help="auto: what players see that node as")
     ap.add_argument("--game", help="auto: the title id of this PC's game")
     a = ap.parse_args(argv)
     os.makedirs(a.dir, exist_ok=True)
@@ -242,6 +246,24 @@ def free_udp(start, tries=10):
     return start
 
 
+async def community(a, player, log):
+    """This PC's community node beside the player's (online.community), in the same process: up only while the internet
+    reaches it (mp_p2p.Node.home_loop); players.txt says how it does. None when its port is taken."""
+    import mp_p2p  # noqa: E402
+    kw = dict(node_port=mp_p2p.HOME_PORT, lan=False, dht=not a.no_dht, upnp=not a.no_upnp, community=True, home=True,
+              pairs=mp_p2p.HOME_PAIRS, title=a.community_name, dht_cache=os.path.join(a.dir, "dht-nodes-community.json"))
+    kw.update(HOME)
+    own = mp_p2p.Node("community", lambda t: log("[community] " + mp_p2p.hide_addresses(t)), **kw)
+    try:
+        await own.start()
+    except OSError as e:
+        log("[community] UDP port %d cannot be used: %s" % (kw["node_port"], e))
+        player.home_state = "taken"
+        return None
+    player.kin, own.kin = own, player
+    return own
+
+
 def auto(a, name, log, wait=None):
     """Multiplayer with no host: this PC's node (mp_p2p.py). Its ports on this PC are the usual ones, or any when
     another game's node has them (two games on one PC: the second one's P2P port is 3659 or later)."""
@@ -265,6 +287,7 @@ def auto(a, name, log, wait=None):
             ports = await node.start(SAM_PORT, GEO_PORT, SIGNALING_PORT)
         except OSError as e:
             raise Stop("the node could not start: %s" % e.strerror) from None
+        own = await community(a, node, log) if getattr(a, "community", False) else None
         if not a.p2p_port:
             node.p2p_port = free_udp(3658 if ports[0] == SAM_PORT else 3659)
         tss = os.path.join(a.dir, "tss.bin")
@@ -280,6 +303,10 @@ def auto(a, name, log, wait=None):
                     await asyncio.sleep(0.25)
                 await asyncio.sleep(0.2)    # its goodbyes on their way
         finally:
+            if own is not None:
+                own.to_all(t="bye")
+                await asyncio.sleep(0.1)
+                own.close()
             node.close()
         return 0
 
