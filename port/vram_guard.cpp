@@ -71,6 +71,7 @@ static const uint32_t POOL_TOP = 0x009B1DC0, BLOCKS = 0x009AF51C, BLOCK_COUNT = 
 static const uint32_t TEX_BUDGET = 0x009B1DE0, TEX_IN_USE = 0x009B1DDC, POOL_SIZE = 0x009B1DC4, LEVEL_OWN = 0x009B1DD4;
 
 static uint32_t s_old_age = 240;   /* the textures' age limit at 0x83CD44 as last set (old_age_frame, below) */
+static uint32_t s_play_age = 240;  /* the same without the frames of a menu */
 
 static int pool_there()
 {
@@ -344,6 +345,59 @@ static const uint32_t FRAME_STEP = 0x009424A4, RATE = 0x0083B45C, OLD_AGE = 0x00
 
 static int unlocked(void) { return *(volatile int*)&g_gowa_patch_unlock_fps != 0; }
 
+static const uint32_t FRAMES = 0x009B9988;   /* the frame counter the stamps are taken from */
+static const uint32_t PAUSED = 0x0097602C;   /* 1 in the title's pause and items menus */
+static const uint32_t PAUSE_MENU = 0x008DD03C;   /* 1 in the pause menu and its pages alone */
+
+/* Issue #120: the items menu's pictures coarse for seconds as it opens, and the world after it closes. The title draws
+ * nothing of the world behind that menu, and a texture gets its bigger levels only while the textures are under their
+ * budget, which play keeps full. So the menu's got none until the world's counted as old, 4 s later, and then all of
+ * the world's went, one a frame: 30 to 45 MB, which streamed back in 5 to 8 s of play. In that menu now:
+ *
+ * - With less than MENU_ROOM of the budget free, a texture not drawn for a 24th of the limit (10 frames) is old: the
+ *   pass takes the one not drawn for longest, one a frame, until the menu's have room.
+ * - With that much free, the menu's frames do not count as age: the limit is longer by them, until the menu has been
+ *   closed for as long as the limit itself; what has not been drawn by then is old by the frames played alone.
+ *
+ * A level's load has the limit as it is in play: its data needs the room. So has the pause menu: the world is drawn
+ * behind it, and would take all the room made. */
+static const uint32_t MENU_ROOM = 8u << 20;
+
+static int in_items_menu(void)
+{
+    return !g_gowa_level_loading && vm_read32(PAUSED) == 1 && vm_read32(PAUSE_MENU) == 0;
+}
+
+static uint32_t menu_frames(uint32_t now)
+{
+    static uint32_t held, since, last;
+    const uint32_t step = now - last;
+    last = now;
+    if (g_gowa_level_loading || step > 60) {   /* not a frame's step: the first call, or the counter started over */
+        held = since = 0;
+    } else if (in_items_menu()) {
+        held += step;
+        since = 0;
+    } else if (held && (since += step) > s_play_age) {
+        held = since = 0;
+    }
+    return held;
+}
+
+/* The limit set, from the one in play. The title takes it from the frame counter without a sign: one past the counter
+ * would make every texture old, not none (Unlock FPS had it so for the first seconds, at up to 3840). */
+static void set_old_age(uint32_t play)
+{
+    s_play_age = play;
+    const uint32_t now = vm_read32(FRAMES);
+    uint32_t age = play + menu_frames(now);
+    if (in_items_menu() && vm_read32(TEX_IN_USE) + (uint64_t)MENU_ROOM > vm_read32(TEX_BUDGET)) age = play / 24;
+    if (age > now && age > TITLE_OLD_AGE) age = now > TITLE_OLD_AGE ? now : TITLE_OLD_AGE;
+    if (age == s_old_age) return;
+    vm_write32(OLD_AGE, age);
+    s_old_age = age;
+}
+
 static float guest_float(uint32_t addr)
 {
     const uint32_t u = vm_read32(addr);
@@ -373,35 +427,31 @@ static void old_age_frame(void)
         }
     }
     if (test_age > 0) {
-        if (s_old_age != (uint32_t)test_age) {
-            vm_write32(OLD_AGE, (uint32_t)test_age);
-            s_old_age = (uint32_t)test_age;
-        }
+        set_old_age((uint32_t)test_age);
         return;
     }
     if (!unlocked()) {
-        if (s_old_age != TITLE_OLD_AGE) {
-            vm_write32(OLD_AGE, TITLE_OLD_AGE);
-            s_old_age = TITLE_OLD_AGE;
-        }
+        set_old_age(TITLE_OLD_AGE);
         smooth = 0.0;
         return;
     }
     const double p = frame_periods();
-    if (!(p > 0.0)) return;
+    if (!(p > 0.0)) {
+        set_old_age(s_play_age);
+        return;
+    }
     smooth = smooth > 0.0 ? smooth + (p - smooth) / 16.0 : p;
     const double k = smooth >= 1.0 ? 1.0 : smooth < 1.0 / 16 ? 1.0 / 16 : smooth;
     const uint32_t age = (uint32_t)(TITLE_OLD_AGE / k + 0.5);
-    if (age != s_old_age) {
-        vm_write32(OLD_AGE, age);
+    if (age != s_play_age) {
         static int said;
         if (!said++) {
             fprintf(stderr, "[vram] Unlock FPS: a texture counts as old after %u frames, 4 s at %.0f frames a second\n",
                     age, 59.94 / smooth);
             fflush(stderr);
         }
-        s_old_age = age;
     }
+    set_old_age(age);
 }
 
 extern "C" void gowa_vram_manager(ppu_context*, uint32_t)
@@ -693,7 +743,7 @@ extern "C" void gowa_vram_cut(ppu_context* ctx, uint32_t)
         const uint32_t st = vm_read32(0x009B2298) + (uint32_t)((d / 128) * 16);   /* srawi 7 + addze: toward zero */
         if (is_there(st, 16)) {
             stamp = vm_read32(st + 8);
-            if (stamp) vm_write32(st + 8, stamp + s_old_age);   /* the pass's limit: 240, more with Unlock FPS */
+            if (stamp) vm_write32(st + 8, stamp + s_play_age);   /* the pass's limit: 240, more with Unlock FPS */
         }
     }
     static volatile LONG said;
@@ -701,7 +751,7 @@ extern "C" void gowa_vram_cut(ppu_context* ctx, uint32_t)
     if (n <= 8 || !(n & (n - 1))) {
         fprintf(stderr, "[vram] texture 0x%08X: a trim of 0x%X bytes from a block of 0x%X that holds only its mips from "
                         "0x%X made 0x%X; its stamp 0x%X put %u frames on (%ld so far)\n", tex, cut, size, lead, fixed,
-                stamp, s_old_age, (long)n);
+                stamp, s_play_age, (long)n);
         fflush(stderr);
     }
 }

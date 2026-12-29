@@ -264,6 +264,10 @@ stopped, which it never did with the cap off ([note](notes/2026-11-24-unlock-fps
 happened at 60 frames a second at 32:9 (#42): the streamed textures now leave 16 MB of the game's video memory to the
 levels' loads, at any frame rate.
 
+The time in the items menu does not count for those 4 s: the world keeps its textures behind it, but for 8 MB that go
+to the menu's own pictures. Without that the world was coarse for 5 to 8 s after the menu, and the menu's pictures as
+it opened ([note](notes/2026-12-29-textures-after-the-menu.md), issue #120).
+
 ## Frame rate on screen
 
 Frame rate display in the launcher's Display tab (`display.show_fps`): in the title bar (the default), off, or on screen,
