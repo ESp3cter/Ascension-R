@@ -82,7 +82,9 @@ problems further in.
 - **Multiplayer (beta):** the game's online modes, from the launcher's Multiplayer tab. Auto finds other Ascension-R
   players by itself, as torrent clients find their peers (the BitTorrent DHT and the local network), with no server;
   Host and Join let one PC host its friends. The router is asked to open the port (UPnP), and two players who cannot
-  reach each other play through a third player's PC or a community node. The cheats are off in multiplayer. The
+  reach each other play through a third player's PC or a community node. While the game looks for a match it shows how
+  many players are online. A game from the EU disc and one from the US disc are never put in one match. The cheats are
+  off in multiplayer. The
   badge above and the website show about how many players are online on Auto, counted a few times a day; its
   [Multiplayer page](https://rigaz29.github.io/Ascension-R/multiplayer.html) has how to start, the busiest hours and what to
   do when players do not meet.
@@ -95,6 +97,9 @@ problems further in.
   files inside the game's archives and lines of its text go in as one more update, and its pictures take the place of
   the game's textures. A mod can add a language the game does not have; the game's own folder is never changed ([docs/MODDING.md](docs/MODDING.md)).
   A game archive that a mod for version 1.00 has changed, a translation for example, is fitted to 1.12.
+- **HD textures:** the Mods tab makes your own game's textures twice as big with your graphics card (Vulkan), as a mod for
+  you alone: Kratos and his weapons in some ten minutes on a Radeon RX 6700 XT, or more of the game in one to three hours.
+  It downloads what that needs, 64 MB, after asking.
 - **Problem reports:** one button makes a zip of the logs, with your paths hidden.
 
 [docs/FEATURES.md](docs/FEATURES.md) describes each one and its setting.
