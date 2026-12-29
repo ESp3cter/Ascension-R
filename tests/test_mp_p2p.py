@@ -306,12 +306,22 @@ class P2P(unittest.TestCase):
         self.assertTrue(all(w == got[0] for w in got), self.lines)
         self.assertEqual((got[0][2][0x10], len(got[0][3])), (4, 3))
 
+    def status_lines(self, r):
+        """The node's players file; none before it writes one. While the node puts a new one there, Windows refuses it
+        or has none for a moment."""
+        for _ in range(50):
+            try:
+                return Path(r.node.status_file).read_text(encoding="utf-8").splitlines()
+            except OSError as e:
+                why = e
+                time.sleep(0.01)
+        if not isinstance(why, FileNotFoundError):
+            raise why
+        return []
+
     def status(self, r):
         """The node's players file: (me line, {name: (state, how)})."""
-        try:
-            lines = Path(r.node.status_file).read_text(encoding="utf-8").splitlines()
-        except OSError:
-            return None, {}
+        lines = self.status_lines(r)
         me = lines[0].split("\t") if lines else None
         return me, {f[3]: (f[1], f[2]) for f in (line.split("\t") for line in lines[1:]) if len(f) in (4, 5)}
 
@@ -430,8 +440,7 @@ class P2P(unittest.TestCase):
         self.assertEqual(int(a.node.build, 16), sam_t.BUILD)
         c.node.game, c.node.build = "BCUS98232", us               # c says so in its hello; b, as 0.7.2, only searches
         self.link(a, b, c)
-        others = lambda r: [line.split("\t")[3] for line in Path(r.node.status_file).read_text(encoding="utf-8")
-                            .splitlines()[1:] if line.endswith("\tother")]
+        others = lambda r: [line.split("\t")[3] for line in self.status_lines(r)[1:] if line.endswith("\tother")]
         self.assertTrue(self.until(lambda: self.status(a)[1].keys() == {"PlayerB", "PlayerC"}), self.status(a))
         self.assertTrue(self.until(lambda: others(a) == ["PlayerC"]), self.status(a))
         self.assertEqual(others(b), [])                            # it does not know its own yet
