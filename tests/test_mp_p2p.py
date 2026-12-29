@@ -41,7 +41,7 @@ class P2P(unittest.TestCase):
         n = mp_p2p.Node(name, lambda t: self.lines.append("%s %s" % (name, t)), p2p_port=p2p, node_port=0, lan=False,
                         dht=False, quick_wait=0.5)
         r = mp_p2p.Running(n, sam_port=0, geo_port=0, sig_port=0)
-        self.addCleanup(r.stop)
+        self.addCleanup(lambda: r.stop())
         return r
 
     def link(self, *nodes):
@@ -362,7 +362,9 @@ class P2P(unittest.TestCase):
             n.peers["9" * 16] = q = mp_p2p.Peer("9" * 16, None)
             q.name, q.via = "Kratos", n.peers[c.node.id]
         a.call(heard)
-        self.assertTrue(self.until(lambda: "Kratos" in self.status(a)[1]), self.status(a))
+        self.assertTrue(self.until(lambda: "PlayerC" in self.status(a)[1]), self.status(a))
+        time.sleep(0.6)
+        self.assertNotIn("Kratos", self.status(a)[1])               # nor is it a player online
         self.assertEqual(self.status(a)[0][4:], [])
         a.call(a.node.contact, ("127.0.0.1", b.ports[3]))
         for r in (a, b):
@@ -370,6 +372,50 @@ class P2P(unittest.TestCase):
         self.assertEqual(self.status(c)[0][4:], [])
         b.call(lambda: b.node.to_all(t="bye"))                      # it goes: said no more
         self.assertTrue(self.until(lambda: self.status(a)[0][4:] == []), self.status(a))
+
+    def test_a_player_who_starts_again_is_there_once(self):
+        """Issue #122: a node started again is another one, and what is left of the old one was a second player."""
+        a, b, c = self.node("PlayerA"), self.node("PlayerB", 3659), self.node("PlayerC", 3660)
+        self.link(a, b, c)
+        rows = lambda r=a: [x[:3] for x in r.call(r.node.players) if x[0] == "PlayerC"]
+        old = c.node.id
+
+        def tell():                                                 # what b's node says of the others, now
+            b.node.gossip(b.node.peers[a.node.id])
+        b.call(tell)
+        self.assertTrue(self.until(lambda: old in a.call(lambda: dict(a.node.peers[b.node.id].knows))))
+        stale = a.call(lambda: dict(a.node.peers[b.node.id].knows))
+        c.call(lambda: c.node.to_all(t="bye"))                      # it goes...
+        self.assertTrue(self.until(lambda: old not in a.call(lambda: dict(a.node.peers))))
+        self.assertEqual(rows(), [])
+        a.call(lambda: a.node.on_peers(a.node.peers[b.node.id], {"list": list(stale.values())}))
+        self.assertEqual(rows(), [])                                # ...and one who has not heard that still tells of it
+        self.assertNotIn(old, a.call(lambda: dict(a.node.punching)))
+        self.kill(c)
+
+        d = self.node("PlayerC", 3661)                              # started again
+        self.link_to(d, a, b)
+        self.assertEqual(rows(), [("PlayerC", "ready", "direct")])
+        self.kill(d)                                                # killed: no goodbye, and the others keep it a minute
+        e = self.node("PlayerC", 3662)
+        self.link_to(e, a, b)
+        self.assertIn(d.node.id, a.call(lambda: dict(a.node.peers)))
+        self.assertEqual(rows(), [("PlayerC", "ready", "direct")])
+        self.assertEqual(rows(b), [("PlayerC", "ready", "direct")])
+
+        f = self.node("playerc", 3663)                              # another player with that name: both answer
+        self.link_to(f, a, b)
+        both = lambda: sorted(x[0] for x in a.call(a.node.players) if x[0].lower() == "playerc")
+        self.assertTrue(self.until(lambda: both() == ["PlayerC", "playerc"]), a.call(a.node.players))
+
+    def kill(self, r):
+        r.stop()
+        r.stop = lambda: None
+
+    def link_to(self, new, *nodes):
+        for r in nodes:
+            new.call(new.node.contact, ("127.0.0.1", r.ports[3]))
+            self.assertTrue(self.until(lambda: getattr(r.call(lambda: r.node.peers.get(new.node.id)), "spoke", False)))
 
     def test_a_player_with_another_regions_game(self):
         """Issue #80: online together, searching together, and never one match: the list says so, and the log."""

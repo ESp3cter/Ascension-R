@@ -76,6 +76,7 @@ PROPOSE_TIMEOUT, LOCK_TIMEOUT, BUSY = 2.5, 4.0, 5.0
 LAN_EVERY, CONTACT_AGAIN = 5.0, 30.0
 DHT_EVERY, DHT_SEARCHING_EVERY, POKE_EVERY = 120.0, 30.0, 5.0   # searching, or knowing no other node (#80)
 GOSSIP_EVERY, GOSSIP_MAX = 20.0, 32
+LEFT_FOR = 120.0               # what others still tell of a node that said goodbye is not taken: they drop it by then
 PUNCH_FOR, PUNCH_EVERY, INTRO_AGAIN = 4.0, 0.25, 60.0
 INTRO_AGAIN_CARRIED = 600.0   # a node reached through another: a direct path tried again this seldom
 RELAY_PAIRS = 12                   # the pairs of nodes one node carries games for at a time (four players: 6 pairs)
@@ -158,6 +159,7 @@ class Peer:
         self.last = self.pinged = self.gossiped = time.monotonic()
         self.froms = {}             # the addresses its own messages came straight from -> when the last one did
         self.spoke = False          # it said hello itself: not only heard of, or taken to be behind another node
+        self.doubted = -1e9         # when another node came with its player's name: it may be what is left of that one
         self.ways = False           # it understands "way" messages (0.7.2)
         self.way_at = -1e9          # when a way to it was last taken in a match
         self.build = None           # its game's multiplayer data (BUILDS), once it said so or searched
@@ -167,6 +169,10 @@ class Peer:
 
     def ip(self):
         return (self.addr or self.public or ("0.0.0.0", 0))[0]
+
+    def answers(self):
+        """It said hello itself, and something since a node with the same name came."""
+        return self.spoke and self.last >= self.doubted
 
 
 class RemotePlayer:
@@ -308,6 +314,7 @@ class Node:
         self.playing = False            # our game is in a match
         self.said_state = "ready"
         self.said_twin = False
+        self.left = {}              # the nodes that said goodbye -> when: an id is one start's, so it does not come back
         self.status_written = None
         self.relays = relays or community
         self.community = community      # no game here: it introduces nodes and carries their messages
@@ -525,18 +532,29 @@ class Node:
 
     def players(self):
         """(name, state, how, other) of every player this node knows of: reached itself, through another node, or
-        heard of from one; other: its game's data is not ours, so no match takes both."""
-        out, seen = [], {self.id}
-        for p in sorted(self.peers.values(), key=lambda p: p.name.lower()):
+        heard of from one; other: its game's data is not ours, so no match takes both.
+
+        A node started again has a new id, and the old one is known for a while yet, here or to others: the player was
+        there twice (issue #122). So of the nodes with one name only those that answer count, each of them (two
+        players can have one name), and one when none does; with our own name, only those that answer."""
+        out, seen, names = [], {self.id}, {self.name.lower()}
+        peers = [p for p in self.peers.values() if p.name and p.name != "community"]
+        names.update(p.name.lower() for p in peers if p.answers())
+        for p in sorted(peers, key=lambda p: (p.name.lower(), not p.spoke, -p.last)):
             seen.add(p.id)
-            if p.name and p.name != "community":
-                out.append((p.name, p.state, "through" if p.via is not None else "direct", self.other_build(p.build)))
+            if not p.answers():
+                if p.name.lower() in names:
+                    continue
+                names.add(p.name.lower())
+            out.append((p.name, p.state, "through" if p.via is not None else "direct", self.other_build(p.build)))
         for p in list(self.peers.values()):
             for nid, e in p.knows.items():
-                if nid not in seen and e.get("name") and e.get("name") != "community":
+                name = str(e.get("name") or "")[:16]
+                if nid not in seen and name and name != "community" and name.lower() not in names:
                     seen.add(nid)
+                    names.add(name.lower())
                     st = e.get("state") if e.get("state") in STATES else "ready"
-                    out.append((str(e["name"])[:16], st, "heard", self.other_build(build_of(e.get("build")))))
+                    out.append((name, st, "heard", self.other_build(build_of(e.get("build")))))
         return out
 
     def twin(self):
@@ -850,9 +868,15 @@ class Node:
         p.spoke = True
         if m.get("state") in STATES:
             p.state = m["state"]
+        self.left.pop(nid, None)
         if new:
             self.log("node %s (%s, %s) at %s" % (nid[:8], p.name, p.nat,
                                                  "%s:%d" % addr if via is None else "node %s" % via.id[:8]))
+            for q in self.peers.values():               # another one with its name: still there, or started again as p?
+                if q is not p and q.spoke and q.name.lower() == p.name.lower():
+                    q.last = min(q.last, p.last - 0.001)    # the clock may stand still: what comes now is later
+                    q.doubted = p.last
+                    self.send_to(q, t="ping", state=self.state())
             if self.search:
                 self.send_to(p, **self.search)
             p.gossiped = 0.0                        # tell it what we know at the next tick
@@ -860,6 +884,11 @@ class Node:
             self.send_to(p, **self.hello(1))
 
     def on_bye(self, p, m):
+        now = time.monotonic()
+        self.left = {k: t for k, t in self.left.items() if now - t < LEFT_FOR}
+        self.left[p.id] = now
+        for q in self.peers.values():
+            q.knows.pop(p.id, None)
         self.drop(p, "left")
 
     def on_ping(self, p, m):
@@ -897,7 +926,7 @@ class Node:
             if not isinstance(e, dict) or not isinstance(e.get("id"), str) or len(e["id"]) != 16:
                 continue
             a = addr_of(e.get("addr"))
-            if a is None:
+            if a is None or time.monotonic() - self.left.get(e["id"], -1e9) < LEFT_FOR:
                 continue
             p.knows[e["id"]] = e
             if e["id"] == self.id:
