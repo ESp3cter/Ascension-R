@@ -153,6 +153,21 @@ def keep_hearing(transport):
               None, None)
 
 
+def own_socket(port):
+    """A UDP socket on that port of every address, and nobody else's: Windows lets another one have the same port on
+    127.0.0.1 alone (a signaling server's, of a node on this PC), and what is sent there then never comes in here."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        if sys.platform == "win32":
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        s.bind(("0.0.0.0", port))
+        s.setblocking(False)
+        return s
+    except OSError:
+        s.close()
+        raise
+
+
 class Buckets:
     """At most rate bytes a second for each key, and burst at once."""
 
@@ -424,11 +439,11 @@ class Node:
             self.servers = [sam, geo, sig]
             front = (sam.sockets[0].getsockname()[1], geo.sockets[0].getsockname()[1], sport)
         try:
-            await loop.create_datagram_endpoint(lambda: Socket(self), local_addr=("0.0.0.0", self.want_port))
+            await loop.create_datagram_endpoint(lambda: Socket(self), sock=own_socket(self.want_port))
         except OSError:
             if self.community:
                 raise
-            await loop.create_datagram_endpoint(lambda: Socket(self), local_addr=("0.0.0.0", 0))
+            await loop.create_datagram_endpoint(lambda: Socket(self), sock=own_socket(0))
         self.port = self.t.get_extra_info("sockname")[1]
         self.lan_addrs = [[ip, self.port] for ip in local_addresses()]
         if self.use_lan:

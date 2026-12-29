@@ -88,6 +88,16 @@ class P2P(unittest.TestCase):
         self.assertTrue(k.refused)
         self.assertIn(r.ports[2], k.free)
 
+    def test_no_other_socket_has_the_nodes_port(self):
+        """Windows gave it to another on 127.0.0.1, a signaling server's at times, and the node heard nobody there."""
+        r = self.node("PlayerA")
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            with self.assertRaises(OSError):
+                s.bind(("127.0.0.1", r.ports[3]))
+            s.bind(("127.0.0.1", 0))
+            with self.assertRaises(OSError):
+                mp_p2p.own_socket(s.getsockname()[1])
+
     def test_two_nodes_give_their_games_one_world(self):
         a, b, wa, wb = self.two_in_a_world()
         self.assertEqual(wa, wb)                                   # one world: id, head, players, order

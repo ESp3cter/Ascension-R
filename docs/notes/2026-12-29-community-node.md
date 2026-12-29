@@ -35,3 +35,11 @@ older than 3.12 (the syntax is checked for 3.9).
 
 Next: the launcher's list of the community nodes it found, and a list on GitHub of those whose owners agree, for when the
 DHT fails.
+
+## A node that heard nobody on its own PC
+
+tests/test_mp_p2p.py failed at times on GitHub's machines, and here in 5 of about 1,360 runs side by side: a node got
+nothing sent to 127.0.0.1 any more, and what came to its other addresses still came in. Windows lets a second socket have
+the same UDP port on 127.0.0.1 alone, and gives it what is sent there: the signaling server of another node on the PC
+takes any free TCP number and the same for UDP. The node's socket now asks for its port alone (SO_EXCLUSIVEADDRUSE): the
+other is refused and takes the next number. 1,399 runs since, none failed. Players on other PCs were always heard.
