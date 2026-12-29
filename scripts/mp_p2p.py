@@ -84,6 +84,13 @@ ACTIVATED_AGAIN = (0.5, 1.0, 2.0, 4.0, 8.0, 16.0)   # an activation is said agai
 UPNP_LEASE, UPNP_RENEW = 3600, 1800
 MAX_PLAYERS = 8
 STATES = ("ready", "lobby", "searching", "playing")
+# The first eight bytes a game sends its matchmaker: a hash of its multiplayer data, and 80000817. The discs of two
+# regions differ in it, and no world takes both (issue #80). Known before this PC's game has said its own.
+BUILDS = {"BCES01741": "2a5752d180000817", "BCUS98232": "0afeda4080000817"}
+
+
+def build_of(v):
+    return v if isinstance(v, str) and len(v) == 16 and all(c in "0123456789abcdef" for c in v) else None
 
 
 def b64(b):
@@ -153,6 +160,7 @@ class Peer:
         self.spoke = False          # it said hello itself: not only heard of, or taken to be behind another node
         self.ways = False           # it understands "way" messages (0.7.2)
         self.way_at = -1e9          # when a way to it was last taken in a match
+        self.build = None           # its game's multiplayer data (BUILDS), once it said so or searched
         self.search = None          # its game's search while it searches (the message)
         self.search_at = 0.0
         self.busy_until = 0.0       # said no to a world, or did not answer: not proposed to before then
@@ -284,7 +292,7 @@ class Lan(asyncio.DatagramProtocol):
 class Node:
     def __init__(self, name, log=lambda text: None, p2p_port=3658, node_port=NODE_PORT, lan=True, dht=True,
                  dht_cache=None, quick_wait=5.0, boot=None, private=False, nodes=(), relays=True, upnp=False,
-                 community=False, direct=True, status_file=None, stop_file=None):
+                 community=False, direct=True, status_file=None, stop_file=None, game=None, build_file=None):
         self.id = os.urandom(8).hex()
         self.name, self.log, self.p2p_port = name, log, p2p_port
         self.want_port, self.use_lan, self.use_dht, self.use_upnp = node_port, lan, dht, upnp
@@ -294,6 +302,8 @@ class Node:
         self.direct = direct            # off (tests): no node but the named ones is reached itself
         self.status_file = status_file  # where the players this node knows of are written (the launcher reads it)
         self.stop_file = stop_file      # its appearing asks the node to stop
+        self.game, self.build_file = game, build_file   # this PC's title, and where its game's build is kept
+        self.build = self.read_build()
         self.stopped = False
         self.playing = False            # our game is in a match
         self.said_state = "ready"
@@ -463,7 +473,34 @@ class Node:
     def hello(self, re):
         return {"t": "hello", "name": self.name, "v": PROTOCOL, "re": re, "nat": self.nat, "lan": self.lan_addrs,
                 "relays": self.relays, "state": self.state(), "fwd": list(self.forwarded) if self.forwarded else None,
-                "ways": True}
+                "ways": True, "build": self.build}
+
+    def read_build(self):
+        """What this title's game said the last time it searched here, or what is known of it."""
+        try:
+            with open(self.build_file or "", encoding="ascii") as f:
+                game, build = f.read().split()
+            if game == self.game and build_of(build):
+                return build
+        except (OSError, ValueError):
+            pass
+        return BUILDS.get(self.game)
+
+    def set_build(self, build):
+        if build == self.build:
+            return
+        self.build = build
+        self.to_all(t="ping", state=self.state(), build=build)
+        if self.game and self.build_file:
+            try:
+                with open(self.build_file, "w", encoding="ascii", newline="\n") as f:
+                    f.write("%s %s\n" % (self.game, build))
+            except OSError:
+                pass
+
+    def other_build(self, build):
+        """Whether a game of that build never meets ours: both known, and not the same."""
+        return build is not None and self.build is not None and build != self.build
 
     def state(self):
         if self.community:
@@ -487,19 +524,19 @@ class Node:
             self.to_all(t="ping", state=st)
 
     def players(self):
-        """(name, state, how) of every player this node knows of: reached itself, through another node, or heard of
-        from one."""
+        """(name, state, how, other) of every player this node knows of: reached itself, through another node, or
+        heard of from one; other: its game's data is not ours, so no match takes both."""
         out, seen = [], {self.id}
         for p in sorted(self.peers.values(), key=lambda p: p.name.lower()):
             seen.add(p.id)
             if p.name and p.name != "community":
-                out.append((p.name, p.state, "through" if p.via is not None else "direct"))
+                out.append((p.name, p.state, "through" if p.via is not None else "direct", self.other_build(p.build)))
         for p in list(self.peers.values()):
             for nid, e in p.knows.items():
                 if nid not in seen and e.get("name") and e.get("name") != "community":
                     seen.add(nid)
                     st = e.get("state") if e.get("state") in STATES else "ready"
-                    out.append((str(e["name"])[:16], st, "heard"))
+                    out.append((str(e["name"])[:16], st, "heard", self.other_build(build_of(e.get("build")))))
         return out
 
     def twin(self):
@@ -518,7 +555,7 @@ class Node:
         rows = self.players()
         clean = lambda s: "".join(c for c in str(s) if c.isprintable() and c not in "\t\r\n")
         text = "me\t%s\t%s\t%d%s\n" % (self.nat, self.state(), len(rows), "\ttwin" if twin else "") + "".join(
-            "player\t%s\t%s\t%s\n" % (st, how, clean(name)) for name, st, how in rows)
+            "player\t%s\t%s\t%s%s\n" % (st, how, clean(name), "\tother" if other else "") for name, st, how, other in rows)
         if text == self.status_written:
             return
         try:
@@ -809,6 +846,7 @@ class Node:
         p.forwarded = addr_of(m.get("fwd")) if m.get("fwd") else None
         p.relays = bool(m.get("relays"))
         p.ways = bool(m.get("ways"))
+        p.build = build_of(m.get("build")) or p.build      # none said: an older node, known by its search
         p.spoke = True
         if m.get("state") in STATES:
             p.state = m["state"]
@@ -827,6 +865,7 @@ class Node:
     def on_ping(self, p, m):
         if m.get("state") in STATES:
             p.state = m["state"]
+        p.build = build_of(m.get("build")) or p.build
         self.send_to(p, t="pong")
 
     def on_pong(self, p, m):
@@ -846,6 +885,7 @@ class Node:
 
     def gossip(self, p):
         known = [{"id": q.id, "name": q.name, "nat": q.nat, "addr": list(q.addr), "lan": q.lan, "state": q.state,
+                  "build": q.build,
                   "fwd": list(q.forwarded) if q.forwarded else None}
                  for q in self.peers.values() if q is not p and q.via is None and q.addr is not None]
         random.shuffle(known)
@@ -1174,6 +1214,7 @@ class Node:
 
     def start_search(self, s):
         self.local = s
+        self.set_build("%016x" % s.build)
         self.search = {"t": "search", "name": self.name, "build": "%016x" % s.build, "quick": s.quick, "mode": s.mode,
                        "minp": s.minp, "maxp": s.maxp, "count": s.count, "entries": [b64(e) for e in s.entries],
                        "p2p": self.p2p_port}
@@ -1200,8 +1241,11 @@ class Node:
               len(m["build"]) == 16 and isinstance(m["p2p"], int) and isinstance(m["mode"], int))
         if not ok:
             return
+        p.build = build_of(m["build"]) or p.build
         if p.search is None:
-            self.log("node %s (%s) searches: mode %d" % (p.id[:8], m.get("name"), m["mode"]))
+            self.log("node %s (%s) searches: mode %d%s" % (p.id[:8], m.get("name"), m["mode"],
+                     "; its game's data is %s, ours %s: never in one match" % (p.build, self.build)
+                     if self.other_build(p.build) else ""))
         p.search, p.search_at = m, time.monotonic()
 
     def on_cancel(self, p, m):

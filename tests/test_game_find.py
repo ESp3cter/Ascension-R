@@ -80,6 +80,9 @@ int wmain(int argc, wchar_t** argv)
         game_archives_each(argv[2], [](const GameArchive* a, void*) {
             printf("%ls %llu %llu %llu %s\n", a->name, a->size, a->whole, a->table, a->ends); }, NULL);
     }
+    else if (!wcscmp(argv[1], L"mp_files")) {
+        game_mp_files_each(argv[2], [](const char* line, void*) { printf("%s\n", line); }, NULL);
+    }
     else if (!wcscmp(argv[1], L"films")) {   /* films <PS3_GAME> <title> <out>: the stand-ins */
         char id[16];
         WideCharToMultiByte(CP_UTF8, 0, argv[3], -1, id, sizeof id, NULL, NULL);
@@ -451,6 +454,29 @@ class GameFind(unittest.TestCase):
         size = res.stat().st_size
         self.assertIn("RESOURCES.PSARC %d %d 141932 %s\n" % (size, size, self.gowa.ends_sha256(str(res))),
                       " ".join(self.run_t("archives", disc)))
+
+    def test_the_files_multiplayer_plays_from(self):
+        # issue #80: the report of a US disc lists them, to tell what its data has that the EU disc's has not
+        def fnv(b):
+            h = 14695981039346656037
+            for x in b:
+                h = (h ^ x) * 1099511628211 & (1 << 64) - 1
+            return h
+        d = Path(tempfile.mkdtemp(prefix="mp-files-"), "USRDIR")
+        d.mkdir()
+        small, large = b"rules of a match" * 50, bytes(range(256)) * 600
+        (d / "MULTIPLAYER.PSARC").write_bytes(psarc([("/A", small), ("/B", large), ("/C", b"")]))
+        (d / "TPPS5.PSARC").write_bytes(psarc([("/A", small)])[:40])       # its table cut: left out
+        (d / "SHELL.PSARC").write_bytes(psarc([("/A", small)]))            # not multiplayer's
+        out = [line for line in self.run_t("mp_files", str(d.parent)) if line]
+        self.assertEqual(out[0].split("\n")[0] if "\n" in out[0] else out[0], "MULTIPLAYER")
+        text = " ".join(out)
+        self.assertIn("%d %d %016x" % (len(small), len(small), fnv(small)), text)
+        blocks = struct.pack(">HHH", 0, 0, len(large) % 65536)
+        self.assertIn("%d %d t%016x" % (len(large), len(large), fnv(blocks)), text)
+        self.assertIn("0 0 %016x" % fnv(b""), text)
+        self.assertNotIn("TPPS5", text)
+        self.assertNotIn("SHELL", text)
 
     def test_a_us_disc_with_an_archive_cut_short(self):
         disc, emu = self._us_disc()

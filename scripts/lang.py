@@ -36,8 +36,8 @@ NOT_SHOWN = {
     "ends_with", "starts_with", "wends_with", "path_join", "wpath_join", "game_link", "ps3_settings_save",
 }
 NOT_SHOWN |= {"MessageBoxA", "kb_set", "memcmp", "name_is", "CreateWindowExA"}
-# Functions whose strings are folder names matched on disk (game_find.cpp's search).
-NOT_SHOWN_FUNCS = {"sounds_like_games", "not_worth_it"}
+# Functions whose strings are folder and file names matched on disk (game_find.cpp's search, its list of files).
+NOT_SHOWN_FUNCS = {"sounds_like_games", "not_worth_it", "mp_archive"}
 # Shown as they are in every language, or never shown: font names, a signer's name, the window's own name.
 KEEP = {"GOWA_WORK=", "GOWA_ELF=", " -E -s -B -X utf8", "Ascension-R", "L1  R1    PgUp  PgDn", "USRDIR/EXTRASCIN1.PSARC", "USRDIR/EXTRASCIN2.PSARC", "Segoe UI", "Silkscreen", "Bahnschrift", "Segoe Fluent Icons", "Segoe MDL2 Assets", "Apex Compute, Inc.",
         "ASCENSION-R", "Kratos", "GOWA.elf", "Ascension-R %s\n", "English", "Bahasa Indonesia", "Español",

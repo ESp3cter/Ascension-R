@@ -664,6 +664,7 @@ static void redraw(void);
 enum { WM_ONLINE = WM_APP + 33 };   /* gowa_online_begin's start ended */
 struct MpPlayer {
     char name[20], state[12], how[10];
+    int other;                       /* its game's multiplayer data is not ours: the two never meet (#80) */
 };
 static int s_mp_status;              /* gowa_online_status */
 static char s_mp_why[300];
@@ -702,6 +703,7 @@ static void mp_parse(void)
                 snprintf(m.state, sizeof m.state, "%s", f[1]);
                 snprintf(m.how, sizeof m.how, "%s", f[2]);
                 snprintf(m.name, sizeof m.name, "%s", f[3]);
+                m.other = k >= 5 && !strcmp(f[4], "other");
             }
         }
         p += len + (e ? 1 : 0);
@@ -4080,10 +4082,11 @@ static void online_draw(float x, float y, float w)
     }
     for (int i = 0; i < s_mp_n && i < 10; i++) {
         const MpPlayer& p = s_mp_players[i];
-        const unsigned dot = !strcmp(p.state, "searching") ? C_GOLD : !strcmp(p.state, "playing") ? C_CYAN : C_OK;
+        const unsigned dot = p.other ? C_MUTED : !strcmp(p.state, "searching") ? C_GOLD : !strcmp(p.state, "playing") ? C_CYAN : C_OK;
         fill(R(x + 2, y + 8, 8, 8), dot);
-        text(W(p.name), s_tf_ui_b, R(x + 22, y, 200, 22), C_TEXT);
-        swprintf(b, 200, L"%ls%ls", mp_state_name(p.state), !strcmp(p.how, "through") ? TW(L" \x00B7 through another node") :
+        text(W(p.name), s_tf_ui_b, R(x + 22, y, 200, 22), p.other ? C_TEXT2 : C_TEXT);
+        swprintf(b, 200, L"%ls%ls", mp_state_name(p.state), p.other ?
+                 TW(L" \x00B7 another region's game, no match together") : !strcmp(p.how, "through") ? TW(L" \x00B7 through another node") :
                  !strcmp(p.how, "heard") ? TW(L" \x00B7 heard of from another node") : L"");
         text(b, s_tf_desc, R(x + 230, y + 1, w - 230, 22), C_TEXT2);
         y += 24.0f;
@@ -6669,7 +6672,7 @@ static void shot_state(int what, int on)
             snprintf(s_mp_text, sizeof s_mp_text, "%s",
                      what == S_ONLINE_TWIN ? "me\teasy\tready\t1\ttwin\nplayer\tready\tdirect\tKratos\n" :
                      "me\teasy\tready\t4\nplayer\tsearching\tdirect\tKratosFan\nplayer\tplaying\tthrough\tDeimos_77\n"
-                     "player\tlobby\tdirect\tCallisto\nplayer\tready\theard\tSpartanX\n");
+                     "player\tlobby\tdirect\tCallisto\tother\nplayer\tready\theard\tSpartanX\n");
             mp_parse();
         } else {
             opt_set(*m, mode);

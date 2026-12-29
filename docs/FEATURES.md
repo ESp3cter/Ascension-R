@@ -498,6 +498,8 @@ Play.
   The tab lists the players online and what each is doing, and the Play tab shows how many.
   Both say when another player online has the same online ID: the game tells players apart by it, so those two never
   meet in a match until one of them changes it.
+  The list also marks a player whose game is of another region: the EU and the US disc differ in their multiplayer data,
+  and the game's matchmaking only puts players with the same data together.
 - **Host** (`host`) and **Join** (`join`): one PC runs the matchmaking for its own game and the players who join it at
   its address (**Host's address**, `server`): on one network, over the internet with the ports the tab names forwarded
   (TCP 10070 and 10012, TCP and UDP 36101), or on a virtual LAN.

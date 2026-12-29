@@ -39,6 +39,7 @@
 #include <string>
 #include <vector>
 #include "ps3emu/ps3_settings.h"
+#include "game_title.h"
 #pragma comment(lib, "iphlpapi.lib")
 
 namespace {
@@ -166,7 +167,7 @@ std::string last_line(const std::string& s)
  * all: a node started with another sig is not the one the settings ask for now. */
 struct Args {
     int mode = 0;
-    std::string name, server, nodes, elf, sig;
+    std::string name, server, nodes, elf, game, sig;
     bool relay = false, upnp = true, relay_others = true, lan = true, dht = true;
     std::wstring port, game_mode, players, dir;
 };
@@ -292,6 +293,8 @@ Args args_now(void)
     a.nodes = setting("nodes");
     const char* elf = ps3_settings_str("paths", "elf", NULL, NULL);
     a.elf = elf ? elf : "";
+    const char* vfs = ps3_settings_str("paths", "vfs", "PS3_VFS_ROOT", NULL);
+    if (a.mode == 3 && vfs && *vfs) a.game = game_title_of_vfs(vfs)->id;
     a.relay = ps3_settings_bool("online", "relay", NULL, 0) != 0;
     a.upnp = ps3_settings_bool("online", "upnp", NULL, 1) != 0;
     a.relay_others = ps3_settings_bool("online", "relay_others", NULL, 1) != 0;
@@ -302,8 +305,8 @@ Args args_now(void)
     a.players = number("players", 1, 16);
     a.dir = settings_dir() + L"\\online";
     char sig[1200];
-    snprintf(sig, sizeof sig, "%d|%s|%s|%s|%s|%d%d%d%d%d|%ls|%ls|%ls", a.mode, a.name.c_str(), a.server.c_str(),
-             a.nodes.c_str(), a.elf.c_str(), a.relay, a.upnp, a.relay_others, a.lan, a.dht, a.port.c_str(),
+    snprintf(sig, sizeof sig, "%d|%s|%s|%s|%s|%s|%d%d%d%d%d|%ls|%ls|%ls", a.mode, a.name.c_str(), a.server.c_str(),
+             a.nodes.c_str(), a.elf.c_str(), a.game.c_str(), a.relay, a.upnp, a.relay_others, a.lan, a.dht, a.port.c_str(),
              a.game_mode.c_str(), a.players.c_str());
     a.sig = sig;
     return a;
@@ -385,6 +388,7 @@ int start_with(const Args& a, char* why, size_t n)
         if (!a.relay_others) cmd += L" --no-relay-others";
         if (!a.lan) cmd += L" --no-lan";
         if (!a.dht) cmd += L" --no-dht";
+        if (!a.game.empty()) cmd += L" --game " + wide(a.game.c_str());
     }
     if (mode == 1) {
         if (!a.game_mode.empty()) cmd += L" --mode " + a.game_mode;
@@ -565,8 +569,9 @@ extern "C" int gowa_online_status(char* why, size_t n)
     return st;
 }
 
-/* The node's players.txt (auto): "me\t<reachable>\t<state>\t<count>[\ttwin]" (another player has our name) and a "player\t<state>\t<how>\t<name>" line
- * for each player it knows of; "" when there is none. */
+/* The node's players.txt (auto): "me\t<reachable>\t<state>\t<count>[\ttwin]" (another player has our name) and a
+ * "player\t<state>\t<how>\t<name>[\tother]" line for each player it knows of (other: a game of another region, whose
+ * multiplayer data is not ours: never in one match with us); "" when there is none. */
 extern "C" void gowa_online_players(char* out, size_t n)
 {
     if (!out || !n) return;

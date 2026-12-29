@@ -313,7 +313,7 @@ class P2P(unittest.TestCase):
         except OSError:
             return None, {}
         me = lines[0].split("\t") if lines else None
-        return me, {f[3]: (f[1], f[2]) for f in (line.split("\t") for line in lines[1:]) if len(f) == 4}
+        return me, {f[3]: (f[1], f[2]) for f in (line.split("\t") for line in lines[1:]) if len(f) in (4, 5)}
 
     def until(self, what, seconds=8):
         end = time.time() + seconds
@@ -370,6 +370,39 @@ class P2P(unittest.TestCase):
         self.assertEqual(self.status(c)[0][4:], [])
         b.call(lambda: b.node.to_all(t="bye"))                      # it goes: said no more
         self.assertTrue(self.until(lambda: self.status(a)[0][4:] == []), self.status(a))
+
+    def test_a_player_with_another_regions_game(self):
+        """Issue #80: online together, searching together, and never one match: the list says so, and the log."""
+        import tempfile
+        d = tempfile.mkdtemp(prefix="mp-status-")
+        us = mp_p2p.BUILDS["BCUS98232"]
+        a, b, c = self.node("PlayerA"), self.node("PlayerB", 3659), self.node("PlayerC", 3660)
+        for r, n in ((a, "a.txt"), (b, "b.txt"), (c, "c.txt")):
+            r.node.status_file = str(Path(d, n))
+        a.node.game, a.node.build_file = "BCES01741", str(Path(d, "build.txt"))
+        a.node.build = a.node.read_build()
+        self.assertEqual(int(a.node.build, 16), sam_t.BUILD)
+        c.node.game, c.node.build = "BCUS98232", us               # c says so in its hello; b, as 0.7.2, only searches
+        self.link(a, b, c)
+        others = lambda r: [line.split("\t")[3] for line in Path(r.node.status_file).read_text(encoding="utf-8")
+                            .splitlines()[1:] if line.endswith("\tother")]
+        self.assertTrue(self.until(lambda: self.status(a)[1].keys() == {"PlayerB", "PlayerC"}), self.status(a))
+        self.assertTrue(self.until(lambda: others(a) == ["PlayerC"]), self.status(a))
+        self.assertEqual(others(b), [])                            # it does not know its own yet
+        ga, gb = self.game(a, 11, "PlayerA"), self.game(b, 22, "PlayerB")
+        ga.search(10, 2, 2, quick=False)
+        gb.search(10, 2, 2, quick=False, build=int(us, 16))
+        self.assertTrue(self.until(lambda: others(a) == ["PlayerB", "PlayerC"] and others(b) == ["PlayerA"]), self.lines)
+        self.assertTrue(any("never in one match" in t for t in self.lines), self.lines)
+        with self.assertRaises((TimeoutError, socket.timeout)):
+            ga.recv_kind(mp_sam.WORLD_RESERVED, timeout=1.5)
+        ga.close()
+        a.call(a.node.set_build, "0123456789abcdef")               # what the game said is kept, for its own title
+        self.assertEqual(a.node.read_build(), "0123456789abcdef")
+        a.node.game = "BCUS98232"
+        self.assertEqual(a.node.read_build(), us)
+        a.node.game = "BCAS25016"
+        self.assertIsNone(a.node.read_build())
 
     def test_a_node_asked_to_stop_says_goodbye(self):
         import tempfile

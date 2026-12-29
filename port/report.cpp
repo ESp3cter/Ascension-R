@@ -404,6 +404,8 @@ static void archive_line(const GameArchive* a, void* to)
                                                 !a->whole ? " no archive" : a->size < a->whole ? " cut short" : "");
 }
 
+static void mp_file_line(const char* line, void* to) { *(std::string*)to += std::string(line) + "\n"; }
+
 static GameState settings_game(GameInfo* g)
 {
     memset(g, 0, sizeof *g);
@@ -1561,6 +1563,13 @@ int gowa_report_create(int with_saves, char* out, size_t n)
             }
             zip_add(z, "archives.txt", all);
             note += "The game's archives: archives.txt (names, sizes and checksums)\n";
+            all.clear();
+            game_mp_files_each(g.dir, mp_file_line, &all);
+            if (g.update[0]) game_mp_files_each(g.update, mp_file_line, &all);
+            if (!all.empty()) {
+                zip_add(z, "multiplayer-files.txt", all);
+                note += "The files multiplayer plays from: multiplayer-files.txt (sizes and checksums)\n";
+            }
         }
         if (g.films_bad) {
             wchar_t t[320];

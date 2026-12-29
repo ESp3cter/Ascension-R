@@ -79,9 +79,9 @@ class Player:
         self.send(mp_sam.SESSION, struct.pack(">IB", 0, mp_sam.MATCH))
         return self.recv_kind(mp_sam.SESSION)
 
-    def search(self, mode, minp, maxp, quick=True):
+    def search(self, mode, minp, maxp, quick=True, build=BUILD):
         e = entry(self.account, self.name)
-        head = struct.pack(">QIBBBB", BUILD, 0, mode, 0, 1, mp_sam.QUICK if quick else 0)
+        head = struct.pack(">QIBBBB", build, 0, mode, 0, 1, mp_sam.QUICK if quick else 0)
         blob = head + e
         self.send(mp_sam.SEARCH, struct.pack(">HBBBB", len(blob), minp, maxp, 2, 0) + blob)
 

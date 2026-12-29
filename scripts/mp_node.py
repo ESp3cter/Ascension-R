@@ -131,6 +131,7 @@ def main(argv):
     ap.add_argument("--no-relay-others", action="store_true", help="auto: carry no other players' messages")
     ap.add_argument("--no-lan", action="store_true", help="auto: no multicast on this network")
     ap.add_argument("--no-dht", action="store_true", help="auto: not on the BitTorrent DHT")
+    ap.add_argument("--game", help="auto: the title id of this PC's game")
     a = ap.parse_args(argv)
     os.makedirs(a.dir, exist_ok=True)
     for n in (ENV_FILE, ERROR_FILE):
@@ -256,7 +257,8 @@ def auto(a, name, log, wait=None):
                   status_file=os.path.join(a.dir, "players.txt"), stop_file=os.path.join(a.dir, "node.stop"),
                   upnp=not getattr(a, "no_upnp", False), relays=not getattr(a, "no_relay_others", False),
                   lan=not getattr(a, "no_lan", False), dht=not getattr(a, "no_dht", False),
-                  direct=os.environ.get("GOWA_MP_DIRECT") != "0")
+                  direct=os.environ.get("GOWA_MP_DIRECT") != "0", game=getattr(a, "game", None),
+                  build_file=os.path.join(a.dir, "build.txt"))
         kw.update(P2P)
         node = mp_p2p.Node(name, log, a.p2p_port or 3658, **kw)
         try:

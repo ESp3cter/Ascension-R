@@ -95,6 +95,11 @@ struct GameArchive {
 };
 void game_archives_each(const wchar_t* dir, void (*one)(const GameArchive* a, void* to), void* to);
 
+/* The files in the archives multiplayer plays from (issue #80: the regions' games differ in them), a line each: the
+ * first 8 digits of its name's MD5, its bytes, its packed bytes, and the FNV-1a of those, or, "t" before it, of the
+ * sizes of its packed blocks when it has more than 64 KiB of them. A line with the archive's name before its own. */
+void game_mp_files_each(const wchar_t* dir, void (*one)(const char* line, void* to), void* to);
+
 /* Whether a file of the game's list ("USRDIR/TPPS1.PSARC", either slash, any case) comes with one of the game's
  * updates, 1.04 to 1.12: the TPPS archives and PATCHES, which names TPPS1 to TPPS5. Each update brings its own files
  * and 1.12's is the EBOOT alone, so they come with the updates before it. */

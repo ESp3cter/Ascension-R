@@ -546,6 +546,71 @@ void game_archives_each(const wchar_t* dir, void (*one)(const GameArchive* a, vo
     FindClose(h);
 }
 
+/* The archives multiplayer plays from, one after another, then NULL. */
+static const char* mp_archive(int i)
+{
+    static const char* const k[] = { "GAME", "MP-RESOURCES", "MULTIPLAYER", "TPPS", "TPPS1", "TPPS2", "TPPS3", "TPPS4",
+                                     "TPPS5" };
+    return i < (int)(sizeof k / sizeof k[0]) ? k[i] : NULL;
+}
+
+static unsigned long long fnv1a(const unsigned char* p, size_t n)
+{
+    unsigned long long h = 14695981039346656037ull;
+    while (n--) h = (h ^ *p++) * 1099511628211ull;
+    return h;
+}
+
+void game_mp_files_each(const wchar_t* dir, void (*one)(const char* line, void* to), void* to)
+{
+    std::vector<unsigned char> t, packed(64 << 10);
+    const char* name;
+    for (int k = 0; (name = mp_archive(k)) != NULL; k++) {
+        wchar_t p[GAME_PATH_MAX + 300];
+        swprintf(p, sizeof p / sizeof p[0], L"%ls\\USRDIR\\%hs.PSARC", dir, name);
+        unsigned long long toc = 0;
+        if (!psarc_end(p, &toc)) continue;       /* not there, or its table is not whole */
+        HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (f == INVALID_HANDLE_VALUE) continue;
+        DWORD got = 0;
+        t.resize((size_t)toc);
+        if (ReadFile(f, t.data(), (DWORD)toc, &got, NULL) && got == toc) {
+            const unsigned long long entry = be_n(&t[16], 4), n = be_n(&t[20], 4), block = be_n(&t[24], 4);
+            const int w = block <= 65536 ? 2 : block <= 16777216 ? 3 : 4;
+            const unsigned char* z = &t[(size_t)(32 + n * entry)];
+            char line[120];
+            snprintf(line, sizeof line, "%s", name);
+            one(line, to);
+            for (unsigned long long i = 0; i < n; i++) {
+                const unsigned char* e = &t[(size_t)(32 + i * entry)];
+                const unsigned long long first = be_n(e + 16, 4), size = be_n(e + 20, 5), at = be_n(e + 25, 5);
+                unsigned long long left = size, b = first, bytes = 0;      /* psarc_end has seen that the blocks are there */
+                for (; left; b++) {
+                    const unsigned long long whole = left < block ? left : block, z_n = be_n(z + b * w, w);
+                    bytes += z_n ? z_n : whole;
+                    left -= whole;
+                }
+                unsigned long long h = 0;
+                const bool small = bytes <= packed.size();
+                if (small) {
+                    LARGE_INTEGER to_at;
+                    to_at.QuadPart = (LONGLONG)at;
+                    if (SetFilePointerEx(f, to_at, NULL, FILE_BEGIN) &&
+                        ReadFile(f, packed.data(), (DWORD)bytes, &got, NULL) && got == bytes)
+                        h = fnv1a(packed.data(), (size_t)bytes);
+                } else {
+                    h = fnv1a(z + first * w, (size_t)((b - first) * w));
+                }
+                snprintf(line, sizeof line, "%02x%02x%02x%02x %llu %llu %s%016llx", e[0], e[1], e[2], e[3], size, bytes,
+                         small ? "" : "t", h);
+                one(line, to);
+            }
+        }
+        CloseHandle(f);
+    }
+}
+
 /* What to install: the updates 1.04 to 1.12, in that order, when only their files are at fault, else the game again.
  * Each brings its own files and 1.12's is the EBOOT alone: installing it again brings no archive (issue #2). A line of
  * the System tab holds about a hundred characters. */
