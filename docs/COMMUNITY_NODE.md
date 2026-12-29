@@ -13,6 +13,9 @@ need to do nothing: Auto finds it by itself. Anyone can run one, and more than o
 - A machine that others on the internet reach at one UDP port, 36102: a rented server (the smallest will do), or a PC
   at home whose router has a public address and forwards the port. **A connection behind a provider's shared address
   (CGNAT) cannot be one**, whatever the router is set to; the node says so itself, see below.
+- A place near the players it is for. What it carries goes to the node and back out, so two players 250 ms from it are
+  half a second from each other, and each sees the other's moves that much late. Up to 0.7.3 the game put such a player
+  out (over 400 ms); since then up to 1000 ms are let through, and of several nodes the quickest is taken.
 - Python 3.9 or newer, or a folder with Ascension-R in it. Nothing else is installed.
 - Little else. Measured in a match of two: 6.3 KB/s in and as much out for each pair it carries, about 23 MB an hour
   each way, and it used 27 MB of memory. All 64 pairs at once would be about 3.3 Mbit/s each way, and 3% of one core

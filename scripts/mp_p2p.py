@@ -82,6 +82,8 @@ DHT_EVERY, DHT_SEARCHING_EVERY, POKE_EVERY = 120.0, 30.0, 5.0   # searching, or 
 GOSSIP_EVERY, GOSSIP_MAX = 20.0, 32
 LEFT_FOR = 120.0               # what others still tell of a node that said goodbye is not taken: they drop it by then
 PUNCH_FOR, PUNCH_EVERY, INTRO_AGAIN = 4.0, 0.25, 60.0
+WAY_UNKNOWN = 300              # ms taken for a stretch nobody has said the time of (a node up to 0.7.3)
+WAYS_LOOK, WAY_GAIN, WAY_SHARE = 5.0, 20, 0.8   # another node between, once it is quicker by so many ms and to that share
 INTRO_AGAIN_CARRIED = 600.0   # a node reached through another: a direct path tried again this seldom
 RELAY_PAIRS = 12                   # the pairs of nodes one node carries games for at a time (four players: 6 pairs)
 MESSAGE_PAIRS = 64                 # and the pairs it carries only the nodes' own messages for
@@ -201,6 +203,8 @@ class Peer:
         self.knows = {}             # the nodes it told us it knows: id -> what it said of them
         self.state = "ready"        # what its player is doing (STATES)
         self.last = self.pinged = self.gossiped = time.monotonic()
+        self.rtt = None             # ms there and back, when we reach it ourselves
+        self.asked = None           # (mark, when) of the ping whose answer says so
         self.froms = {}             # the addresses its own messages came straight from -> when the last one did
         self.spoke = False          # it said hello itself: not only heard of, or taken to be behind another node
         self.doubted = -1e9         # when another node came with its player's name: it may be what is left of that one
@@ -379,6 +383,7 @@ class Node:
         self.carrying = {}              # (id, id) -> when we last carried a message between the two
         self.carrying_games = {}        # the same for their games' datagrams
         self.refused_at = -1e9
+        self.ways_looked = 0.0
         self.probed = {}                # address -> when a player of our match was last asked for an answer there
         self.dropped = {}               # (node id, why) -> when we last said that its game data is dropped
         self.dht_found, self.poked = [], 0.0
@@ -944,6 +949,7 @@ class Node:
             if self.search:
                 self.send_to(p, **self.search)
             p.gossiped = 0.0                        # tell it what we know at the next tick
+            p.pinged = 0.0                          # and ask how far it is
         if not m.get("re"):
             self.send_to(p, **self.hello(1))
 
@@ -975,10 +981,15 @@ class Node:
         if m.get("state") in STATES:
             p.state = m["state"]
         p.build = build_of(m.get("build")) or p.build
-        self.send_to(p, t="pong")
+        self.send_to(p, t="pong", n=m.get("n"))
 
     def on_pong(self, p, m):
-        pass
+        """How long it took. A node up to 0.7.3 does not say which ping it answers: the last one, then."""
+        if p.asked is None or p.via is not None or m.get("n") not in (None, p.asked[0]):
+            return
+        ms, p.asked = (time.perf_counter() - p.asked[1]) * 1e3, None
+        if ms < PEER_TIMEOUT * 1e3:
+            p.rtt = ms if p.rtt is None else p.rtt + (ms - p.rtt) * 0.3
 
     def lan_heard(self, data, addr):
         if data[:5] != MAGIC + bytes([V_JSON]):
@@ -994,7 +1005,7 @@ class Node:
 
     def gossip(self, p):
         known = [{"id": q.id, "name": q.name, "nat": q.nat, "addr": list(q.addr), "lan": q.lan, "state": q.state,
-                  "build": q.build,
+                  "build": q.build, "rtt": None if q.rtt is None else round(q.rtt),
                   "fwd": list(q.forwarded) if q.forwarded else None}
                  for q in self.peers.values() if q is not p and q.via is None and q.addr is not None]
         random.shuffle(known)
@@ -1069,7 +1080,9 @@ class Node:
                 if q is not None and q.via is not None and self.peers.get(q.via.id) is q.via and q.via.via is None \
                         and q.via.relays:
                     continue
-                relay = via if (self.peers.get(via.id) is via and via.via is None and via.relays) else self.way_to(nid)
+                relay = self.way_to(nid)
+                if relay is None and self.peers.get(via.id) is via and via.via is None and via.relays:
+                    relay = via
                 if relay is None:
                     self.log("node %s (%s): nothing got through, and no node to carry it" % (nid[:8], pu["name"]))
                     continue
@@ -1160,11 +1173,13 @@ class Node:
                 self.drop(p, "gone quiet")
             elif now - p.pinged > PING_EVERY:
                 p.pinged = now
-                self.send_to(p, t="ping", state=self.state())
+                p.asked = (random.getrandbits(32), time.perf_counter())
+                self.send_to(p, t="ping", state=self.state(), n=p.asked[0])
             if p.via is None and p.id in self.peers and now - p.gossiped > GOSSIP_EVERY:
                 p.gossiped = now
                 self.gossip(p)
         self.punch_tick(now)
+        self.better_ways(now)
         if self.community:
             self.community_tick(now)
         if self.use_lan and now - self.lan_sent > LAN_EVERY:
@@ -1234,11 +1249,37 @@ class Node:
                     self.send_to(q, **self.hello(0))
 
     def way_to(self, nid):
-        """A node we reach ourselves that carries for others and says it reaches nid itself, or None."""
-        for p in self.peers.values():
-            if p.via is None and p.addr is not None and p.relays and nid in p.knows:
-                return p
-        return None
+        """The quickest node we reach ourselves that carries for others and says it reaches nid itself, or None."""
+        return min((p for p in self.peers.values()
+                    if p.via is None and p.addr is not None and p.relays and nid in p.knows),
+                   key=lambda p: self.way_time(p, nid), default=None)
+
+    @staticmethod
+    def way_time(p, nid):
+        """ms there and back to nid through p: ours to p, and what p says of its own to nid."""
+        rest = p.knows.get(nid, {}).get("rtt")
+        if isinstance(rest, bool) or not isinstance(rest, (int, float)) or not 0 <= rest < 1e5:
+            rest = WAY_UNKNOWN
+        return (WAY_UNKNOWN if p.rtt is None else p.rtt) + rest
+
+    def better_ways(self, now):
+        """The nodes we reach through another go through the quickest one. The first between was the one that introduced
+        us, however far away, and a game puts out a player who is too far. Not in a match: there "way" messages do it."""
+        if now - self.ways_looked < WAYS_LOOK or self.lock:
+            return
+        self.ways_looked = now
+        for q in list(self.peers.values()):
+            if q.via is None or self.plays_with(q) or (self.proposal and q.id in self.proposal["members"]):
+                continue
+            best, was = self.way_to(q.id), self.way_time(q.via, q.id)
+            if best is None or best is q.via:
+                continue
+            ms = self.way_time(best, q.id)
+            if ms <= was - WAY_GAIN and ms <= was * WAY_SHARE:
+                self.log("node %s (%s) now through node %s: about %.0f ms, %.0f before" % (
+                    q.id[:8], q.name, best.id[:8], ms, was))
+                q.via = best
+                self.send_to(q, **self.hello(0))
 
     def know_members(self, players, leader):
         """Every player of a world must reach every other, and its leader only knows that it reaches them itself: the

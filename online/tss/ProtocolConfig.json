@@ -1,0 +1,5 @@
+{
+ "Interface": {
+  "HostCutoffRTT": 1000.0
+ }
+}

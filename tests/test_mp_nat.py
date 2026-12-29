@@ -387,6 +387,73 @@ class Routers(unittest.TestCase):
         self.assertNotIn(c.id, n.peers)
         self.assertEqual(sent, [(b.id, "hello")])
 
+    def test_the_quickest_node_between_is_taken(self):
+        n = mp_p2p.Node("A", node_port=0, lan=False, dht=False)
+        said = []
+        n.send_to = lambda p, /, **m: said.append((p.id, p.via.id, m["t"]))
+        far, near, b = (mp_p2p.Peer(ch * 16, ("127.0.0.1", 1000 + i)) for i, ch in enumerate("12b"))
+        for p in (far, near, b):
+            n.peers[p.id] = p
+        far.relays = near.relays = True
+        b.addr, b.via = None, far
+
+        def look(far_ms, far_rest, near_ms, near_rest):
+            b.via, n.ways_looked = far, -1e9
+            far.rtt, near.rtt = far_ms, near_ms
+            far.knows, near.knows = {b.id: {"rtt": far_rest}}, {b.id: {"rtt": near_rest}}
+            said.clear()
+            n.better_ways(1000.0)
+            self.assertEqual(said, [] if b.via is far else [(b.id, near.id, "hello")])    # the other side does as we do
+            return b.via is near
+        self.assertTrue(look(265, 260, 20, 25))
+        self.assertTrue(look(265, None, 20, 25))            # a node up to 0.7.3 does not say how far the other is
+        self.assertFalse(look(100, 100, 20, None))          # nor is one taken for near that does not
+        self.assertFalse(look(100, 100, 95, 95))            # not to and fro for little
+        self.assertFalse(look(10, 8, 4, 4))
+        for wrong in ("1", -5, True, float("nan"), [], 1e9):
+            self.assertFalse(look(100, 100, 20, wrong), wrong)
+        n.lock = {"wid": 1}                                 # a world is being agreed on
+        self.assertFalse(look(265, 260, 20, 25))
+        n.lock, n.plays_with = None, lambda p: True         # in a match
+        self.assertFalse(look(265, 260, 20, 25))
+
+    def test_two_players_change_to_the_nearer_node(self):
+        """They met over a far one; the near one comes later, and both go through it without a word from anyone."""
+        for name, v in (("PING_EVERY", 0.5), ("GOSSIP_EVERY", 0.5), ("WAYS_LOOK", 0.5)):
+            self.addCleanup(setattr, mp_p2p, name, getattr(mp_p2p, name))
+            setattr(mp_p2p, name, v)
+
+        async def run():
+            far, a, b = await self.three(symmetric=True)
+            near = mp_p2p.Node("near", lambda t: self.lines.append("near %s" % t), node_port=0, lan=False, dht=False)
+            await near.start(sam_port=0, geo_port=0, sig_port=0)
+            wire = far.t
+
+            class Far:
+                def sendto(self, data, addr):
+                    asyncio.get_running_loop().call_later(0.12, wire.sendto, data, addr)
+
+                def __getattr__(self, name):
+                    return getattr(wire, name)
+            far.t = Far()
+            try:
+                self.assertTrue(await self.until(lambda: b.id in a.peers and a.id in b.peers and
+                                                 a.peers[b.id].via is not None and b.peers[a.id].via is not None, 15))
+                self.assertIs(a.peers[b.id].via, a.peers[far.id])
+                a.contact(("127.0.0.1", near.port))
+                b.contact(("127.0.0.1", near.port))
+                self.assertTrue(await self.until(lambda: a.peers[b.id].via is a.peers.get(near.id) is not None and
+                                                 b.peers[a.id].via is b.peers.get(near.id) is not None, 12),
+                                "\n".join(self.lines[-30:]))
+                self.assertGreater(a.peers[far.id].rtt, 100)
+                self.assertLess(a.peers[near.id].rtt, 80)
+                await asyncio.sleep(2)
+                moves = [x for x in self.lines if "about" in x and "before" in x]
+                self.assertLessEqual(len(moves), 2, moves)          # once each at most, and there they stay
+            finally:
+                self.close(far, near, a, b)
+        asyncio.run(run())
+
     def test_failed_punch_skips_non_relaying_introducer_and_keeps_working_relay(self):
         n = mp_p2p.Node("A", node_port=0, lan=False, dht=False)
         sent = []

@@ -35,7 +35,12 @@ class OnlineTss(unittest.TestCase):
 
     def test_versions_the_game_asks_for(self):
         v = dict(blocks())
-        self.assertEqual((v["MatchConfig"], v["Playlist"]), (10, 7))
+        self.assertEqual((v["MatchConfig"], v["Playlist"], v["ProtocolConfig"]), (10, 7, 2))
+
+    def test_a_player_far_away_may_stay(self):
+        """The game's own HostCutoffRTT is 400 ms: two players who go over a far node were put out after 5 s."""
+        doc = json.loads((TSS / "ProtocolConfig.json").read_text(encoding="utf-8"))
+        self.assertEqual(doc, {"Interface": {"HostCutoffRTT": 1000.0}})
 
     def test_playlist_levels_for_every_multiplayer_mode(self):
         doc = json.loads((TSS / "Playlist.json").read_text(encoding="utf-8"))
