@@ -4,13 +4,15 @@
 bencode both ways; lookups against a made-up DHT of a dozen nodes on 127.0.0.1 (each knows all the others, answers
 get_peers with the closest ones and what was announced under the key, takes announce_peer with its token, and says
 where the asker is from): what one client announces another finds, a client learns its own address, and the nodes
-that answered are kept, so a lookup with no bootstrap name starts from them.
+that answered are kept, so a lookup with no bootstrap name starts from them. Nodes with an id made for the key, which
+give nothing, neither end a lookup nor take what is announced.
 
 Usage:
     python tests/test_mp_dht.py
 """
 import asyncio
 import hashlib
+import json
 import os
 import shutil
 import sys
@@ -24,9 +26,10 @@ import mp_dht  # noqa: E402
 
 
 class FakeNode(asyncio.DatagramProtocol):
-    def __init__(self, net):
+    def __init__(self, net, near=None):
         self.net = net
-        self.id = os.urandom(20)
+        self.id = near[:12] + os.urandom(8) if near else os.urandom(20)
+        self.near = near                # made for this key: it gives no node and no peer
         self.store = {}
         self.secret = os.urandom(4)
 
@@ -44,9 +47,9 @@ class FakeNode(asyncio.DatagramProtocol):
         if q == b"get_peers":
             ih = a[b"info_hash"]
             close = sorted(self.net, key=lambda n: mp_dht.distance(n.id, ih))[:8]
-            r["nodes"] = b"".join(n.id + mp_dht.compact(*n.addr) for n in close)
+            r["nodes"] = b"" if self.near else b"".join(n.id + mp_dht.compact(*n.addr) for n in close)
             r["token"] = self.token(addr)
-            if self.store.get(ih):
+            if self.store.get(ih) and not self.near:
                 r["values"] = [mp_dht.compact(*p) for p in sorted(self.store[ih])]
         elif q == b"announce_peer":
             if a.get(b"token") != self.token(addr):
@@ -70,11 +73,11 @@ class Client(asyncio.DatagramProtocol):
         self.dht.received(data, addr)
 
 
-async def network(n):
+async def network(n, near=None, false=0):
     loop = asyncio.get_running_loop()
     net = []
-    for _ in range(n):
-        node = FakeNode(net)
+    for i in range(n + false):
+        node = FakeNode(net, near if i >= n else None)
         await loop.create_datagram_endpoint(lambda node=node: node, local_addr=("127.0.0.1", 0))
         net.append(node)
     return net
@@ -106,6 +109,29 @@ class Lookup(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="mp-dht-")
         self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def test_ids_made_for_the_key(self):
+        """What a player here had on 2026-12-29: eight nodes with 80 bits and more of the key, that take an announce
+        and give nothing. A lookup ended on them, and kept them for the next one."""
+        async def run():
+            ih = mp_dht.key("test key")
+            for false in (5, 8, 40):
+                net = await network(12, near=ih, false=false)
+                boot = tuple(n.addr for n in net[12:20]) + (net[0].addr,)     # those first, as a kept list had them
+                cache = os.path.join(self.dir, "%d.json" % false)
+                a = await client(boot=boot, cache_file=cache)
+                b = await client(boot=boot)
+                await a.dht.lookup(ih, announce_port=1)
+                holders = [n for n in net if ih in n.store]
+                self.assertTrue(holders)
+                self.assertFalse([n for n in holders if n.near])
+                self.assertIn(a.addr, await b.dht.lookup(ih))
+                kept = {tuple(x) for x in json.loads(Path(cache).read_text())}
+                self.assertTrue(kept)
+                self.assertFalse(kept & {n.addr for n in net if n.near})
+                c = await client(boot=(), cache_file=cache)
+                self.assertIn(a.addr, await c.dht.lookup(ih))
+        asyncio.run(run())
 
     def test_one_announces_another_finds(self):
         async def run():

@@ -24,6 +24,10 @@ K = 8              # the closest nodes a lookup ends on, and announces to
 ALPHA = 4          # questions in flight at once
 TIMEOUT = 2.0      # seconds a node has to answer
 CACHE_MAX = 200
+# An id is random, or made from the address (BEP 42): with some ten million nodes the closest to a key has about 23 bits
+# in common with it. There are nodes that make one up for each key they are asked for, with 80 to 123.
+FALSE_BITS = 48
+FALSE_MAX = 2 * K  # such nodes asked in a lookup, at most
 
 
 def key(text):
@@ -122,6 +126,11 @@ def distance(a, b):
     return int.from_bytes(a, "big") ^ int.from_bytes(b, "big")
 
 
+def false_id(nid, info_hash):
+    """An id closer to the key than any node's comes to be: made for it."""
+    return distance(nid, info_hash) >> (160 - FALSE_BITS) == 0
+
+
 # -- the client --------------------------------------------------------------------------------------------------
 
 class Dht:
@@ -208,19 +217,30 @@ class Dht:
     async def lookup(self, info_hash, announce_port=None, max_queries=160, time_limit=25.0, implied=True):
         """The peers announced under info_hash (a set of (ip, port)), by asking ever closer nodes (get_peers); with
         announce_port, this node is then announced to the closest ones that answered (announce_peer): implied, at
-        the port its questions come from; else at announce_port itself (a port the router forwards)."""
+        the port its questions come from; else at announce_port itself (a port the router forwards).
+
+        Nodes with an id made for the key took the places of the closest: most give no peers and no other nodes, so a
+        lookup that met eight of them ended there, and what it announced was lost. They are asked, as some do hold
+        peers, but the lookup goes on to the closest of the others, and announces to those and to the ones that gave
+        something. Nor are they kept for the next lookup."""
         start = time.monotonic()
         nodes = {a: None for a in await self.bootstrap()}     # address -> its id, None until it says
         asked, answered, peers = set(), {}, set()
+        false, gave = set(), set()          # of those that answered: an id made for the key; peers or nodes given
+        false_asked = 0
         while time.monotonic() - start < time_limit and len(asked) < max_queries:
             def far(a):
                 return distance(nodes[a], info_hash) if nodes[a] else 1 << 161
             todo = sorted((a for a in nodes if a not in asked), key=far)
-            best = sorted(answered, key=lambda a: distance(answered[a][0], info_hash))[:K]
+            if false_asked >= FALSE_MAX:
+                todo = [a for a in todo if not (nodes[a] and false_id(nodes[a], info_hash))]
+            best = sorted((a for a in answered if a in gave and a not in false),
+                          key=lambda a: distance(answered[a][0], info_hash))[:K]
             if not todo or (len(best) >= K and far(todo[0]) >= distance(answered[best[-1]][0], info_hash)):
                 break
             batch = todo[:ALPHA]
             asked.update(batch)
+            false_asked += sum(1 for a in batch if nodes[a] and false_id(nodes[a], info_hash))
             got = await asyncio.gather(*(self.query(a, "get_peers", {"info_hash": info_hash}) for a in batch))
             for a, r in zip(batch, got):
                 if not r:
@@ -228,6 +248,11 @@ class Dht:
                 nid = r.get(b"id")
                 if isinstance(nid, bytes) and len(nid) == 20:
                     answered[a] = (nid, r.get(b"token"))
+                    if false_id(nid, info_hash):
+                        false.add(a)
+                        self.good.pop(a, None)
+                if r.get(b"values") or nodes_of(r.get(b"nodes")):
+                    gave.add(a)
                 for v in r.get(b"values") or []:
                     if isinstance(v, bytes) and len(v) == 6:
                         peers.add(uncompact(v))
@@ -236,12 +261,15 @@ class Dht:
                         nodes[(ip, port)] = nid2
         if announce_port is not None:
             to = sorted((a for a in answered if isinstance(answered[a][1], bytes)),
-                        key=lambda a: distance(answered[a][0], info_hash))[:K]
+                        key=lambda a: (a not in gave, distance(answered[a][0], info_hash)))
+            to = [a for a in to if a not in false][:K] + [a for a in to if a in false and a in gave][:K]
             args = {"info_hash": info_hash, "port": announce_port, "implied_port": 1 if implied else 0}
             got = await asyncio.gather(*(self.query(a, "announce_peer", dict(args, token=answered[a][1])) for a in to))
             self.log("dht: announced to %d of %d nodes" % (sum(1 for r in got if r is not None), len(to)))
-        self.log("dht: %d nodes asked, %d answered, %d peers under the key, %.1f s" % (
-            len(asked), len(answered), len(peers), time.monotonic() - start))
+        self.good = {a: t for a, t in self.good.items() if a not in false}      # an announce answered counts too
+        self.log("dht: %d nodes asked, %d answered%s, %d peers under the key, %.1f s" % (
+            len(asked), len(answered), " (%d with an id made for the key)" % len(false) if false else "", len(peers),
+            time.monotonic() - start))
         self.save_cache()
         return peers
 
