@@ -416,6 +416,9 @@ KIT_TEXT = {
         "own, and modtools hd makes your game's textures twice as big on your graphics card, a mod for you alone: it says\n"
         "first what it has to download for that (docs/MODDING.md in the port's repository says what each tool does).\n"
         "\n"
+        "community-node.bat, there too, runs a node that helps other players of the multiplayer meet, for a PC that the\n"
+        "internet reaches at UDP port 36102 (docs/COMMUNITY_NODE.md in the port's repository). Playing does not need it.\n"
+        "\n"
         "\n",
     "@KIT_UPDATE@\n":
         "The launcher then builds the game's code again, once, for the new version. A Kit unpacked over an older one\n"
@@ -1896,6 +1899,7 @@ def cmd_package(args):
     file of it is looked at for the game (package_audit), and the Kit as packaged builds the game's DLL from this tree's
     GOWA.elf (kit_build_check) before it is zipped; audit.txt beside the zip says what was looked for and found."""
     import check_repo  # noqa: E402  (scripts/check_repo.py)
+    import community_node  # noqa: E402  (scripts/community_node.py)
     global BUILD
     kit = args.release == "kit"
     if kit:
@@ -1978,6 +1982,9 @@ def cmd_package(args):
         cmd_kit_tree(argparse.Namespace(out=kit_dir, replace=False))
         # the mod tools with the Kit's Python (scripts/modtools.py; docs/MODDING.md)
         shutil.copy2(os.path.join(ROOT, "packaging", "modtools.bat"), stage)
+        # a community node of the multiplayer: with the Kit's Python here, and as one file beside the zip
+        shutil.copy2(os.path.join(ROOT, "packaging", "community-node.bat"), stage)
+        community_node.write(os.path.join(out, community_node.NAME))
         shutil.copyfile(os.path.join(kit_dir, "python", "LICENSE.txt"), os.path.join(lic, "Python.txt"))
         for part in KIT_LLVM_LICENSES:
             src = os.path.join(kit_dir, "llvm", "LICENSE-%s.TXT" % part)
@@ -2386,7 +2393,8 @@ KIT_SCRIPTS = ("gowa.py", "bench.py", "frames.py", "gametext.py", "modpack.py", 
 # (port/multiplayer.cpp) with what it imports, and our TSS blocks. Not in the Kit's id (kit_digest): none of it goes
 # into the DLL, so a new node is no reason to build that again.
 KIT_PLAY = ("scripts/mp_node.py", "scripts/mp_play.py", "scripts/mp_tss.py", "scripts/mp_sam.py", "scripts/mp_p2p.py",
-            "scripts/mp_dht.py", "scripts/mp_upnp.py", "ps3recomp/tools/np_signaling_server.py")
+            "scripts/mp_dht.py", "scripts/mp_reach.py", "scripts/mp_upnp.py",
+            "ps3recomp/tools/np_signaling_server.py")
 KIT_PLAY_FOLDERS = ("online/tss",)
 # The mods' packer and tools (port/mods.cpp, packaging/modtools.bat; `gowa.py text` is gametext.py's): not in the
 # Kit's id either. The launcher packs the mods again by itself when one of them changes.

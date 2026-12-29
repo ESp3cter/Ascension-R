@@ -8,7 +8,8 @@ alone, with the time it was taken: no address and no name.
 It is a rough count. A node behind a router that maps by destination does not announce itself, so it is not seen; a
 node announces itself every 5 minutes and the DHT keeps an announce for up to about 30 after that, so one that has just
 gone can still be counted; and Host and Join games never go on the DHT. players counts addresses (two players behind
-one router count once), announced their address and port pairs.
+one router count once), announced their address and port pairs. A community node (mp_p2p.py community, no player) is
+announced under the players' key too, and under one of its own: looked up as well, and left out of both.
 
 --history adds the count to a file of the last weeks' counts, for the website's busiest hours: the times and the numbers.
 
@@ -27,6 +28,7 @@ import mp_dht  # noqa: E402
 # The key every node announces itself under: mp_p2p.py's KEY, protocol 1 (tests/test_mp_status.py keeps them the same,
 # so this file needs nothing but mp_dht.py).
 KEY = mp_dht.key("ascension-r/multiplayer/1")
+KEY_COMMUNITY = mp_dht.key("ascension-r/community/1")
 FORMAT = 1      # of the JSON this writes
 # DHT nodes that must answer for a count: a lookup ends on the K closest to the key, which hold the announces. Fewer
 # answers (the first run on GitHub's machines had 2) never got near the key: its 0 says nothing.
@@ -47,19 +49,23 @@ class _Socket(asyncio.DatagramProtocol):
 
 async def check(boot=mp_dht.BOOTSTRAP, private=False, time_limit=25.0, log=lambda text: None, now=None):
     """The status: ok when MIN_ANSWERED DHT nodes answered, players (addresses) and announced (address and port
-    pairs) then, None otherwise; checked, the time in UTC; dht_nodes, how many DHT nodes answered."""
-    loop = asyncio.get_running_loop()
-    t, sock = await loop.create_datagram_endpoint(_Socket, local_addr=("0.0.0.0" if not private else "127.0.0.1", 0))
-    try:
-        sock.dht = mp_dht.Dht(lambda data, addr: t.sendto(data, addr), log, boot=boot, private=private)
-        peers = await sock.dht.lookup(KEY, time_limit=time_limit)
-        answered = len(sock.dht.good)
-    finally:
-        t.close()
+    pairs) then, None otherwise; community, the community nodes; checked, the time in UTC; dht_nodes, how many DHT
+    nodes answered."""
+    async def look(key):
+        t, sock = await asyncio.get_running_loop().create_datagram_endpoint(
+            _Socket, local_addr=("0.0.0.0" if not private else "127.0.0.1", 0))
+        try:
+            sock.dht = mp_dht.Dht(lambda data, addr: t.sendto(data, addr), log, boot=boot, private=private)
+            return await sock.dht.lookup(key, time_limit=time_limit), len(sock.dht.good)
+        finally:
+            t.close()
+    (peers, answered), (community, _) = await asyncio.gather(look(KEY), look(KEY_COMMUNITY))
+    peers = peers - community
     when = (now or datetime.datetime.now(datetime.timezone.utc)).replace(microsecond=0)
     ok = answered >= MIN_ANSWERED
     return {"format": FORMAT, "checked": when.strftime("%Y-%m-%dT%H:%M:%SZ"), "ok": ok,
             "players": len({ip for ip, _ in peers}) if ok else None, "announced": len(peers) if ok else None,
+            "community": len(community) if ok else None,
             "dht_nodes": answered}
 
 

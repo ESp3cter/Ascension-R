@@ -514,8 +514,8 @@ Play.
 - **Help others connect** (`relay_others`, on): two players who cannot reach each other may talk through this PC, a few
   pairs at most.
 - **Community nodes** (`nodes`): nodes anyone can run on a reachable machine, which introduce players and carry for
-  them: `address:port`, a comma between. One runs with `kit\python\python.exe kit\scripts\mp_p2p.py community` in the
-  download's folder, or `python3 scripts/mp_p2p.py community` from the repository, its UDP port 36102 reachable.
+  them: `address:port`, a comma between. Auto finds them without this. [Run one](COMMUNITY_NODE.md): one small file on a
+  server, or `community-node.bat` in the download's folder, with UDP port 36102 reachable.
 
 The launcher's cheats go off once the game goes online for multiplayer, until it is started again.
 

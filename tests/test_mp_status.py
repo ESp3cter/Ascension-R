@@ -31,6 +31,7 @@ WHEN = datetime.datetime(2026, 11, 23, 8, 20, 5, 123456, tzinfo=datetime.timezon
 class Status(unittest.TestCase):
     def test_the_nodes_key(self):
         self.assertEqual(mp_status.KEY, mp_p2p.KEY)
+        self.assertEqual(mp_status.KEY_COMMUNITY, mp_p2p.KEY_COMMUNITY)
 
     def test_a_count(self):
         async def run():
@@ -45,8 +46,23 @@ class Status(unittest.TestCase):
         s = asyncio.run(run())
         # Every client is 127.0.0.1: three announces from one address.
         self.assertEqual(s, {"format": 1, "checked": "2026-11-23T08:20:05Z", "ok": True, "players": 1,
-                             "announced": 3, "dht_nodes": s["dht_nodes"]})
+                             "announced": 3, "community": 0, "dht_nodes": s["dht_nodes"]})
         self.assertGreaterEqual(s["dht_nodes"], mp_status.MIN_ANSWERED)
+
+    def test_a_community_node_is_no_player(self):
+        async def run(player):
+            net = await dht_t.network(10)
+            boot = (net[0].addr,)
+            c = await dht_t.client(boot=boot)       # one node, announced under both keys at its one port
+            await c.dht.lookup(mp_status.KEY, announce_port=40001, implied=False)
+            await c.dht.lookup(mp_status.KEY_COMMUNITY, announce_port=40001, implied=False)
+            if player:
+                p = await dht_t.client(boot=boot)
+                await p.dht.lookup(mp_status.KEY, announce_port=40002, implied=False)
+            return await mp_status.check(boot=boot, private=True, time_limit=10.0, now=WHEN)
+        for player in (0, 1):
+            s = asyncio.run(run(player))
+            self.assertEqual((s["ok"], s["players"], s["announced"], s["community"]), (True, player, player, 1))
 
     def test_too_few_dht_nodes(self):
         async def run():
@@ -63,7 +79,7 @@ class Status(unittest.TestCase):
         self.addCleanup(quiet.close)
         s = asyncio.run(mp_status.check(boot=(quiet.getsockname(),), private=True, time_limit=3.0, now=WHEN))
         self.assertEqual(s, {"format": 1, "checked": "2026-11-23T08:20:05Z", "ok": False, "players": None,
-                             "announced": None, "dht_nodes": 0})
+                             "announced": None, "community": None, "dht_nodes": 0})
 
     def test_the_history(self):
         def status(when, players):

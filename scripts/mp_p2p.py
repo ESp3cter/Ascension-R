@@ -45,6 +45,8 @@ import base64
 import json
 import os
 import random
+import re
+import signal
 import socket
 import struct
 import sys
@@ -56,6 +58,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ps3recomp", "tools"))
 import mp_dht  # noqa: E402
+import mp_reach  # noqa: E402
 import mp_sam  # noqa: E402
 import mp_upnp  # noqa: E402
 import np_signaling_server as nss  # noqa: E402
@@ -64,6 +67,7 @@ MAGIC = b"ASCR"
 V_JSON, V_RELAY, V_FWD, V_FWDED = 1, 2, 3, 4
 PROTOCOL = 1
 KEY = mp_dht.key("ascension-r/multiplayer/%d" % PROTOCOL)   # what every node announces on the DHT
+KEY_COMMUNITY = mp_dht.key("ascension-r/community/%d" % PROTOCOL)     # and a community node under this one too
 NODE_PORT = 36102
 LAN_GROUP, LAN_PORT = "239.255.65.82", 36103                 # the nodes on this PC's network
 PING_EVERY, PEER_TIMEOUT = 15.0, 60.0
@@ -81,6 +85,14 @@ PUNCH_FOR, PUNCH_EVERY, INTRO_AGAIN = 4.0, 0.25, 60.0
 INTRO_AGAIN_CARRIED = 600.0   # a node reached through another: a direct path tried again this seldom
 RELAY_PAIRS = 12                   # the pairs of nodes one node carries games for at a time (four players: 6 pairs)
 MESSAGE_PAIRS = 64                 # and the pairs it carries only the nodes' own messages for
+# A community node is there for people nobody knows, so nobody may take it all, nor have it flood another's address:
+NODES_MAX, NODES_PER_IP = 400, 24           # a provider may have many players behind one address
+SAY_RATE, SAY_BURST = 8 * 1024, 64 * 1024   # bytes a second of the nodes' own messages to one address
+GAME_RATE, GAME_BURST = 64 * 1024, 128 * 1024       # and of a pair's game; a match of two took under 5 KB/s
+COMMUNITY_PAIRS = 64                        # the pairs it carries games for, unless told (eight players: 28 pairs)
+COMMUNITY_EVERY = 600.0                     # announced under KEY_COMMUNITY
+CHECK_AGAIN, CHECK_PROVEN = 1800.0, 21600.0     # whether its port is reached, asked again: until it is, and after
+TOTALS_EVERY = 3600.0
 ACTIVATED_AGAIN = (0.5, 1.0, 2.0, 4.0, 8.0, 16.0)   # an activation is said again after these (a datagram may be lost)
 UPNP_LEASE, UPNP_RENEW = 3600, 1800
 MAX_PLAYERS = 8
@@ -139,6 +151,23 @@ def keep_hearing(transport):
     for code in (0x9800000C, 0x9800000F):       # SIO_UDP_CONNRESET, SIO_UDP_NETRESET
         ioctl(transport.get_extra_info("socket").fileno(), code, ctypes.byref(off), 4, None, 0, ctypes.byref(got),
               None, None)
+
+
+class Buckets:
+    """At most rate bytes a second for each key, and burst at once."""
+
+    def __init__(self, rate, burst):
+        self.rate, self.burst, self.left = rate, burst, {}
+
+    def take(self, key, n):
+        now = time.monotonic()
+        have, at = self.left.get(key, (self.burst, now))
+        have = min(self.burst, have + (now - at) * self.rate)
+        ok = have >= n
+        self.left[key] = (have - n if ok else have, now)
+        if len(self.left) > 4096:       # the full ones are as good as new
+            self.left = {k: (h, t) for k, (h, t) in self.left.items() if h + (now - t) * self.rate < self.burst}
+        return ok
 
 
 class Peer:
@@ -298,7 +327,8 @@ class Lan(asyncio.DatagramProtocol):
 class Node:
     def __init__(self, name, log=lambda text: None, p2p_port=3658, node_port=NODE_PORT, lan=True, dht=True,
                  dht_cache=None, quick_wait=5.0, boot=None, private=False, nodes=(), relays=True, upnp=False,
-                 community=False, direct=True, status_file=None, stop_file=None, game=None, build_file=None):
+                 community=False, direct=True, status_file=None, stop_file=None, game=None, build_file=None,
+                 pairs=None):
         self.id = os.urandom(8).hex()
         self.name, self.log, self.p2p_port = name, log, p2p_port
         self.want_port, self.use_lan, self.use_dht, self.use_upnp = node_port, lan, dht, upnp
@@ -318,6 +348,13 @@ class Node:
         self.status_written = None
         self.relays = relays or community
         self.community = community      # no game here: it introduces nodes and carries their messages
+        self.pairs = pairs or (COMMUNITY_PAIRS if community else RELAY_PAIRS)
+        self.say_limit = Buckets(SAY_RATE, SAY_BURST) if community else None
+        self.game_limit = Buckets(GAME_RATE, GAME_BURST) if community else None
+        self.reach = None               # the question whether anyone reaches our port (a community node)
+        self.reached = None             # how we know that someone does: "servers", "player"
+        self.totals = {"nodes": 0, "bytes": 0, "datagrams": 0, "over": 0}      # since the last line about them
+        self.totals_at = time.monotonic()
         self.nat = "open" if community else "?"
         self.lan_addrs = []
         self.peers = {}
@@ -400,6 +437,9 @@ class Node:
             self.dht = mp_dht.Dht(lambda d, a: self.t.sendto(d, a), self.log, self.dht_cache,
                                   boot=self.boot or mp_dht.BOOTSTRAP, private=self.private)
             self.tasks.append(asyncio.ensure_future(self.dht_loop()))
+            if self.community:
+                self.tasks.append(asyncio.ensure_future(self.community_loop()))
+                self.tasks.append(asyncio.ensure_future(self.reach_loop()))
         if self.use_upnp:
             self.tasks.append(asyncio.ensure_future(self.upnp_loop()))
         if self.nodes:
@@ -461,7 +501,9 @@ class Node:
     def send_json(self, addr, /, **m):
         m["id"] = self.id
         try:
-            self.t.sendto(MAGIC + bytes([V_JSON]) + json.dumps(m, separators=(",", ":")).encode(), addr)
+            data = MAGIC + bytes([V_JSON]) + json.dumps(m, separators=(",", ":")).encode()
+            if self.say_limit is None or self.say_limit.take(addr[0], len(data)):
+                self.t.sendto(data, addr)
         except (OSError, AttributeError, TypeError):
             pass
 
@@ -595,6 +637,9 @@ class Node:
         if data[:1] == b"d":
             if self.dht:
                 self.dht.received(data, addr)
+            return
+        if self.reach is not None and mp_reach.is_answer(data):
+            self.reach.received(data, addr)
             return
         if len(data) < 5 or data[:4] != MAGIC:
             return
@@ -829,6 +874,10 @@ class Node:
         nid = m["id"]
         p = self.peers.get(nid)
         new = p is None
+        if new and self.community and not self.has_room(addr if via is None else via.addr):
+            return
+        if self.community and via is None and not m.get("re"):
+            self.came_in(addr)
         if new:
             old = self.peer_at(addr) if via is None else None
             p = self.peers[nid] = Peer(nid, addr if via is None else None)
@@ -882,6 +931,22 @@ class Node:
             p.gossiped = 0.0                        # tell it what we know at the next tick
         if not m.get("re"):
             self.send_to(p, **self.hello(1))
+
+    def has_room(self, addr):
+        """Whether a community node takes another node in, from that address."""
+        if len(self.peers) < NODES_MAX and sum(q.ip() == addr[0] for q in self.peers.values()) < NODES_PER_IP:
+            return True
+        if time.monotonic() - self.refused_at > PEER_TIMEOUT:
+            self.refused_at = time.monotonic()
+            self.log("no room for another node (%d nodes)" % len(self.peers))
+        return False
+
+    def came_in(self, addr):
+        """A hello nobody asked for, from an address on the internet that we sent nothing to: our port is reached."""
+        if self.reached or mp_upnp.is_private(addr[0]) or addr[0] in self.say_limit.left:   # hellos, punches: all of it
+            return
+        self.reached = "player"
+        self.log("the port is open: a player's node came in by itself")
 
     def on_bye(self, p, m):
         now = time.monotonic()
@@ -1013,7 +1078,7 @@ class Node:
             return False
         pair = tuple(sorted((p.id, to.id)))
         now = time.monotonic()
-        carrying, most = (self.carrying_games, RELAY_PAIRS) if game else (self.carrying, MESSAGE_PAIRS)
+        carrying, most = (self.carrying_games, self.pairs) if game else (self.carrying, MESSAGE_PAIRS)
         for k in [k for k, when in carrying.items() if now - when > PEER_TIMEOUT]:
             del carrying[k]
         if pair not in carrying and len(carrying) >= most:
@@ -1047,6 +1112,11 @@ class Node:
             return
         to = self.peers.get(data[:8].hex())
         if self.carry(p, to, game=True, asked=data[8:13] == MAGIC + bytes([V_JSON])):
+            if self.game_limit is not None and not self.game_limit.take(tuple(sorted((p.id, to.id))), len(data)):
+                self.totals["over"] += 1
+                return
+            self.totals["bytes"] += len(data)
+            self.totals["datagrams"] += 1
             try:
                 self.t.sendto(MAGIC + bytes([V_FWDED]) + bytes.fromhex(p.id) + data[8:], to.addr)
             except OSError:
@@ -1080,6 +1150,8 @@ class Node:
                 p.gossiped = now
                 self.gossip(p)
         self.punch_tick(now)
+        if self.community:
+            self.community_tick(now)
         if self.use_lan and now - self.lan_sent > LAN_EVERY:
             self.lan_sent = now
             try:
@@ -1111,6 +1183,23 @@ class Node:
         self.match()
         self.presence()
         self.write_status()
+
+    def community_tick(self, now):
+        self.totals["nodes"] = max(self.totals["nodes"], len(self.peers))
+        if now - self.totals_at >= TOTALS_EVERY:
+            self.say_totals(now)
+        for d, keep in ((self.contacted, CONTACT_AGAIN), (self.intro_asked, INTRO_AGAIN_CARRIED)):
+            if len(d) > 4096:           # it runs for months, a player's node for an evening
+                for k in [k for k, at in d.items() if now - at > keep]:
+                    del d[k]
+
+    def say_totals(self, now):
+        n, self.totals = self.totals, {"nodes": len(self.peers), "bytes": 0, "datagrams": 0, "over": 0}
+        self.log("in the last %d minutes: %d players' nodes at most, %.1f MB of games carried (%d datagrams%s); now %d "
+                 "nodes, %d pairs" % ((now - self.totals_at) / 60, n["nodes"], n["bytes"] / 1e6, n["datagrams"],
+                                      ", %d over a pair's limit left out" % n["over"] if n["over"] else "",
+                                      len(self.peers), len(self.carrying_games)))
+        self.totals_at = now
 
     def drop(self, p, why):
         if self.peers.get(p.id) is not p:
@@ -1199,6 +1288,49 @@ class Node:
                 await asyncio.sleep(1.0)
                 if (self.search or not self.peers) and time.monotonic() - started >= DHT_SEARCHING_EVERY:
                     break
+
+    async def community_loop(self):
+        """Announced as a community node too: what counts the players leaves it out by that (mp_status.py), and it can
+        be told from a player's node. A look-up of its own, with its own questions, over the same socket."""
+        await asyncio.sleep(20.0)
+        while True:
+            try:
+                ours = self.forwarded
+                await self.dht.lookup(KEY_COMMUNITY, announce_port=ours[1] if ours else self.port, implied=not ours)
+            except Exception as e:
+                self.log("dht: %r" % e)
+            await asyncio.sleep(COMMUNITY_EVERY)
+
+    async def reach_loop(self):
+        """Whether anyone reaches the port, for the one who runs this node: without that it helps nobody."""
+        self.reach = mp_reach.Reach(lambda d, a: self.t.sendto(d, a))
+        await asyncio.sleep(12.0 if self.use_upnp else 1.0)     # the router opens it first
+        while True:
+            proven, seen, asked = False, [], 0
+            try:
+                proven, seen, asked = await self.reach.check()
+            except Exception as e:
+                self.log("the port could not be checked: %r" % e)
+            if proven:
+                if self.reached != "servers":
+                    self.log("the port is open: a server this node never wrote to got through")
+                self.reached = "servers"
+                if len(seen) == 1 and seen[0][1] != self.port:
+                    self.log("from outside it is port %d, not %d: forward UDP %d to this machine's %d" % (
+                        seen[0][1], self.port, self.port, self.port))
+            elif self.reached != "player":
+                self.reached = None
+                if not seen:
+                    self.log("the port could not be checked: no server answered. Is UDP let out?")
+                elif not asked:
+                    self.log("the port could not be checked: no server had a second address")
+                else:
+                    self.log("NOT PROVEN that the port is open: nothing came in from outside (%d servers asked). Players "
+                             "may not reach this node: open UDP %d in the firewall (a rented server's own too) and "
+                             "forward it on the router to this machine%s" % (
+                                 asked, self.port, "" if len({p for _, p in seen}) < 2 else
+                                 ". The router gives each address another port, so without that it cannot work"))
+            await asyncio.sleep(CHECK_PROVEN if self.reached else CHECK_AGAIN)
 
     async def upnp_loop(self):
         loop = asyncio.get_running_loop()
@@ -1562,21 +1694,52 @@ class Running:
                 self.loop.close()
 
 
+def printable(text):
+    """A line of the log as it may go on a screen: the players' names in it are what others chose to send."""
+    return "".join(c if c.isprintable() else "?" for c in text)
+
+
+def hide_addresses(text):
+    """The players' addresses out of a line of the log: each becomes a mark of its own, for this run only."""
+    if len(MARKS) > 10000:
+        MARKS.clear()
+    def mark(m):
+        ip = m.group(0)
+        if ip.startswith(("0.0.0.0", "127.")):
+            return ip
+        return "<%s>" % MARKS.setdefault(ip, "address %d" % (len(MARKS) + 1))
+    return re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", mark, text)
+
+
+MARKS = {}
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description="A community node of Ascension-R's multiplayer: it introduces players' "
-                                             "nodes to each other and carries for the ones that cannot reach each other.")
+                                             "nodes to each other and carries for the ones that cannot reach each other "
+                                             "(docs/COMMUNITY_NODE.md).")
     ap.add_argument("role", choices=("community",))
-    ap.add_argument("--port", type=int, default=NODE_PORT, help="the UDP port players' nodes reach it at (forward it)")
+    ap.add_argument("--port", type=int, default=NODE_PORT, help="the UDP port players' nodes reach it at (default "
+                                                                "%(default)s): open it in the firewall and the router")
+    ap.add_argument("--pairs", type=int, default=COMMUNITY_PAIRS, help="for how many pairs of players it carries games "
+                                                                       "at a time (default %(default)s; a match of four "
+                                                                       "has 6 at most)")
+    ap.add_argument("--no-upnp", action="store_true", help="do not ask the router to open the port")
     ap.add_argument("--no-dht", action="store_true", help="not on the BitTorrent DHT: only nodes that name it find it")
     ap.add_argument("--lan", action="store_true", help="also found by multicast on this network")
-    ap.add_argument("--upnp", action="store_true", help="ask the router to forward the port")
+    ap.add_argument("--upnp", action="store_true", help=argparse.SUPPRESS)      # up to 0.7.3 it had to be asked for
     ap.add_argument("--dht-cache", help="where the DHT nodes that answered are kept")
     ap.add_argument("--log", help="also write the log here")
+    ap.add_argument("--show-addresses", action="store_true", help="players' IP addresses in the log as they are")
     a = ap.parse_args(argv)
-    out = open(a.log, "a", encoding="utf-8") if a.log else None
+    if not 1 <= a.port <= 65535 or a.pairs < 1:
+        ap.error("--port is 1 to 65535, --pairs 1 or more")
+    out = open(a.log, "a", encoding="utf-8", errors="replace") if a.log else None
+    if hasattr(sys.stdout, "reconfigure"):      # a name this console has no letters for must not stop the node
+        sys.stdout.reconfigure(errors="replace")
 
     def log(text):
-        line = time.strftime("%H:%M:%S ") + text
+        line = time.strftime("%H:%M:%S ") + printable(text if a.show_addresses else hide_addresses(text))
         print(line, flush=True)
         if out:
             out.write(line + "\n")
@@ -1584,20 +1747,30 @@ def main(argv):
 
     async def run():
         node = Node("community", log, node_port=a.port, lan=a.lan, dht=not a.no_dht, dht_cache=a.dht_cache,
-                    upnp=a.upnp, community=True)
-        await node.start()
-        log("players reach it with [online] nodes = <this machine>:%d" % node.port)
+                    upnp=not a.no_upnp, community=True, pairs=a.pairs)
+        try:
+            await node.start()
+        except OSError as e:
+            log("UDP port %d cannot be used (%s): is another node running here? --port takes another" % (a.port, e))
+            return 1
+        log("players find it by themselves; or by name: [online] nodes = <this machine's address>:%d" % node.port)
+        if sys.platform != "win32":     # a service is stopped by SIGTERM: goodbye to the players then as well
+            asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)
         try:
             while True:
                 await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            return 0
         finally:
+            node.say_totals(time.monotonic())
+            node.to_all(t="bye")
+            await asyncio.sleep(0.2)
             node.close()
 
     try:
-        asyncio.run(run())
+        return asyncio.run(run())
     except KeyboardInterrupt:
-        pass
-    return 0
+        return 0
 
 
 if __name__ == "__main__":

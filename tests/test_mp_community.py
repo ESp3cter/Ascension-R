@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""The community node (scripts/mp_p2p.py community; docs/COMMUNITY_NODE.md): whether its port is proven to be reached,
+what it lets one address have, and the one file it comes in (scripts/community_node.py), run as its owner runs it: two
+players' nodes behind routers that map by destination meet over it, get the same world and a game's datagram through.
+
+Everything is on this PC: made-up STUN servers on 127.0.0.1 with 127.0.0.2 as their other address, no DHT.
+
+Usage:
+    python tests/test_mp_community.py
+"""
+import asyncio
+import json
+import os
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "ps3recomp" / "tools"))
+sys.path.insert(0, str(ROOT / "tests"))
+import community_node  # noqa: E402
+import mp_p2p  # noqa: E402
+import mp_reach  # noqa: E402
+import np_signaling_server as nss  # noqa: E402
+import test_mp_nat as nat_t  # noqa: E402
+
+
+class Stun(asyncio.DatagramProtocol):
+    """A STUN server: other is the address it names, back the socket its changed answer comes from (None: it sends
+    none, or a firewall in front of the one who asked takes it)."""
+
+    def __init__(self, other=("127.0.0.2", 3479), back=None):
+        self.other, self.back, self.asked = other, back, []
+
+    def connection_made(self, t):
+        self.t = t
+
+    def datagram_received(self, data, addr):
+        change = len(data) > 20
+        self.asked.append(change)
+        port, ip = addr[1] ^ (mp_reach.COOKIE >> 16), struct.unpack(">I", socket.inet_aton(addr[0]))[0] ^ mp_reach.COOKIE
+        body = struct.pack(">HHHHI", mp_reach.XOR_MAPPED, 8, 1, port, ip)
+        if self.other:
+            body = struct.pack(">HH3sx", 0x8022, 3, b"abc") + body      # an attribute of no use here, padded
+            body += struct.pack(">HHHH", mp_reach.OTHER_ADDRESS, 8, 1, self.other[1]) + socket.inet_aton(self.other[0])
+        answer = struct.pack(">HHI", mp_reach.ANSWER, len(body), mp_reach.COOKIE) + data[8:20] + body
+        if not change:
+            self.t.sendto(answer, addr)
+        elif self.back is not None:
+            self.back.sendto(answer, addr)
+
+
+class Reached(unittest.TestCase):
+    def check(self, *servers):
+        """servers: (other address named, where the changed answer comes from: "other", "same" or None)."""
+        async def run():
+            loop, made, old = asyncio.get_running_loop(), [], mp_reach.WAIT
+            mp_reach.WAIT = 0.1
+            other, _ = await loop.create_datagram_endpoint(asyncio.DatagramProtocol, local_addr=("127.0.0.2", 0))
+            for named, back in servers:
+                t, s = await loop.create_datagram_endpoint(lambda: Stun(named), local_addr=("127.0.0.1", 0))
+                s.back = {"other": other, "same": t, None: None}[back]
+                made.append(s)
+
+            class Port(asyncio.DatagramProtocol):
+                def datagram_received(self, data, addr):
+                    self.last = data
+                    if mp_reach.is_answer(data):
+                        reach.received(data, addr)
+            t, _ = await loop.create_datagram_endpoint(Port, local_addr=("127.0.0.1", 0))
+            reach = mp_reach.Reach(t.sendto, [s.t.get_extra_info("sockname") for s in made], private=True)
+            try:
+                proven, seen, able = await reach.check()
+                self.assertEqual(reach.pending, {})
+                return proven, seen == [t.get_extra_info("sockname")], able
+            finally:
+                mp_reach.WAIT = old
+                for x in [t, other] + [s.t for s in made]:
+                    x.close()
+        return asyncio.run(run())
+
+    def test_an_answer_from_the_other_address_proves_it(self):
+        self.assertEqual(self.check((("127.0.0.2", 3479), "other")), (True, True, 1))
+
+    def test_one_of_several_is_enough(self):
+        self.assertEqual(self.check((("127.0.0.2", 1), None), (None, None), (("127.0.0.2", 1), "other")), (True, True, 2))
+
+    def test_none_coming_does_not(self):
+        self.assertEqual(self.check((("127.0.0.2", 3479), None)), (False, True, 1))
+
+    def test_an_answer_from_the_same_address_does_not(self):
+        self.assertEqual(self.check((("127.0.0.2", 3479), "same")), (False, True, 1))
+
+    def test_a_server_with_one_address_is_not_asked(self):
+        self.assertEqual(self.check((None, "other"), (("127.0.0.1", 9), "other")), (False, True, 0))
+
+    def test_no_server(self):
+        self.assertEqual(self.check(), (False, False, 0))
+
+    def test_a_player_coming_in_by_itself_proves_it(self):
+        def node():
+            return mp_p2p.Node("community", self.lines.append, node_port=0, lan=False, dht=False, community=True)
+        hello = {"t": "hello", "v": mp_p2p.PROTOCOL, "id": "1" * 16, "name": "A"}
+        for change, addr, asked, proven in (({}, "8.8.8.8", None, "player"),
+                                            ({}, "192.168.1.5", None, None),            # the same network
+                                            ({"re": 1}, "8.8.8.8", None, None),         # an answer to ours
+                                            ({}, "8.8.8.8", ("8.8.8.8", 9), None)):     # its router lets us in by now
+            self.lines = []
+            n = node()
+            n.t = type("T", (), {"sendto": lambda self, data, addr: None})()
+            if asked:
+                n.send_json(asked, t="hello")
+            n.handle(dict(hello, **change), (addr, 5000))
+            self.assertEqual(n.reached, proven, (change, addr, asked))
+
+
+class Limits(unittest.TestCase):
+    def setUp(self):
+        self.lines, self.sent = [], []
+        self.n = mp_p2p.Node("community", self.lines.append, node_port=0, lan=False, dht=False, community=True)
+        self.n.t = self
+        self.now, self.clock = 1000.0, mp_p2p.time.monotonic
+        mp_p2p.time.monotonic = lambda: self.now
+        self.addCleanup(setattr, mp_p2p.time, "monotonic", self.clock)
+
+    def sendto(self, data, addr):
+        self.sent.append((data, addr))
+
+    def hello(self, i, ip):
+        self.n.handle({"t": "hello", "v": mp_p2p.PROTOCOL, "id": "%016x" % i, "name": "P%d" % i}, (ip, 2000 + i))
+
+    def test_the_nodes_of_one_address(self):
+        for i in range(1, mp_p2p.NODES_PER_IP + 6):
+            self.hello(i, "8.8.8.8")
+        self.assertEqual(len(self.n.peers), mp_p2p.NODES_PER_IP)
+        self.hello(100, "8.8.4.4")
+        self.assertEqual(len(self.n.peers), mp_p2p.NODES_PER_IP + 1)
+        self.assertEqual(sum("no room" in line for line in self.lines), 1)
+
+    def test_all_the_nodes(self):
+        for i in range(mp_p2p.NODES_MAX + 5):
+            self.hello(i, "8.8.%d.%d" % (i // 200, i % 200))
+        self.assertEqual(len(self.n.peers), mp_p2p.NODES_MAX)
+
+    def test_what_is_said_to_one_address(self):
+        """Someone who writes another's address on their packets has little sent there; the others go on."""
+        for _ in range(2000):
+            self.n.send_json(("8.8.8.8", 1), t="ping", x="y" * 100)
+        said = sum(len(d) for d, a in self.sent if a[0] == "8.8.8.8")
+        self.assertLessEqual(said, mp_p2p.SAY_BURST)
+        self.assertGreater(said, mp_p2p.SAY_BURST - 200)
+        self.sent.clear()
+        self.n.send_json(("8.8.4.4", 1), t="ping")
+        self.assertEqual(len(self.sent), 1)
+        left = mp_p2p.SAY_BURST - said
+        self.now += 1.0
+        for _ in range(2000):
+            self.n.send_json(("8.8.8.8", 1), t="ping", x="y" * 100)
+        self.assertLessEqual(sum(len(d) for d, a in self.sent[1:]), mp_p2p.SAY_RATE + left)
+
+    def test_a_players_node_has_no_such_limits(self):
+        n = mp_p2p.Node("A", self.lines.append, node_port=0, lan=False, dht=False)
+        self.assertEqual((n.say_limit, n.game_limit, n.pairs), (None, None, mp_p2p.RELAY_PAIRS))
+
+    def test_a_pairs_game(self):
+        self.hello(1, "8.8.8.8")
+        self.hello(2, "8.8.4.4")
+        self.sent.clear()
+        data = bytes.fromhex("%016x" % 2) + mp_p2p.MAGIC + bytes([mp_p2p.V_RELAY]) + b"x" * 987
+        for _ in range(3000):
+            self.n.carry_datagram(data, ("8.8.8.8", 2001))
+        self.assertEqual(len(self.sent), mp_p2p.GAME_BURST // len(data))
+        self.assertEqual(self.sent[0][1], ("8.8.4.4", 2002))
+        self.assertEqual(self.n.totals["over"], 3000 - len(self.sent))
+        self.n.say_totals(self.now)
+        self.assertIn("left out", self.lines[-1])
+
+    def test_a_name_cannot_write_on_the_screen(self):
+        self.assertEqual(mp_p2p.printable("node 1 (\x1b[2J\nA\u202e, \u00c9\u4e00)"), "node 1 (?[2J?A?, \u00c9\u4e00)")
+
+    def test_addresses_stay_out_of_the_log(self):
+        a = mp_p2p.hide_addresses("node 1 (A, hard) at 203.0.113.7:5000, 203.0.113.8:1; node port 36102 on 0.0.0.0")
+        self.assertNotIn("203.0", a)
+        self.assertIn("node port 36102 on 0.0.0.0", a)
+        one, two = mp_p2p.hide_addresses("203.0.113.7"), mp_p2p.hide_addresses("203.0.113.8")
+        self.assertNotEqual(one, two)
+        self.assertEqual(one, mp_p2p.hide_addresses("203.0.113.7"))
+
+
+class OneFile(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory(prefix="node-")
+        cls.addClassCleanup(cls.dir.cleanup)
+        cls.pyz = community_node.write(os.path.join(cls.dir.name, community_node.NAME))
+
+    def test_the_same_every_time_and_nothing_else_needed(self):
+        again = community_node.write(os.path.join(self.dir.name, "again.pyz"))
+        self.assertEqual(Path(self.pyz).read_bytes(), Path(again).read_bytes())
+        # -I: nothing beside it, no PYTHONPATH; from another folder than the repository
+        r = subprocess.run([sys.executable, "-I", self.pyz, "--version"], cwd=self.dir.name, capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout.strip()),
+                         (0, "Ascension-R community node " + community_node.version()), r.stderr)
+
+    def test_a_port_that_is_taken(self):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.addCleanup(s.close)
+        s.bind(("0.0.0.0", 0))
+        r = subprocess.run([sys.executable, self.pyz, "--no-dht", "--no-upnp", "--port", str(s.getsockname()[1])],
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("cannot be used", r.stdout)
+        self.assertNotIn("Traceback", r.stderr)
+
+    def test_two_players_who_cannot_reach_each_other(self):
+        async def run():
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+            s.close()
+            env = dict(os.environ, PYTHONIOENCODING="ascii", PYTHONUTF8="0")    # a console without most letters
+            flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {}
+            node = subprocess.Popen([sys.executable, self.pyz, "--no-dht", "--no-upnp", "--port", str(port)],
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, **flags)
+            lines, players, real = [], [], []
+            until = nat_t.Routers.until
+            out = ""
+            try:
+                for line in node.stdout:            # it hears from now on
+                    out += line
+                    if "players find it" in line:
+                        break
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as x:     # a name it cannot write is answered too
+                    x.settimeout(5)
+                    x.sendto(mp_p2p.MAGIC + bytes([mp_p2p.V_JSON]) + json.dumps({
+                        "t": "hello", "v": mp_p2p.PROTOCOL, "id": "c" * 16, "name": "\u4e00\u4e01"}).encode(), ("127.0.0.1", port))
+                    self.assertEqual(json.loads(x.recv(2048)[5:])["name"], "community")
+                    x.sendto(mp_p2p.MAGIC + bytes([mp_p2p.V_JSON]) + b'{"t":"bye","id":"cccccccccccccccc"}', ("127.0.0.1", port))
+                for name in ("PlayerA", "PlayerB"):
+                    n = mp_p2p.Node(name, lines.append, node_port=0, lan=False, dht=False, quick_wait=0.3,
+                                    nodes=[("127.0.0.1", port)])
+                    await n.start(sam_port=0, geo_port=0, sig_port=0)
+                    real.append(n.t)
+                    n.t = nat_t.Nat(n, True)
+                    players.append(n)
+                a, b = players
+                met = await until(self, lambda: b.id in a.peers and a.id in b.peers and
+                                  a.peers[b.id].via is not None and b.peers[a.id].via is not None, 25)
+                self.assertTrue(met, "\n".join(lines))
+                self.assertEqual(a.peers[b.id].via.name, "community")
+                self.assertEqual([name for name, *_ in a.players()], ["PlayerB"])      # the node is no player
+
+                sa, sb = nat_t.search(11, "PlayerA"), nat_t.search(22, "PlayerB")
+                a.start_search(sa)
+                b.start_search(sb)
+                self.assertTrue(await until(self, lambda: sa.conn.worlds() and sb.conn.worlds(), 15), "\n".join(lines))
+                self.assertEqual(sa.conn.worlds(), sb.conn.worlds())
+
+                u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                u.bind(("127.0.0.1", 0))
+                u.setblocking(False)
+                local = nat_t.Local("PlayerB", u.getsockname())
+                b.srv.players["playerb"] = local
+                b.srv.players["playera"].activated.add(local)
+                a.relay_out(a.peers[b.id], "PlayerA", "PlayerB", b"game data")
+                data = await asyncio.wait_for(asyncio.get_running_loop().sock_recv(u, 256), 5)
+                u.close()
+                self.assertEqual(data, nss.UDP_MAGIC + bytes([nss.U_RELAYED]) + nss.oid("PlayerA") + b"game data")
+
+                # The service is stopped: it says goodbye, and ends without an error.
+                if sys.platform != "win32":
+                    node.send_signal(signal.SIGTERM)
+                    self.assertTrue(await until(self, lambda: not any(p.name == "community" for p in a.peers.values()), 5))
+                    self.assertEqual(node.wait(10), 0)
+            finally:
+                node.kill()
+                out += node.communicate()[0]
+                for n in players:
+                    n.close()
+                for t in real:
+                    t.close()
+            self.assertIn("carrying the game for nodes", out)
+            self.assertIn("(??, ?)", out)
+            self.assertNotIn("Traceback", out)
+        asyncio.run(run())
+
+
+if __name__ == "__main__":
+    unittest.main()

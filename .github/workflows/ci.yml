@@ -79,6 +79,7 @@ jobs:
           python tests/test_mp_status.py
           python tests/test_mp_p2p.py
           python tests/test_mp_nat.py
+          python tests/test_mp_community.py
           python tests/test_mp_match.py
           python tests/test_mp_upnp.py
 
