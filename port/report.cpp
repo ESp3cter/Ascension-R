@@ -870,6 +870,18 @@ SessionEnd gowa_last_session(int* fg_stuck)
     return session_end_of(log, &why);
 }
 
+int gowa_gpu_lost_lately(void)
+{
+    int looked = 0;
+    for (const std::string& name : session_logs()) {
+        if (++looked > 5) break;
+        std::string log;
+        if (read_capped(logs_dir() + "\\" + name, log, 1024, 1u << 20) && log.find("[D3D12] device lost") != std::string::npos)
+            return 1;
+    }
+    return 0;
+}
+
 /* --- hiding who the player is --------------------------------------------------- */
 static size_t find_ci(const std::string& s, const std::string& what, size_t from)
 {
@@ -1765,6 +1777,7 @@ void gowa_report_session_start(const char*) {}
 void gowa_where(const void*, char* out, size_t n) { if (n) out[0] = 0; }
 void gowa_freeze_watch_start(void) {}
 SessionEnd gowa_last_session(int* fg_stuck) { if (fg_stuck) *fg_stuck = 0; return SESSION_NONE; }
+int gowa_gpu_lost_lately(void) { return 0; }
 int gowa_report_create(int, char*, size_t) { return -1; }
 int gowa_zip_folder(const wchar_t*, const wchar_t*, char*, size_t, int*) { return -1; }
 #endif

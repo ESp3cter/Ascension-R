@@ -319,6 +319,8 @@ static DWORD WINAPI frame_clock(LPVOID)
     if (!title || !*title) title = "Ascension-R";
 
 #if defined(_WIN32)
+    /* A GPU that stops does it now and then: the log of the next time names the draw. */
+    if (!getenv("D3D12_DRAW_MARKS") && gowa_gpu_lost_lately()) _putenv_s("D3D12_DRAW_MARKS", "1");
     gowa_camera_registers();
     /* MLAA pipelines the frame: at its final composite the depth is the next frame's. The title's path without it
      * (mlaa_path_off, which main switches on for AMD FSR and frame generation) does not. */

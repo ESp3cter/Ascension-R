@@ -30,6 +30,9 @@ void gowa_freeze_watch_start(void);
  * generation's swap chain. */
 SessionEnd gowa_last_session(int* fg_stuck = NULL);
 
+/* 1 if one of the last five sessions lost the graphics device. */
+int gowa_gpu_lost_lately(void);
+
 /* Makes the zip of the last sessions beside the logs, and puts its path in out. 0 = made. */
 int gowa_report_create(int with_saves, char* out, size_t n);
 

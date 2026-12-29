@@ -370,9 +370,13 @@ struct FpBatch {
  * HUD programs. Its motion blur's draws of what moves have last frame's in c335-c338 and a vertex's last position in
  * attribute 7. For the game's start, and for the precompile, which makes frame generation's texts from them. */
 extern "C" void rsx_d3d12_backend_camera_register(int reg, int prev_reg, int prev_attr);
+extern "C" void rsx_vp_set_loop_rounds(uint32_t rounds);
 extern "C" void gowa_camera_registers(void)
 {
     rsx_d3d12_backend_camera_register(264, 335, 7);
+    /* All 69 vertex programs with branches light a vertex in five loops, over ranges of one table of 50 lights whose
+     * ends are constants (c465-c467): 100 rounds and the blocks between them at most. */
+    rsx_vp_set_loop_rounds(256);
 }
 
 /* The cache file the build fills (graphics.shader_cache), or "" for none. */
