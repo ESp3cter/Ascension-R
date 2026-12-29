@@ -488,6 +488,8 @@ Play.
 - **Auto** (`auto`): from the moment Auto is chosen, the launcher runs a node that finds the other Ascension-R players
   by itself, as torrent clients find their peers: on the BitTorrent DHT and on the local network. Nobody runs a server.
   The tab lists the players online and what each is doing, and the Play tab shows how many.
+  Both say when another player online has the same online ID: the game tells players apart by it, so those two never
+  meet in a match until one of them changes it.
 - **Host** (`host`) and **Join** (`join`): one PC runs the matchmaking for its own game and the players who join it at
   its address (**Host's address**, `server`): on one network, over the internet with the ports the tab names forwarded
   (TCP 10070 and 10012, TCP and UDP 36101), or on a virtual LAN.

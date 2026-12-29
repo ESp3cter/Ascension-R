@@ -565,7 +565,7 @@ extern "C" int gowa_online_status(char* why, size_t n)
     return st;
 }
 
-/* The node's players.txt (auto): "me\t<reachable>\t<state>\t<count>" and a "player\t<state>\t<how>\t<name>" line
+/* The node's players.txt (auto): "me\t<reachable>\t<state>\t<count>[\ttwin]" (another player has our name) and a "player\t<state>\t<how>\t<name>" line
  * for each player it knows of; "" when there is none. */
 extern "C" void gowa_online_players(char* out, size_t n)
 {

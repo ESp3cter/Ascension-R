@@ -150,6 +150,7 @@ class Peer:
         self.state = "ready"        # what its player is doing (STATES)
         self.last = self.pinged = self.gossiped = time.monotonic()
         self.froms = {}             # the addresses its own messages came straight from -> when the last one did
+        self.spoke = False          # it said hello itself: not only heard of, or taken to be behind another node
         self.ways = False           # it understands "way" messages (0.7.2)
         self.way_at = -1e9          # when a way to it was last taken in a match
         self.search = None          # its game's search while it searches (the message)
@@ -296,6 +297,7 @@ class Node:
         self.stopped = False
         self.playing = False            # our game is in a match
         self.said_state = "ready"
+        self.said_twin = False
         self.status_written = None
         self.relays = relays or community
         self.community = community      # no game here: it introduces nodes and carries their messages
@@ -500,12 +502,22 @@ class Node:
                     out.append((str(e["name"])[:16], st, "heard"))
         return out
 
+    def twin(self):
+        """Whether another player online has our player's name. The game tells players apart by it, so no world takes
+        both, and neither was told why. A node of ours that was killed is still heard of for a while: it says no hello."""
+        return not self.community and any(p.spoke and p.name.lower() == self.name.lower() for p in self.peers.values())
+
     def write_status(self):
+        twin = self.twin()
+        if twin != self.said_twin:
+            self.said_twin = twin
+            self.log("another player online has our online ID, %s: the two are never in one match" % self.name if twin
+                     else "no other player online has our online ID any more")
         if not self.status_file:
             return
         rows = self.players()
         clean = lambda s: "".join(c for c in str(s) if c.isprintable() and c not in "\t\r\n")
-        text = "me\t%s\t%s\t%d\n" % (self.nat, self.state(), len(rows)) + "".join(
+        text = "me\t%s\t%s\t%d%s\n" % (self.nat, self.state(), len(rows), "\ttwin" if twin else "") + "".join(
             "player\t%s\t%s\t%s\n" % (st, how, clean(name)) for name, st, how in rows)
         if text == self.status_written:
             return
@@ -797,6 +809,7 @@ class Node:
         p.forwarded = addr_of(m.get("fwd")) if m.get("fwd") else None
         p.relays = bool(m.get("relays"))
         p.ways = bool(m.get("ways"))
+        p.spoke = True
         if m.get("state") in STATES:
             p.state = m["state"]
         if new:

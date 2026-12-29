@@ -349,6 +349,28 @@ class P2P(unittest.TestCase):
         gb.close()                                                 # B's game leaves the multiplayer menu
         self.assertTrue(self.until(lambda: self.status(a)[1].get("PlayerB", ("",))[0] == "ready"), self.status(a))
 
+    def test_another_player_with_our_name(self):
+        """No world takes both, so each is told; not of a node only heard of, which may be our own, killed just now."""
+        import tempfile
+        d = tempfile.mkdtemp(prefix="mp-status-")
+        a, b, c = self.node("Kratos"), self.node("KRATOS", 3659), self.node("PlayerC", 3660)
+        for r, n in ((a, "a.txt"), (b, "b.txt"), (c, "c.txt")):
+            r.node.status_file = str(Path(d, n))
+        self.link(a, c)
+
+        def heard(n=a.node):
+            n.peers["9" * 16] = q = mp_p2p.Peer("9" * 16, None)
+            q.name, q.via = "Kratos", n.peers[c.node.id]
+        a.call(heard)
+        self.assertTrue(self.until(lambda: "Kratos" in self.status(a)[1]), self.status(a))
+        self.assertEqual(self.status(a)[0][4:], [])
+        a.call(a.node.contact, ("127.0.0.1", b.ports[3]))
+        for r in (a, b):
+            self.assertTrue(self.until(lambda: self.status(r)[0][4:] == ["twin"]), self.status(r))
+        self.assertEqual(self.status(c)[0][4:], [])
+        b.call(lambda: b.node.to_all(t="bye"))                      # it goes: said no more
+        self.assertTrue(self.until(lambda: self.status(a)[0][4:] == []), self.status(a))
+
     def test_a_node_asked_to_stop_says_goodbye(self):
         import tempfile
         d = tempfile.mkdtemp(prefix="mp-status-")

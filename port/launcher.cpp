@@ -671,12 +671,14 @@ static char s_mp_text[8192];         /* players.txt as last read */
 static MpPlayer s_mp_players[24];
 static int s_mp_n, s_mp_total;       /* shown, and in all */
 static char s_mp_nat[8];
+static int s_mp_twin;                /* another player online has our online ID */
 static int s_mp_fake;
 
 static void mp_parse(void)
 {
     s_mp_n = s_mp_total = 0;
     s_mp_nat[0] = 0;
+    s_mp_twin = 0;
     const char* p = s_mp_text;
     while (*p) {
         const char* e = strchr(p, '\n');
@@ -692,6 +694,7 @@ static void mp_parse(void)
         }
         if (k >= 2 && !strcmp(f[0], "me")) {
             snprintf(s_mp_nat, sizeof s_mp_nat, "%s", f[1]);
+            s_mp_twin = k >= 5 && !strcmp(f[4], "twin");
         } else if (k >= 4 && !strcmp(f[0], "player")) {
             s_mp_total++;
             if (s_mp_n < (int)(sizeof s_mp_players / sizeof s_mp_players[0])) {
@@ -3344,7 +3347,9 @@ static void draw_play(void)
     }
     if (const Opt* m = opt_find("online", "mode")) {   /* Multiplayer: what it is on; on Auto, who is online */
         wchar_t b[120];
-        if (ps3_settings_ieq(m->cur, "auto"))
+        const int twin = ps3_settings_ieq(m->cur, "auto") && s_mp_status == 1 && s_mp_twin;
+        if (twin) swprintf(b, 120, L"%ls", TW(L"Auto \x00B7 online ID also in use"));
+        else if (ps3_settings_ieq(m->cur, "auto"))
             swprintf(b, 120, s_mp_status == 1 && !s_mp_total && (!s_mp_nat[0] || s_mp_nat[0] == '?')
                          ? TW(L"Auto \x00B7 looking for players") :   /* its first look on the DHT, about 25 s */
                      s_mp_status == 1 ? TW(L"Auto \x00B7 %d online") : s_mp_status == 2 ? TW(L"Auto \x00B7 starting") :
@@ -3354,7 +3359,8 @@ static void draw_play(void)
         const D2D1_RECT_F r = R(rx, ry, rw, SW_H);
         const int hov = hovered(H_NAV + T_ONLINE);
         text(L"Multiplayer", s_tf_ui, R(rx, ry, 160, SW_H), C_TEXT);
-        text(b, s_tf_ui, R(rx + 160, ry, rw - 160, SW_H), hov ? C_GOLD_HI : C_TEXT2, 1.0f, DWRITE_TEXT_ALIGNMENT_TRAILING);
+        text(b, s_tf_ui, R(rx + 160, ry, rw - 160, SW_H), hov ? C_GOLD_HI : twin ? C_WARN_T : C_TEXT2, 1.0f,
+             DWRITE_TEXT_ALIGNMENT_TRAILING);
         hit(r, H_NAV + T_ONLINE);
     }
 }
@@ -3848,6 +3854,11 @@ static int online_notes(const wchar_t* out[5], unsigned rgb[5])
         else swprintf(node, 400, TW(L"Your node starts once your online ID is set."));
         out[n] = node;
         rgb[n++] = s_mp_status < 0 ? C_BAD : C_TEXT2;
+        if (s_mp_status == 1 && s_mp_twin) {
+            out[n] = L"Another player online has the same online ID as you. The game tells players apart by it, so the "
+                     L"two of you never meet in a match: change yours.";
+            rgb[n++] = C_BAD;
+        }
         out[n] = L"Auto finds the other players through the BitTorrent DHT and on this PC's network: anyone who looks "
                  L"for Ascension-R players there can see this PC's address while this window or the game is open on Auto. "
                  L"Windows may ask to let Python through: allow it.";
@@ -6254,7 +6265,7 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
  * or at GOWA_LAUNCHER_SHOT_DPI. The scene stands still in them, and nothing
  * runs: each state is only set while its shot is drawn, then put back. */
 enum { S_TAB, S_LIST, S_SEARCH, S_END, S_TOAST, S_DECRYPT, S_KEYS, S_KEYS_WAIT, S_KIT_RUN, S_KIT_NEED, S_KIT_ROW,
-       S_UPDATE, S_PREBUILD, S_ONLINE_JOIN, S_ONLINE_LIST, S_SCALING };
+       S_UPDATE, S_PREBUILD, S_ONLINE_JOIN, S_ONLINE_LIST, S_ONLINE_TWIN, S_SCALING };
 static const int k_shots[][2] = {
     { T_PLAY, S_TAB }, { T_GRAPHICS, S_TAB }, { T_DISPLAY, S_TAB }, { T_CONTROLS, S_TAB }, { T_PATCHES, S_TAB },
     { T_CHEATS, S_TAB }, { T_MODS, S_TAB }, { T_TROPHIES, S_TAB }, { T_TROPHIES, S_END }, { T_SYSTEM, S_TAB },
@@ -6267,7 +6278,7 @@ static const int k_shots[][2] = {
 #endif
     { T_PLAY, S_UPDATE }, { T_PLAY, S_PREBUILD }, { T_MODS, S_END },
     { T_ONLINE, S_TAB }, { T_ONLINE, S_ONLINE_JOIN }, { T_ONLINE, S_END }, { T_ONLINE, S_ONLINE_LIST },
-    { T_PLAY, S_ONLINE_LIST }, { T_GRAPHICS, S_SCALING },
+    { T_PLAY, S_ONLINE_LIST }, { T_GRAPHICS, S_SCALING }, { T_ONLINE, S_ONLINE_TWIN }, { T_PLAY, S_ONLINE_TWIN },
 };
 
 static void shot_state(int what, int on)
@@ -6310,7 +6321,7 @@ static void shot_state(int what, int on)
             s_upd = was;
         }
     }
-    if (what == S_ONLINE_LIST) {   /* Auto, the node on, and the players it knows of */
+    if (what == S_ONLINE_LIST || what == S_ONLINE_TWIN) {   /* Auto, the node on, and the players it knows of */
         static char mode[64];
         Opt* m = opt_find("online", "mode");
         if (on) {
@@ -6319,6 +6330,7 @@ static void shot_state(int what, int on)
             s_mp_fake = 1;
             s_mp_status = 1;
             snprintf(s_mp_text, sizeof s_mp_text, "%s",
+                     what == S_ONLINE_TWIN ? "me\teasy\tready\t1\ttwin\nplayer\tready\tdirect\tKratos\n" :
                      "me\teasy\tready\t4\nplayer\tsearching\tdirect\tKratosFan\nplayer\tplaying\tthrough\tDeimos_77\n"
                      "player\tlobby\tdirect\tCallisto\nplayer\tready\theard\tSpartanX\n");
             mp_parse();
@@ -6391,7 +6403,7 @@ static void shots(const char* dir)
     for (int t = 0; t < (int)(sizeof k_shots / sizeof k_shots[0]); t++) {
         const int what = k_shots[t][1];
         s_tab = k_shots[t][0];
-        s_scroll[s_tab] = what == S_END || what == S_ONLINE_LIST ? 1e9f : what == S_SCALING ? 640.0f : 0.0f;   /* 1e9: its end */
+        s_scroll[s_tab] = what == S_END || what == S_ONLINE_LIST || what == S_ONLINE_TWIN ? 1e9f : what == S_SCALING ? 640.0f : 0.0f;   /* 1e9: its end */
         s_dd = -1;
         s_hover = -1;
         shot_state(what, 1);

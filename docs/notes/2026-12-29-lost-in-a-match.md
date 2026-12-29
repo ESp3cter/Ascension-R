@@ -89,3 +89,10 @@ Pythons then stops receiving for good. The Kit's Python up to 0.4.6 (3.14.3) doe
 router that says so, and the node was deaf until the game was started again. The one since 0.5.0 (3.14.9) goes on
 receiving. The node's sockets are now told not to report it (`keep_hearing`), whatever the Python, as the game's own
 socket has been since 0.5.0.
+
+## Two players with one name
+
+The runtime finds players by their online ID, so no world takes two with the same one, and neither was told: each saw the
+other online and never met them. The node now writes `twin` at the end of its line in `players.txt`, and the launcher
+says it in the Multiplayer and Play tabs. Only a node that said hello itself counts: after a crash the player's own last
+node is still heard of from others for about a minute.
