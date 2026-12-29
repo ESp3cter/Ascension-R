@@ -31,6 +31,10 @@ need to do nothing: Auto finds it by itself. Anyone can run one, and more than o
 **Windows**, in a folder with Ascension-R (from 0.7.4 on): double-click `community-node.bat`. With a Python of your own,
 `Ascension-R-node.pyz` works as well. If the Windows firewall asks, allow it.
 
+Give it a name with `--name "Anna (Oslo)"` (24 letters at most): players see it in the launcher's list of nodes, with how
+far it is from them and how many players are on it, never its address. The place helps them; what else you put there is
+public.
+
 Then open **UDP** port 36102 (not TCP): in the machine's firewall (`sudo ufw allow 36102/udp`), in the firewall your
 server's provider has in its control panel, and, at home, forward it on the router to this machine. The node asks the
 router for that itself where the router takes such questions (UPnP; `--no-upnp` leaves it).
@@ -59,7 +63,7 @@ Put the file in `/opt/ascension-r-node`, and this in `/etc/systemd/system/ascens
     After=network-online.target
 
     [Service]
-    ExecStart=/usr/bin/python3 /opt/ascension-r-node/Ascension-R-node.pyz --no-upnp
+    ExecStart=/usr/bin/python3 /opt/ascension-r-node/Ascension-R-node.pyz --no-upnp --name "Anna (Oslo)"
     Restart=on-failure
     RestartSec=30
     DynamicUser=yes

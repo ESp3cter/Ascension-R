@@ -333,7 +333,7 @@ class P2P(unittest.TestCase):
         """The node's players file: (me line, {name: (state, how)})."""
         lines = self.status_lines(r)
         me = lines[0].split("\t") if lines else None
-        return me, {f[3]: (f[1], f[2]) for f in (line.split("\t") for line in lines[1:]) if len(f) in (4, 5)}
+        return me, {f[3]: (f[1], f[2]) for f in (line.split("\t") for line in lines[1:]) if f[0] == "player"}
 
     def until(self, what, seconds=8):
         end = time.time() + seconds

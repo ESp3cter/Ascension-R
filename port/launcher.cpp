@@ -665,30 +665,37 @@ enum { WM_ONLINE = WM_APP + 33 };   /* gowa_online_begin's start ended */
 struct MpPlayer {
     char name[20], state[12], how[10];
     int other;                       /* its game's multiplayer data is not ours: the two never meet (#80) */
+    char through[100];               /* the name of the node between */
+};
+struct MpNode {                      /* a community node ours reaches */
+    char name[100];                  /* as its owner gave it, UTF-8; "" for none */
+    int ms, players, used;           /* ms -1: not known yet; used: a player goes through it */
 };
 static int s_mp_status;              /* gowa_online_status */
 static char s_mp_why[300];
 static char s_mp_text[8192];         /* players.txt as last read */
 static MpPlayer s_mp_players[24];
 static int s_mp_n, s_mp_total;       /* shown, and in all */
+static MpNode s_mp_nodes[6];
+static int s_mp_nn, s_mp_nodes_all;
 static char s_mp_nat[8];
 static int s_mp_twin;                /* another player online has our online ID */
 static int s_mp_fake;
 
 static void mp_parse(void)
 {
-    s_mp_n = s_mp_total = 0;
+    s_mp_n = s_mp_total = s_mp_nn = s_mp_nodes_all = 0;
     s_mp_nat[0] = 0;
     s_mp_twin = 0;
     const char* p = s_mp_text;
     while (*p) {
         const char* e = strchr(p, '\n');
         const size_t len = e ? (size_t)(e - p) : strlen(p);
-        char line[160];
+        char line[300];
         snprintf(line, sizeof line, "%.*s", (int)(len < sizeof line - 1 ? len : sizeof line - 1), p);
-        char* f[5] = {};
+        char* f[6] = {};
         int k = 0;
-        for (char* q = line; k < 5 && q; k++) {
+        for (char* q = line; k < 6 && q; k++) {
             f[k] = q;
             q = strchr(q, '\t');
             if (q) *q++ = 0;
@@ -704,6 +711,16 @@ static void mp_parse(void)
                 snprintf(m.how, sizeof m.how, "%s", f[2]);
                 snprintf(m.name, sizeof m.name, "%s", f[3]);
                 m.other = k >= 5 && !strcmp(f[4], "other");
+                snprintf(m.through, sizeof m.through, "%s", k >= 6 ? f[5] : "");
+            }
+        } else if (k >= 5 && !strcmp(f[0], "node")) {
+            s_mp_nodes_all++;
+            if (s_mp_nn < (int)(sizeof s_mp_nodes / sizeof s_mp_nodes[0])) {
+                MpNode& m = s_mp_nodes[s_mp_nn++];
+                m.ms = f[1][0] == '?' ? -1 : atoi(f[1]);
+                m.players = atoi(f[2]);
+                m.used = !strcmp(f[3], "used");
+                snprintf(m.name, sizeof m.name, "%s", f[4]);
             }
         }
         p += len + (e ? 1 : 0);
@@ -4040,6 +4057,9 @@ static int online_notes(const wchar_t* out[5], unsigned rgb[5])
     rgb[n++] = C_MUTED;
     return n;
 }
+static const wchar_t* k_nodes_note =
+    L"Your PC keeps in touch with every node here, and players who cannot reach each other go through the quickest by "
+    L"itself. Each name is the one its owner gave it.";
 static float online_h(float w)
 {
     const wchar_t* t[5];
@@ -4051,8 +4071,39 @@ static float online_h(float w)
     if (m && ps3_settings_ieq(m->cur, "auto") && s_mp_status == 1) {   /* Online now: its title, a row a player */
         const int rows = s_mp_n > 10 ? 11 : s_mp_n ? s_mp_n : 1;
         h += 34.0f + 24.0f * (float)rows;
+        h += 46.0f + 24.0f * (float)(s_mp_nn ? s_mp_nn + (s_mp_nodes_all > s_mp_nn) : 1);   /* the community nodes */
+        if (s_mp_nn) h += text_h(k_nodes_note, s_tf_desc, w) + 8.0f;
     }
     return h;
+}
+/* The community nodes ours reaches: what each is called, how far it is, how many players are on it. */
+static void online_nodes(float x, float y, float w)
+{
+    wchar_t b[200];
+    w_rule(x, y, w);
+    swprintf(b, 200, TW(L"COMMUNITY NODES: %d"), s_mp_nodes_all);
+    text(b, s_tf_head, R(x, y + 10, w, 18), C_GOLD);
+    y += 34.0f;
+    if (!s_mp_nn) {
+        text(L"None found yet. Players who reach each other themselves need none.", s_tf_desc, R(x, y, w, 22), C_MUTED);
+        return;
+    }
+    for (int i = 0; i < s_mp_nn; i++) {
+        const MpNode& m = s_mp_nodes[i];
+        fill(R(x + 2, y + 8, 8, 8), m.used ? C_CYAN : C_OK);
+        text(m.name[0] ? W(m.name) : TW(L"Node without a name"), s_tf_ui_b, R(x + 22, y, 260, 22), m.name[0] ? C_TEXT : C_TEXT2);
+        int k = m.ms < 0 ? 0 : swprintf(b, 200, TW(L"%d ms \x00B7 "), m.ms);
+        k += swprintf(b + k, 200 - k, TW(L"players: %d"), m.players);
+        if (m.used) swprintf(b + k, 200 - k, TW(L" \x00B7 in use"));
+        text(b, s_tf_desc, R(x + 290, y + 1, w - 290, 22), C_TEXT2);
+        y += 24.0f;
+    }
+    if (s_mp_nodes_all > s_mp_nn) {
+        swprintf(b, 200, TW(L"and %d more nodes"), s_mp_nodes_all - s_mp_nn);
+        text(b, s_tf_desc, R(x + 22, y, w - 22, 22), C_MUTED);
+        y += 24.0f;
+    }
+    text(k_nodes_note, s_tf_desc, R(x, y + 4, w, text_h(k_nodes_note, s_tf_desc, w) + 2), C_MUTED);
 }
 static void online_draw(float x, float y, float w)
 {
@@ -4078,6 +4129,7 @@ static void online_draw(float x, float y, float w)
     if (!s_mp_n) {
         text(L"No other player yet. Players show up here while their launcher or game runs on Auto.", s_tf_desc,
              R(x, y, w, 22), C_MUTED);
+        online_nodes(x, y + 36.0f, w);
         return;
     }
     for (int i = 0; i < s_mp_n && i < 10; i++) {
@@ -4085,8 +4137,10 @@ static void online_draw(float x, float y, float w)
         const unsigned dot = p.other ? C_MUTED : !strcmp(p.state, "searching") ? C_GOLD : !strcmp(p.state, "playing") ? C_CYAN : C_OK;
         fill(R(x + 2, y + 8, 8, 8), dot);
         text(W(p.name), s_tf_ui_b, R(x + 22, y, 200, 22), p.other ? C_TEXT2 : C_TEXT);
+        wchar_t through[120];
+        swprintf(through, 120, p.through[0] ? TW(L" \x00B7 through %ls") : TW(L" \x00B7 through another node"), W(p.through));
         swprintf(b, 200, L"%ls%ls", mp_state_name(p.state), p.other ?
-                 TW(L" \x00B7 another region's game, no match together") : !strcmp(p.how, "through") ? TW(L" \x00B7 through another node") :
+                 TW(L" \x00B7 another region's game, no match together") : !strcmp(p.how, "through") ? through :
                  !strcmp(p.how, "heard") ? TW(L" \x00B7 heard of from another node") : L"");
         text(b, s_tf_desc, R(x + 230, y + 1, w - 230, 22), C_TEXT2);
         y += 24.0f;
@@ -4094,7 +4148,9 @@ static void online_draw(float x, float y, float w)
     if (s_mp_n > 10 || s_mp_total > s_mp_n) {
         swprintf(b, 200, TW(L"and %d more"), s_mp_total - (s_mp_n < 10 ? s_mp_n : 10));
         text(b, s_tf_desc, R(x + 22, y, w - 22, 22), C_MUTED);
+        y += 24.0f;
     }
+    online_nodes(x, y + 12.0f, w);
 }
 
 static void draw_settings(int tab)
@@ -6671,7 +6727,9 @@ static void shot_state(int what, int on)
             s_mp_status = 1;
             snprintf(s_mp_text, sizeof s_mp_text, "%s",
                      what == S_ONLINE_TWIN ? "me\teasy\tready\t1\ttwin\nplayer\tready\tdirect\tKratos\n" :
-                     "me\teasy\tready\t4\nplayer\tsearching\tdirect\tKratosFan\nplayer\tplaying\tthrough\tDeimos_77\n"
+                     "me\teasy\tready\t4\nnode\t265\t3\tused\tExample (Europe)\nnode\t32\t5\t-\tExample (Singapore)\n"
+                     "node\t?\t1\t-\t\nplayer\tsearching\tdirect\tKratosFan\n"
+                     "player\tplaying\tthrough\tDeimos_77\t\tExample (Europe)\n"
                      "player\tlobby\tdirect\tCallisto\tother\nplayer\tready\theard\tSpartanX\n");
             mp_parse();
         } else {

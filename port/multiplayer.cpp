@@ -570,8 +570,10 @@ extern "C" int gowa_online_status(char* why, size_t n)
 }
 
 /* The node's players.txt (auto): "me\t<reachable>\t<state>\t<count>[\ttwin]" (another player has our name) and a
- * "player\t<state>\t<how>\t<name>[\tother]" line for each player it knows of (other: a game of another region, whose
- * multiplayer data is not ours: never in one match with us); "" when there is none. */
+ * "node\t<ms>\t<players>\t<used or ->\t<name>" line for each community node it reaches (ms ? while not known; used: a player
+ * goes through it), then a "player\t<state>\t<how>\t<name>[\t[other][\t<through>]]" line for each player it knows of (other:
+ * a game of another region, whose multiplayer data is not ours: never in one match with us; through: the name of the
+ * node between); "" when there is none. */
 extern "C" void gowa_online_players(char* out, size_t n)
 {
     if (!out || !n) return;

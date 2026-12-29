@@ -193,6 +193,62 @@ class Limits(unittest.TestCase):
         self.assertEqual(one, mp_p2p.hide_addresses("203.0.113.7"))
 
 
+class ListOfNodes(unittest.TestCase):
+    """What a player's node writes of the community nodes, for the launcher's list."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(prefix="node-")
+        self.addCleanup(d.cleanup)
+        self.n = mp_p2p.Node("A", node_port=0, lan=False, dht=False, status_file=os.path.join(d.name, "players.txt"))
+        self.n.send_to = lambda p, /, **m: None
+
+    def hello(self, ch, name, **m):
+        self.n.hello_in(dict({"id": ch * 16, "v": mp_p2p.PROTOCOL, "name": name, "re": 1, "relays": True}, **m),
+                        ("127.0.0.1", 1000 + ord(ch)))
+        return self.n.peers[ch * 16]
+
+    def lines(self):
+        self.n.write_status()
+        return Path(self.n.status_file).read_text(encoding="utf-8").splitlines()
+
+    def test_the_list(self):
+        far = self.hello("1", "community", title="Example (Oslo)", players=3)
+        near = self.hello("2", "community", title="Near", players=5)
+        old = self.hello("3", "community")                     # one up to 0.7.3: no name, no count
+        b = self.hello("4", "PlayerB")
+        far.rtt, near.rtt = 265.4, 32.0
+        old.knows = {"4" * 16: {"name": "PlayerB"}, "1" * 16: {"name": "community"}}
+        self.assertEqual(self.lines(), ["me\t?\tready\t1", "node\t32\t5\t-\tNear", "node\t265\t3\t-\tExample (Oslo)",
+                                        "node\t?\t2\t-\t", "player\tready\tdirect\tPlayerB"])
+        b.via, b.addr = far, None                              # through it: in use, and named at the player
+        self.assertEqual(self.lines()[1], "node\t265\t3\tused\tExample (Oslo)")
+        self.assertEqual(self.lines()[-1], "player\tready\tthrough\tPlayerB\t\tExample (Oslo)")
+        self.n.build, b.build = "0" * 16, "1" * 16             # with another region's game as well
+        self.assertEqual(self.lines()[-1], "player\tready\tthrough\tPlayerB\tother\tExample (Oslo)")
+        self.n.on_ping(far, {"title": "Example (Oslo)", "players": 4})
+        self.assertEqual(self.lines()[1], "node\t265\t4\tused\tExample (Oslo)")
+
+    def test_what_a_node_says_is_not_trusted(self):
+        for title, shown in (("a\tb\nplayer\tready", "abplayerready"), ("\u202eabc\x1b[2J", "abc[2J"), ("x" * 99, "x" * 24),
+                             (7, ""), (None, ""), ("  two   words ", "two words")):
+            self.assertEqual(self.hello("1", "community", title=title, players=1).title, shown)
+        for players in (-1, 10000, "3", True, 1.5, None, [1]):
+            self.assertIsNone(self.hello("1", "community", players=players).guests)
+        p = self.hello("5", "Player", title="Official", players=9)      # a player is no node, whatever it says
+        self.assertEqual((p.title, p.guests, len(self.n.community_nodes())), ("", None, 1))
+
+    def test_whom_a_node_counts(self):
+        n = self.n = mp_p2p.Node("community", node_port=0, lan=False, dht=False, community=True, title="Example")
+        n.send_to = lambda p, /, **m: None
+        self.assertEqual((n.hello(0)["title"], n.hello(0)["players"]), ("Example", 0))
+        self.hello("1", "PlayerA")
+        self.hello("2", "community")                           # another node, and one only reached through it
+        c = self.hello("3", "PlayerC")
+        c.via, c.addr = n.peers["2" * 16], None
+        self.assertEqual(n.about(), {"title": "Example", "players": 1})
+        self.assertNotIn("players", mp_p2p.Node("A", node_port=0, lan=False, dht=False).hello(0))
+
+
 class OneFile(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -207,6 +263,12 @@ class OneFile(unittest.TestCase):
         r = subprocess.run([sys.executable, "-I", self.pyz, "--version"], cwd=self.dir.name, capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stdout.strip()),
                          (0, "Ascension-R community node " + community_node.version()), r.stderr)
+
+    def test_a_name_that_does_not_fit(self):
+        for name in ("x" * 25, "two\nlines"):
+            r = subprocess.run([sys.executable, self.pyz, "--name", name], capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("--name", r.stderr)
 
     def test_a_port_that_is_taken(self):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -226,7 +288,8 @@ class OneFile(unittest.TestCase):
             s.close()
             env = dict(os.environ, PYTHONIOENCODING="ascii", PYTHONUTF8="0")    # a console without most letters
             flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {}
-            node = subprocess.Popen([sys.executable, self.pyz, "--no-dht", "--no-upnp", "--port", str(port)],
+            node = subprocess.Popen([sys.executable, self.pyz, "--no-dht", "--no-upnp", "--port", str(port),
+                                     "--name", "Example (Oslo)"],
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, **flags)
             lines, players, real = [], [], []
             until = nat_t.Routers.until
@@ -255,6 +318,11 @@ class OneFile(unittest.TestCase):
                 self.assertTrue(met, "\n".join(lines))
                 self.assertEqual(a.peers[b.id].via.name, "community")
                 self.assertEqual([name for name, *_ in a.players()], ["PlayerB"])      # the node is no player
+                self.assertEqual(a.players()[0][4], "Example (Oslo)")
+                self.assertTrue(await until(self, lambda: a.community_nodes()[0][0] is not None, 5))
+                ms, _, used, name = a.community_nodes()[0]
+                self.assertEqual((used, name, len(a.community_nodes())), (True, "Example (Oslo)", 1))
+                self.assertLess(ms, 1000)
 
                 sa, sb = nat_t.search(11, "PlayerA"), nat_t.search(22, "PlayerB")
                 a.start_search(sa)

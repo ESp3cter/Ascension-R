@@ -92,6 +92,7 @@ NODES_MAX, NODES_PER_IP = 400, 24           # a provider may have many players b
 SAY_RATE, SAY_BURST = 8 * 1024, 64 * 1024   # bytes a second of the nodes' own messages to one address
 GAME_RATE, GAME_BURST = 64 * 1024, 128 * 1024       # and of a pair's game; a match of two took under 5 KB/s
 COMMUNITY_PAIRS = 64                        # the pairs it carries games for, unless told (eight players: 28 pairs)
+TITLE_MAX = 24                              # letters of the name its owner gives it
 COMMUNITY_EVERY = 600.0                     # announced under KEY_COMMUNITY
 CHECK_AGAIN, CHECK_PROVEN = 1800.0, 21600.0     # whether its port is reached, asked again: until it is, and after
 TOTALS_EVERY = 3600.0
@@ -118,6 +119,11 @@ def unb64(s, n=None):
     except (ValueError, TypeError):
         return None
     return b if n is None or len(b) == n else None
+
+
+def title_of(v):
+    """A community node's name as its owner gave it, fit for one line of a list; "" for none."""
+    return " ".join("".join(c for c in v if c.isprintable()).split())[:TITLE_MAX] if isinstance(v, str) else ""
 
 
 def addr_of(v):
@@ -210,6 +216,8 @@ class Peer:
         self.doubted = -1e9         # when another node came with its player's name: it may be what is left of that one
         self.ways = False           # it understands "way" messages (0.7.2)
         self.way_at = -1e9          # when a way to it was last taken in a match
+        self.title = ""             # a community node's name, and how many players it says are on it (since 0.7.4)
+        self.guests = None
         self.build = None           # its game's multiplayer data (BUILDS), once it said so or searched
         self.search = None          # its game's search while it searches (the message)
         self.search_at = 0.0
@@ -347,7 +355,8 @@ class Node:
     def __init__(self, name, log=lambda text: None, p2p_port=3658, node_port=NODE_PORT, lan=True, dht=True,
                  dht_cache=None, quick_wait=5.0, boot=None, private=False, nodes=(), relays=True, upnp=False,
                  community=False, direct=True, status_file=None, stop_file=None, game=None, build_file=None,
-                 pairs=None):
+                 pairs=None, title=""):
+        self.title = title_of(title)    # a community node's name
         self.id = os.urandom(8).hex()
         self.name, self.log, self.p2p_port = name, log, p2p_port
         self.want_port, self.use_lan, self.use_dht, self.use_upnp = node_port, lan, dht, upnp
@@ -542,7 +551,21 @@ class Node:
     def hello(self, re):
         return {"t": "hello", "name": self.name, "v": PROTOCOL, "re": re, "nat": self.nat, "lan": self.lan_addrs,
                 "relays": self.relays, "state": self.state(), "fwd": list(self.forwarded) if self.forwarded else None,
-                "ways": True, "build": self.build}
+                "ways": True, "build": self.build, **self.about()}
+
+    def about(self):
+        """What a community node tells players of itself, for their list of nodes."""
+        return {"title": self.title, "players": self.guests()} if self.community else {}
+
+    def guests(self):
+        """How many players are on this node: those it reaches itself, and that answer."""
+        return sum(p.via is None and p.name != "community" and p.answers() for p in self.peers.values())
+
+    def about_in(self, p, m):
+        if p.name == "community" and "players" in m:
+            n = m["players"]
+            p.title = title_of(m.get("title"))
+            p.guests = n if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 9999 else None
 
     def read_build(self):
         """What this title's game said the last time it searched here, or what is known of it."""
@@ -593,8 +616,8 @@ class Node:
             self.to_all(t="ping", state=st)
 
     def players(self):
-        """(name, state, how, other) of every player this node knows of: reached itself, through another node, or
-        heard of from one; other: its game's data is not ours, so no match takes both.
+        """(name, state, how, other, through) of every player this node knows of: reached itself, through another node,
+        or heard of from one; other: its game's data is not ours, so no match takes both; through: that node's name.
 
         A node started again has a new id, and the old one is known for a while yet, here or to others: the player was
         there twice (issue #122). So of the nodes with one name only those that answer count, each of them (two
@@ -608,7 +631,8 @@ class Node:
                 if p.name.lower() in names:
                     continue
                 names.add(p.name.lower())
-            out.append((p.name, p.state, "through" if p.via is not None else "direct", self.other_build(p.build)))
+            out.append((p.name, p.state, "through" if p.via is not None else "direct", self.other_build(p.build),
+                        "" if p.via is None else p.via.title if p.via.name == "community" else p.via.name))
         for p in list(self.peers.values()):
             for nid, e in p.knows.items():
                 name = str(e.get("name") or "")[:16]
@@ -616,8 +640,22 @@ class Node:
                     seen.add(nid)
                     names.add(name.lower())
                     st = e.get("state") if e.get("state") in STATES else "ready"
-                    out.append((name, st, "heard", self.other_build(build_of(e.get("build")))))
+                    out.append((name, st, "heard", self.other_build(build_of(e.get("build"))), ""))
         return out
+
+    def community_nodes(self):
+        """(ms, players, used, name) of every community node this node reaches, the ones in use first, then the
+        quickest: ms None until a ping was answered; used: a player goes through it. One up to 0.7.3 says neither its
+        name nor its players: those it told us of are counted, and we."""
+        out = []
+        for p in self.peers.values():
+            if p.name == "community" and p.via is None and p.spoke:
+                n = p.guests
+                if n is None:
+                    n = 1 + sum(e.get("name") not in ("", None, "community") for e in p.knows.values())
+                used = any(q.via is p and q.name != "community" for q in self.peers.values())
+                out.append((None if p.rtt is None else round(p.rtt), n, used, p.title))
+        return sorted(out, key=lambda r: (not r[2], r[0] is None, r[0] or 0, r[3]))
 
     def twin(self):
         """Whether another player online has our player's name. The game tells players apart by it, so no world takes
@@ -634,8 +672,12 @@ class Node:
             return
         rows = self.players()
         clean = lambda s: "".join(c for c in str(s) if c.isprintable() and c not in "\t\r\n")
-        text = "me\t%s\t%s\t%d%s\n" % (self.nat, self.state(), len(rows), "\ttwin" if twin else "") + "".join(
-            "player\t%s\t%s\t%s%s\n" % (st, how, clean(name), "\tother" if other else "") for name, st, how, other in rows)
+        text = "me\t%s\t%s\t%d%s\n" % (self.nat, self.state(), len(rows), "\ttwin" if twin else "")
+        text += "".join("node\t%s\t%d\t%s\t%s\n" % ("?" if ms is None else ms, n, "used" if used else "-", clean(title))
+                        for ms, n, used, title in self.community_nodes())
+        text += "".join("player\t%s\t%s\t%s%s%s\n" % (
+            st, how, clean(name), "\tother" if other else "\t" if through else "", "\t" + clean(through) if through else "")
+            for name, st, how, other, through in rows)
         if text == self.status_written:
             return
         try:
@@ -935,6 +977,7 @@ class Node:
         p.ways = bool(m.get("ways"))
         p.build = build_of(m.get("build")) or p.build      # none said: an older node, known by its search
         p.spoke = True
+        self.about_in(p, m)
         if m.get("state") in STATES:
             p.state = m["state"]
         self.left.pop(nid, None)
@@ -981,6 +1024,7 @@ class Node:
         if m.get("state") in STATES:
             p.state = m["state"]
         p.build = build_of(m.get("build")) or p.build
+        self.about_in(p, m)
         self.send_to(p, t="pong", n=m.get("n"))
 
     def on_pong(self, p, m):
@@ -1174,7 +1218,7 @@ class Node:
             elif now - p.pinged > PING_EVERY:
                 p.pinged = now
                 p.asked = (random.getrandbits(32), time.perf_counter())
-                self.send_to(p, t="ping", state=self.state(), n=p.asked[0])
+                self.send_to(p, t="ping", state=self.state(), n=p.asked[0], **self.about())
             if p.via is None and p.id in self.peers and now - p.gossiped > GOSSIP_EVERY:
                 p.gossiped = now
                 self.gossip(p)
@@ -1775,6 +1819,8 @@ def main(argv):
                                              "nodes to each other and carries for the ones that cannot reach each other "
                                              "(docs/COMMUNITY_NODE.md).")
     ap.add_argument("role", choices=("community",))
+    ap.add_argument("--name", default="", help="what players see it as in the launcher's list of nodes, such as "
+                                               "\"Anna (Oslo)\": %d letters at most" % TITLE_MAX)
     ap.add_argument("--port", type=int, default=NODE_PORT, help="the UDP port players' nodes reach it at (default "
                                                                 "%(default)s): open it in the firewall and the router")
     ap.add_argument("--pairs", type=int, default=COMMUNITY_PAIRS, help="for how many pairs of players it carries games "
@@ -1790,6 +1836,8 @@ def main(argv):
     a = ap.parse_args(argv)
     if not 1 <= a.port <= 65535 or a.pairs < 1:
         ap.error("--port is 1 to 65535, --pairs 1 or more")
+    if a.name and title_of(a.name) != a.name.strip():
+        ap.error("--name is one line of %d letters at most" % TITLE_MAX)
     out = open(a.log, "a", encoding="utf-8", errors="replace") if a.log else None
     if hasattr(sys.stdout, "reconfigure"):      # a name this console has no letters for must not stop the node
         sys.stdout.reconfigure(errors="replace")
@@ -1803,12 +1851,13 @@ def main(argv):
 
     async def run():
         node = Node("community", log, node_port=a.port, lan=a.lan, dht=not a.no_dht, dht_cache=a.dht_cache,
-                    upnp=not a.no_upnp, community=True, pairs=a.pairs)
+                    upnp=not a.no_upnp, community=True, pairs=a.pairs, title=a.name)
         try:
             await node.start()
         except OSError as e:
             log("UDP port %d cannot be used (%s): is another node running here? --port takes another" % (a.port, e))
             return 1
+        log("its name in the launcher's list: %s" % (node.title or "none (--name gives it one)"))
         log("players find it by themselves; or by name: [online] nodes = <this machine's address>:%d" % node.port)
         if sys.platform != "win32":     # a service is stopped by SIGTERM: goodbye to the players then as well
             asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)

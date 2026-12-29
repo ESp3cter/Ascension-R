@@ -515,7 +515,9 @@ Play.
   pairs at most.
 - **Community nodes** (`nodes`): nodes anyone can run on a reachable machine, which introduce players and carry for
   them: `address:port`, a comma between. Auto finds them without this. [Run one](COMMUNITY_NODE.md): one small file on a
-  server, or `community-node.bat` in the download's folder, with UDP port 36102 reachable.
+  server, or `community-node.bat` in the download's folder, with UDP port 36102 reachable. The tab lists the ones found:
+  the name the owner gave it, how far it is, how many players are on it, and whether a player goes through it now. The
+  quickest is taken by itself; the players in the list say which node they come through.
 
 The launcher's cheats go off once the game goes online for multiplayer, until it is started again.
 
