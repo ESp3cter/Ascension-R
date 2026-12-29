@@ -71,16 +71,20 @@ up, and each scope's seconds and MB), the second line of `hd-work/hd-work.txt` (
 
 - With the Kit's Python in a folder named with an accent and brackets: the tools fetched, `hero` killed after 75 s with
   111 pictures made (none of them half written, no process left) and gone on with: 497 pictures, 10 minutes in all on an
-  RX 6700 XT (i5-12400F). `--check` had said 8, hence its `OVERHEAD`. `quick` and `full` were read and sorted, not made.
+  RX 6700 XT (i5-12400F). `--check` had said 8, hence its `OVERHEAD`. `full` was read and sorted, not made.
 - The 297 pictures also made by the first trial's scripts differ from them by 0.28 of 255 in the median.
 - Every texture's biggest copy up to 1024 a side is among those read: 6,109 names, 5,704 different pictures.
 - The game takes the pack from that folder, and the photo camera's pictures are as the first trial's.
 - From the launcher's window: Set up with its downloads (15 s here), Make, Stop, Go on, the window closed over it (no
   process left), `hero` to its end, Delete with and without a file of the player's in the folder and with the tools.
   The game's code was built, stopped and built whole through the shared part.
+- `quick` from the launcher, over the finished `hero`: 50 minutes (57 said), 4,370 pictures with the 497, 2,169 MB. The
+  game at 2560x1440 internal, one run each of 80 s at the first checkpoint: 58.5 frames a second without mods, 59.6
+  with it, the card at 72% and 71%: no cost there, under the 60 cap, on a card with 12 GB. In the same place's pictures
+  little of the level differs: small metal pieces are sharper, floors and walls (1024 and up) are the game's own.
 - `tests/test_hdtextures.py`: a made-up game and a stand-in for the upscaler.
 
 ## Not tried
 
-NVIDIA and Intel cards, a card with little memory, the US and Asian discs, Proton. The frame rate with this pack was not
-measured; November's bigger one cost none here.
+NVIDIA and Intel cards, a card with little memory, the US and Asian discs, Proton, the frame rate over 60 or while levels
+stream with `full`.

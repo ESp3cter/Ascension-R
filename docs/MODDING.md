@@ -60,16 +60,17 @@ modtools hd --scope full               every texture up to 1024 a side
 | scope | pictures | on the disk | on a Radeon RX 6700 XT |
 |---|---|---|---|
 | `hero` | about 500 | 0.4 GB | about 10 minutes |
-| `quick` | about 4,300 | 1.9 GB | about 1 hour |
+| `quick` | about 4,300 | 1.9 GB | about 50 minutes |
 | `full` | about 5,700 | 6.2 GB | about 3 hours |
 
-(`hero` was timed; the other two are worked out from it.)
+(`full` is worked out from the other two.)
 
 - **Stop it whenever you like** (Ctrl+C, or close the window) and give the same command again: it goes on from there.
   One scope after another adds to the same mod. While it works it keeps up to 2.6 GB in `hd-work` beside your settings,
   which it removes at the end. **Delete** on the Mods tab removes the pack, and the downloaded tools too if you say so.
 - **What to expect:** cloth, leather and metal on Kratos seen close, and the ground near the camera, are clearly
-  sharper at 1440p and up. Far things look the same, and at 1080p the difference is small. Textures of 2048 and more a
+  sharper at 1440p and up. Far things look the same, and at 1080p the difference is small.
+  `hero` gives most of what shows in play; `quick` adds small things of the levels, not their big floors and walls. Textures of 2048 and more a
   side (Kratos's skin and face are) are left as they are.
 - **It gives the texture its grain back.** The model takes the grain of stone and the weave of cloth for noise and
   smooths them away; what the game's own texture holds is put back over its result (`upscale` does the same with
