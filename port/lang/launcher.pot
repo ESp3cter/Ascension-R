@@ -279,7 +279,7 @@ msgstr ""
 msgid "The game's"
 msgstr ""
 
-#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:377
+#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:413
 msgid "On"
 msgstr ""
 
@@ -1563,15 +1563,15 @@ msgstr ""
 msgid "Play"
 msgstr ""
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Graphics"
 msgstr ""
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Display"
 msgstr ""
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Controls"
 msgstr ""
 
@@ -1579,7 +1579,7 @@ msgstr ""
 msgid "Game patches"
 msgstr ""
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Cheats"
 msgstr ""
 
@@ -3318,12 +3318,28 @@ msgstr ""
 msgid "Cannot replace the link"
 msgstr ""
 
-#: game_menu.cpp:393
+#: game_menu.cpp:429
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr ""
 
-#: game_menu.cpp:397
+#: game_menu.cpp:433
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
+msgstr ""
+
+#: game_menu.cpp:492
+msgid "Looking for players"
+msgstr ""
+
+#: game_menu.cpp:494
+msgid "Players online: %d"
+msgstr ""
+
+#: game_menu.cpp:495
+msgid "Looking for a match: %d"
+msgstr ""
+
+#: game_menu.cpp:496
+msgid "With another region's game: %d"
 msgstr ""
 
 #: title_patches.json

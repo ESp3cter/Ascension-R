@@ -278,7 +278,7 @@ msgstr "内部"
 msgid "The game's"
 msgstr "原版"
 
-#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:377
+#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:413
 msgid "On"
 msgstr "开"
 
@@ -1562,15 +1562,15 @@ msgstr "此时 DLSS 会让画面更干净，但游戏更慢：内部分辨率不
 msgid "Play"
 msgstr "开始游戏"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Graphics"
 msgstr "图形"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Display"
 msgstr "显示"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Controls"
 msgstr "控制"
 
@@ -1578,7 +1578,7 @@ msgstr "控制"
 msgid "Game patches"
 msgstr "游戏补丁"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Cheats"
 msgstr "作弊"
 
@@ -3317,13 +3317,29 @@ msgstr "无法创建链接"
 msgid "Cannot replace the link"
 msgstr "无法替换链接"
 
-#: game_menu.cpp:393
+#: game_menu.cpp:429
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr "游戏已联机进行多人游戏，作弊已关闭。下次启动时恢复。"
 
-#: game_menu.cpp:397
+#: game_menu.cpp:433
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "更改会保存。按 F1、Esc 或按住 L3 返回游戏。"
+
+#: game_menu.cpp:492
+msgid "Looking for players"
+msgstr "正在寻找玩家"
+
+#: game_menu.cpp:494
+msgid "Players online: %d"
+msgstr "在线玩家：%d"
+
+#: game_menu.cpp:495
+msgid "Looking for a match: %d"
+msgstr "正在寻找比赛：%d"
+
+#: game_menu.cpp:496
+msgid "With another region's game: %d"
+msgstr "使用其他地区版本：%d"
 
 #: title_patches.json
 msgid "Disable MLAA"

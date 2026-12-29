@@ -278,7 +278,7 @@ msgstr "Intern"
 msgid "The game's"
 msgstr "Wie im Spiel"
 
-#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:377
+#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:413
 msgid "On"
 msgstr "An"
 
@@ -1562,15 +1562,15 @@ msgstr "Hier macht DLSS das Bild sauberer, aber das Spiel langsamer: Die interne
 msgid "Play"
 msgstr "Spielen"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Graphics"
 msgstr "Grafik"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Display"
 msgstr "Anzeige"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Controls"
 msgstr "Steuerung"
 
@@ -1578,7 +1578,7 @@ msgstr "Steuerung"
 msgid "Game patches"
 msgstr "Spiel-Patches"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Cheats"
 msgstr "Cheats"
 
@@ -3317,13 +3317,29 @@ msgstr "Link kann nicht erstellt werden"
 msgid "Cannot replace the link"
 msgstr "Link kann nicht ersetzt werden"
 
-#: game_menu.cpp:393
+#: game_menu.cpp:429
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr "Cheats sind aus, seit das Spiel für den Mehrspielermodus online ging. Beim nächsten Start sind sie wieder da."
 
-#: game_menu.cpp:397
+#: game_menu.cpp:433
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "Änderungen werden gespeichert. F1, Esc oder L3 gedrückt halten führt zurück ins Spiel."
+
+#: game_menu.cpp:492
+msgid "Looking for players"
+msgstr "Suche nach Spielern"
+
+#: game_menu.cpp:494
+msgid "Players online: %d"
+msgstr "Spieler online: %d"
+
+#: game_menu.cpp:495
+msgid "Looking for a match: %d"
+msgstr "Suchen ein Match: %d"
+
+#: game_menu.cpp:496
+msgid "With another region's game: %d"
+msgstr "Mit Spiel einer anderen Region: %d"
 
 #: title_patches.json
 msgid "Disable MLAA"

@@ -278,7 +278,7 @@ msgstr "Внутреннее"
 msgid "The game's"
 msgstr "Как в игре"
 
-#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:377
+#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:413
 msgid "On"
 msgstr "Вкл."
 
@@ -1562,15 +1562,15 @@ msgstr "Здесь DLSS делает картинку чище, но игру м
 msgid "Play"
 msgstr "Играть"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Graphics"
 msgstr "Графика"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Display"
 msgstr "Экран"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Controls"
 msgstr "Управление"
 
@@ -1578,7 +1578,7 @@ msgstr "Управление"
 msgid "Game patches"
 msgstr "Патчи игры"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Cheats"
 msgstr "Читы"
 
@@ -3317,13 +3317,29 @@ msgstr "Не удаётся создать ссылку"
 msgid "Cannot replace the link"
 msgstr "Не удаётся заменить ссылку"
 
-#: game_menu.cpp:393
+#: game_menu.cpp:429
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr "Читы выключены, так как игра вышла в сеть для мультиплеера. Они вернутся при следующем запуске."
 
-#: game_menu.cpp:397
+#: game_menu.cpp:433
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "Изменения сохраняются. F1, Esc или удержание L3 — назад в игру."
+
+#: game_menu.cpp:492
+msgid "Looking for players"
+msgstr "Поиск игроков"
+
+#: game_menu.cpp:494
+msgid "Players online: %d"
+msgstr "Игроков в сети: %d"
+
+#: game_menu.cpp:495
+msgid "Looking for a match: %d"
+msgstr "Ищут матч: %d"
+
+#: game_menu.cpp:496
+msgid "With another region's game: %d"
+msgstr "С версией другого региона: %d"
 
 #: title_patches.json
 msgid "Disable MLAA"

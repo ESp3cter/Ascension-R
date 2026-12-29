@@ -278,7 +278,7 @@ msgstr "Internal"
 msgid "The game's"
 msgstr "Asli game"
 
-#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:377
+#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:413
 msgid "On"
 msgstr "Aktif"
 
@@ -1562,15 +1562,15 @@ msgstr "Di sini DLSS membuat gambar lebih bersih, tetapi game lebih lambat: reso
 msgid "Play"
 msgstr "Mainkan"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Graphics"
 msgstr "Grafis"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Display"
 msgstr "Tampilan"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Controls"
 msgstr "Kontrol"
 
@@ -1578,7 +1578,7 @@ msgstr "Kontrol"
 msgid "Game patches"
 msgstr "Patch game"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Cheats"
 msgstr "Cheat"
 
@@ -3317,13 +3317,29 @@ msgstr "Tidak bisa membuat tautan"
 msgid "Cannot replace the link"
 msgstr "Tidak bisa mengganti tautan"
 
-#: game_menu.cpp:393
+#: game_menu.cpp:429
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr "Cheat mati sejak game masuk multiplayer online. Cheat aktif lagi saat game dijalankan berikutnya."
 
-#: game_menu.cpp:397
+#: game_menu.cpp:433
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "Perubahan disimpan. F1, Esc, atau tahan L3 untuk kembali ke game."
+
+#: game_menu.cpp:492
+msgid "Looking for players"
+msgstr "Mencari pemain"
+
+#: game_menu.cpp:494
+msgid "Players online: %d"
+msgstr "Pemain online: %d"
+
+#: game_menu.cpp:495
+msgid "Looking for a match: %d"
+msgstr "Mencari pertandingan: %d"
+
+#: game_menu.cpp:496
+msgid "With another region's game: %d"
+msgstr "Memakai game region lain: %d"
 
 #: title_patches.json
 msgid "Disable MLAA"

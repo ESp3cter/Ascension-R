@@ -278,7 +278,7 @@ msgstr "Interna"
 msgid "The game's"
 msgstr "O do jogo"
 
-#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:377
+#: launcher.cpp:200 launcher.cpp:201 launcher.cpp:210 game_menu.cpp:413
 msgid "On"
 msgstr "Ligado"
 
@@ -1562,15 +1562,15 @@ msgstr "Aqui o DLSS deixa a imagem mais limpa, mas o jogo mais lento: a resoluç
 msgid "Play"
 msgstr "Jogar"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Graphics"
 msgstr "Gráficos"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Display"
 msgstr "Tela"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Controls"
 msgstr "Controles"
 
@@ -1578,7 +1578,7 @@ msgstr "Controles"
 msgid "Game patches"
 msgstr "Patches do jogo"
 
-#: launcher.cpp:2835 game_menu.cpp:38
+#: launcher.cpp:2835 game_menu.cpp:41
 msgid "Cheats"
 msgstr "Trapaças"
 
@@ -3317,13 +3317,29 @@ msgstr "Não foi possível criar o link"
 msgid "Cannot replace the link"
 msgstr "Não foi possível substituir o link"
 
-#: game_menu.cpp:393
+#: game_menu.cpp:429
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr "As trapaças estão desligadas desde que o jogo ficou on-line para o multijogador. Voltam na próxima inicialização."
 
-#: game_menu.cpp:397
+#: game_menu.cpp:433
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "As mudanças são salvas. F1, Esc ou L3 segurado volta ao jogo."
+
+#: game_menu.cpp:492
+msgid "Looking for players"
+msgstr "Procurando jogadores"
+
+#: game_menu.cpp:494
+msgid "Players online: %d"
+msgstr "Jogadores online: %d"
+
+#: game_menu.cpp:495
+msgid "Looking for a match: %d"
+msgstr "Procurando partida: %d"
+
+#: game_menu.cpp:496
+msgid "With another region's game: %d"
+msgstr "Com o jogo de outra região: %d"
 
 #: title_patches.json
 msgid "Disable MLAA"

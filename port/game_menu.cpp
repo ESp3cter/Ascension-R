@@ -9,7 +9,8 @@
  * In play the world stands still meanwhile (photo_camera.cpp, gowa_photo_step), but not with other players. The pad
  * comes through cellPad's filter, on the title's thread, and the keys from the window's, so the keyboard works while
  * a level loads too, when the title does not read the pad. The panel is drawn here with GDI, on a thread of its own,
- * and handed to the renderer as a picture. Names, values and descriptions are the launcher's (gowa_option).
+ * and handed to the renderer as a picture; so is who is online, while the game looks for a match. Names, values and
+ * descriptions are the launcher's (gowa_option).
  */
 #include "../ps3recomp/libs/input/cellPad.h"
 #include "../ps3recomp/libs/video/rsx_d3d12_backend.h"
@@ -29,6 +30,8 @@
 extern "C" const wchar_t* rsx_ui_font_w(void);   /* rsx_dxc.h */
 
 extern "C" int gowa_title_patch_on(const char* id);
+extern "C" int gowa_online_mode(void);                       /* multiplayer.cpp: 3, Auto */
+extern "C" void gowa_online_players(char* out, size_t n);
 
 enum { B_L3 = 0x02, B_UP = 0x10, B_RIGHT = 0x20, B_DOWN = 0x40, B_LEFT = 0x80, B_L1 = 0x0400, B_R1 = 0x0800,
        B_CIRCLE = 0x2000, B_CROSS = 0x4000 };
@@ -311,15 +314,9 @@ static void text(Canvas& c, HFONT f, const std::wstring& s, RECT r, uint32_t rgb
     DrawTextW(c.dc, s.c_str(), (int)s.size(), &r, how | DT_NOPREFIX);
 }
 
-static void paint(Canvas& c)
+/* The drawing's size: the renderer's units first (scale). 0: no memory for it. */
+static int canvas(Canvas& c, int w, int h)
 {
-    const u32 vh = rsx_d3d12_backend_view_height();
-    if (!vh) return;
-    s_u = (float)vh / 720.0f;
-    if (s_u < 0.75f) s_u = 0.75f;
-    if (s_u > 1.8f) s_u = 1.8f;
-    s_u *= FINE;
-    const int w = U(500) & ~(FINE - 1), h = U(612) & ~(FINE - 1);
     if (w != c.w || h != c.h) {
         if (c.bmp) { DeleteDC(c.dc); DeleteObject(c.bmp); }
         BITMAPINFO bi;
@@ -331,12 +328,51 @@ static void paint(Canvas& c)
         bi.bmiHeader.biBitCount = 32;
         c.dc = CreateCompatibleDC(NULL);
         c.bmp = CreateDIBSection(c.dc, &bi, DIB_RGB_COLORS, (void**)&c.px, NULL, 0);
-        if (!c.bmp) { DeleteDC(c.dc); c.w = c.h = 0; return; }
+        if (!c.bmp) { DeleteDC(c.dc); c.w = c.h = 0; return 0; }
         SelectObject(c.dc, c.bmp);
         c.w = w;
         c.h = h;
         c.out.resize((size_t)(w / FINE) * (h / FINE));
     }
+    return 1;
+}
+
+static int scale(void)
+{
+    const u32 vh = rsx_d3d12_backend_view_height();
+    if (!vh) return 0;
+    s_u = (float)vh / 720.0f;
+    if (s_u < 0.75f) s_u = 0.75f;
+    if (s_u > 1.8f) s_u = 1.8f;
+    s_u *= FINE;
+    return (int)vh;
+}
+
+/* To the renderer, with round corners; what is above top is left clear. */
+static void hand_over(Canvas& c, int top)
+{
+    GdiFlush();
+    const int w = c.w, ow = c.w / FINE, oh = c.h / FINE;
+    const RECT all = { 0, top / FINE, ow, oh };
+    for (int y = 0; y < oh; y++)
+        for (int q = 0; q < ow; q++) {
+            uint32_t sum[3] = { 0, 0, 0 };
+            for (int k = 0; k < FINE * FINE; k++) {
+                const uint32_t p = c.px[(size_t)(y * FINE + k / FINE) * w + q * FINE + k % FINE];
+                for (int s = 0; s < 3; s++) sum[s] += (p >> (16 - 8 * s)) & 255;
+            }
+            const float a = cover(q, y, all, 12.0f * s_u / FINE) * 0.94f, k = a / (FINE * FINE);
+            c.out[(size_t)y * ow + q] = (uint32_t)(a * 255.0f + 0.5f) << 24 | (uint32_t)((float)sum[2] * k) << 16 |
+                                        (uint32_t)((float)sum[1] * k) << 8 | (uint32_t)((float)sum[0] * k);
+        }
+    rsx_d3d12_backend_panel(c.out.data(), (u32)ow, (u32)oh);
+}
+
+static void paint(Canvas& c)
+{
+    if (!scale()) return;
+    const int w = U(500) & ~(FINE - 1), h = U(612) & ~(FINE - 1);
+    if (!canvas(c, w, h)) return;
     for (int i = 0; i < w * h; i++) c.px[i] = C_BG;
 
     HFONT ft = font(19, FW_SEMIBOLD), fr = font(15, FW_NORMAL), fb = font(15, FW_SEMIBOLD), fs = font(12.5f, FW_NORMAL);
@@ -397,42 +433,122 @@ static void paint(Canvas& c)
     text(c, fs, wide(T("Changes are kept. F1, Esc or L3 held goes back to the game.")), { m, U(580), w - m, U(604) }, C_DIM, one);
     LeaveCriticalSection(&s_lock);
 
-    GdiFlush();
-    const int ow = w / FINE, oh = h / FINE;
-    const RECT all = { 0, 0, ow, oh };
-    for (int y = 0; y < oh; y++)
-        for (int q = 0; q < ow; q++) {
-            uint32_t sum[3] = { 0, 0, 0 };
-            for (int k = 0; k < FINE * FINE; k++) {
-                const uint32_t p = c.px[(size_t)(y * FINE + k / FINE) * w + q * FINE + k % FINE];
-                for (int s = 0; s < 3; s++) sum[s] += (p >> (16 - 8 * s)) & 255;
-            }
-            const float a = cover(q, y, all, 12.0f * s_u / FINE) * 0.94f, k = a / (FINE * FINE);
-            c.out[(size_t)y * ow + q] = (uint32_t)(a * 255.0f + 0.5f) << 24 | (uint32_t)((float)sum[2] * k) << 16 |
-                                        (uint32_t)((float)sum[1] * k) << 8 | (uint32_t)((float)sum[0] * k);
-        }
-    rsx_d3d12_backend_panel(c.out.data(), (u32)ow, (u32)oh);
+    hand_over(c, 0);
     SelectObject(c.dc, was);
     DeleteObject(ft); DeleteObject(fr); DeleteObject(fb); DeleteObject(fs);
 }
 
+/* ---------------------------------------------------------------------------
+ * Who is online, while the game looks for a match (issue #122)
+ *
+ * Its search says nothing of how many there are to find; the launcher does, behind the game. The node writes what our
+ * game does and the players it knows of (gowa_online_players). Those with another region's game are counted apart:
+ * the game never puts them in a match with ours.
+ * -----------------------------------------------------------------------*/
+struct Online {
+    int searching, known, online, looking, other;   /* known: the node's first look is over, or it found somebody */
+};
+
+static Online online_of(const char* p)
+{
+    Online o = {};
+    while (*p) {
+        const char* e = strchr(p, '\n');
+        const std::string line(p, e ? (size_t)(e - p) : strlen(p));
+        std::string f[5];
+        size_t at = 0;
+        for (int k = 0; k < 5 && at != std::string::npos; k++) {
+            const size_t t = line.find('\t', at);
+            f[k] = line.substr(at, t == std::string::npos ? t : t - at);
+            at = t == std::string::npos ? t : t + 1;
+        }
+        if (f[0] == "me") {
+            o.known = f[1] != "?";
+            o.searching = f[2] == "searching";
+        } else if (f[0] == "player") {
+            o.known = 1;
+            if (f[4] == "other") o.other++;
+            else o.online++, o.looking += f[1] == "searching";
+        }
+        if (!e) break;
+        p = e + 1;
+    }
+    return o;
+}
+
+/* At the left edge, under the middle, clear of the game's own menu there and of its line of buttons. */
+static void paint_online(Canvas& c, const Online& o)
+{
+    const int vh = scale();
+    if (!vh) return;
+    std::wstring line[3];
+    int n = 0;
+    wchar_t b[160];
+    const auto add = [&](const char* format, int count) {
+        swprintf(b, 160, wide(format).c_str(), count);
+        line[n++] = b;
+    };
+    if (!o.known) {
+        line[n++] = wide(T("Looking for players"));
+    } else {
+        add(T("Players online: %d"), o.online);
+        if (o.online) add(T("Looking for a match: %d"), o.looking);
+        if (o.other) add(T("With another region's game: %d"), o.other);
+    }
+    HFONT fb = font(15, FW_SEMIBOLD), fr = font(13.5f, FW_NORMAL);
+    if (!canvas(c, U(100) & ~(FINE - 1), U(100) & ~(FINE - 1))) { DeleteObject(fb); DeleteObject(fr); return; }   /* a dc to measure with */
+    HGDIOBJ was = SelectObject(c.dc, fr);
+    int w = 0;
+    for (int i = 0; i < n; i++) {
+        const int k = text_w(c, i ? fr : fb, line[i]);
+        if (k > w) w = k;
+    }
+    SelectObject(c.dc, was);
+    const int m = U(14), row = U(21), note = 2 * U(9) + n * row;
+    /* The panel's middle is the picture's: a clear part over the note brings that down to two thirds of it. */
+    const int top = (vh * FINE / 3) & ~(FINE - 1);
+    if (canvas(c, (w + 2 * m + FINE) & ~(FINE - 1), (top + note) & ~(FINE - 1))) {
+        for (int i = 0; i < c.w * c.h; i++) c.px[i] = C_BG;
+        was = SelectObject(c.dc, fr);
+        for (int i = 0; i < n; i++)
+            text(c, i ? fr : fb, line[i], { m, top + U(9) + i * row, c.w - m / 2, top + U(9) + (i + 1) * row },
+                 i ? C_TEXT : C_GOLD, DT_SINGLELINE | DT_VCENTER);
+        hand_over(c, top);
+        SelectObject(c.dc, was);
+    }
+    DeleteObject(fb);
+    DeleteObject(fr);
+}
+
 static DWORD WINAPI painter(LPVOID)
 {
+    enum { NOTHING, MENU, ONLINE };
     Canvas c;
-    int shown = 0;
+    int shown = NOTHING;
     u32 vh = 0;
+    Online was = {};
+    const int online = gowa_online_mode() == 3;
     for (;;) {
-        const DWORD why = WaitForSingleObject(s_wake, s_open || s_dirty ? 300 : INFINITE);
+        const DWORD why = WaitForSingleObject(s_wake, s_open || s_dirty ? 300 : online ? 1000 : INFINITE);
         const u32 now_vh = rsx_d3d12_backend_view_height();
-        if (s_open && (why == WAIT_OBJECT_0 || now_vh != vh)) {
-            vh = now_vh;
-            paint(c);
-            shown = 1;
+        Online now = {};
+        if (online && !s_open) {
+            char t[8192];
+            gowa_online_players(t, sizeof t);
+            now = online_of(t);
         }
-        if (!s_open && shown) {
+        if (s_open) {
+            if (why == WAIT_OBJECT_0 || now_vh != vh || shown != MENU) paint(c);
+            shown = MENU;
+        } else if (now.searching) {
+            if (shown != ONLINE || now_vh != vh || memcmp(&now, &was, sizeof now)) paint_online(c, now);
+            shown = ONLINE;
+            was = now;
+        } else if (shown != NOTHING) {
             rsx_d3d12_backend_panel(NULL, 0, 0);
-            shown = 0;
+            shown = NOTHING;
         }
+        vh = now_vh;
         EnterCriticalSection(&s_lock);
         const int save = s_dirty && (!s_open || GetTickCount64() - s_dirty >= 1500);
         if (save) s_dirty = 0;
@@ -447,13 +563,14 @@ extern "C" void gowa_menu_start(void)
     gowa_photo_start();
     s_enabled = ps3_settings_bool("system", "game_menu", "GOWA_GAME_MENU", 1);
     ps3_pad_set_filter(pad_filter);
-    if (!s_enabled) return;
+    if (!s_enabled && gowa_online_mode() != 3) return;
     i18n_set(ps3_settings_str("launcher", "language", "GOWA_LAUNCHER_LANG", "auto"));
     InitializeCriticalSection(&s_lock);
     s_wake = CreateEventW(NULL, FALSE, FALSE, NULL);
     HANDLE h = s_wake ? CreateThread(NULL, 0, painter, NULL, 0, NULL) : NULL;
     if (!h) { s_enabled = 0; return; }
     CloseHandle(h);
+    if (!s_enabled) return;       /* the thread is for who is online alone */
     rsx_d3d12_backend_key_hook(menu_key);
     fprintf(stderr, "[gowa] menu over the game: F1, or L3 held\n");
 }
