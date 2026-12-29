@@ -39,7 +39,7 @@ NOT_SHOWN |= {"MessageBoxA", "kb_set", "memcmp", "name_is", "CreateWindowExA"}
 # Functions whose strings are folder names matched on disk (game_find.cpp's search).
 NOT_SHOWN_FUNCS = {"sounds_like_games", "not_worth_it"}
 # Shown as they are in every language, or never shown: font names, a signer's name, the window's own name.
-KEEP = {"Ascension-R", "L1  R1    PgUp  PgDn", "USRDIR/EXTRASCIN1.PSARC", "USRDIR/EXTRASCIN2.PSARC", "Segoe UI", "Silkscreen", "Bahnschrift", "Segoe Fluent Icons", "Segoe MDL2 Assets", "Apex Compute, Inc.",
+KEEP = {"GOWA_WORK=", "GOWA_ELF=", " -E -s -B -X utf8", "Ascension-R", "L1  R1    PgUp  PgDn", "USRDIR/EXTRASCIN1.PSARC", "USRDIR/EXTRASCIN2.PSARC", "Segoe UI", "Silkscreen", "Bahnschrift", "Segoe Fluent Icons", "Segoe MDL2 Assets", "Apex Compute, Inc.",
         "ASCENSION-R", "Kratos", "GOWA.elf", "Ascension-R %s\n", "English", "Bahasa Indonesia", "Español",
         "Português (Brasil)", "Deutsch", "简体中文", "繁體中文",
         "Русский", "FSR", "DLSS", "SMAA", "SDL3", "HDR", "LOCALAPPDATA", "APPDATA",
@@ -244,10 +244,15 @@ def extract(out=None):
     stages = re.findall(r'PROGRESS\.phase\([^,]+,\s*"([^"]+)"', gowa)
     stages += re.findall(r'what = "([^"]+)" if not pre else "([^"]+)"', gowa)[0] if 'what = "' in gowa else []
     stages += re.findall(r'"Translating the SPU programs" if not pre else "([^"]+)"', gowa)
-    for name in stages:
+    stages = [(n, "gowa.py", "Kit build stage") for n in stages]
+    # The same of the HD textures (hdtextures.py's Say.at).
+    hd = open(os.path.join(ROOT, "scripts", "hdtextures.py"), encoding="utf-8").read()
+    stages += [(n, "hdtextures.py", "HD textures stage") for n in
+               re.findall(r'^ *text = "([^"]+)"', hd, re.M) + re.findall(r'say\.at\([^"\n]*"([^"]+)"\)', hd)]
+    for name, rel, about in stages:
         if name not in seen:
-            seen[name] = ["gowa.py"]
-            ctx[name] = ["Kit build stage"]
+            seen[name] = [rel]
+            ctx[name] = [about]
             order.append(name)
     with open(out or os.path.join(LANG, "launcher.pot"), "w", encoding="utf-8", newline="\n") as f:
         f.write('# Ascension-R launcher: every text it can show (scripts/lang.py extract)\n')

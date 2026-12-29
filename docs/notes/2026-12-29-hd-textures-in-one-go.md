@@ -2,7 +2,7 @@
 
 The pieces for an upscaled pack were there ([2026-11-26](2026-11-26-hd-textures.md)): `extract`, `upscale`, DDS pictures
 in the game. A player had to find an upscaler and a model, a Python with Pillow and NumPy, and give two commands. `hd`
-does it all with one, and in the form the launcher can start, watch and stop (a page for it comes later).
+does it all with one, and in the form the launcher can start, watch and stop.
 
 ## The model
 
@@ -41,7 +41,8 @@ near the camera is, far things are not.
 3. Sorted as `upscale` does, then batches of about 12 million texels through the upscaler, while the pool finishes the
    batch before and the normal maps (Lanczos, as before).
 4. A picture is written whole or not at all and `hd-work/read` says which game it was read from, so a run that was
-   stopped, or killed, goes on where it was.
+   stopped, or killed, goes on where it was. What the upscaler had given back of the batch it was in is used too (a
+   batch is a minute on this card, ten on one a tenth as fast): all but a picture that does not load.
 
 | scope | textures | million texels for the upscaler | normal maps | the pack |
 |---|---|---|---|---|
@@ -51,6 +52,21 @@ near the camera is, far things are not.
 
 (the EU disc with its updates.) `--check` times ten small pictures on the card and works the time out from these.
 
+## The launcher
+
+The Mods tab's **HD textures** (Kit builds only: it is the Kit's Python that runs) starts the script as it starts
+the build of the game's code, and the two share that part now (`KitRun`: a job that ends with the window, the reader
+of the `@` lines). It gives every folder by name and reads three files the script leaves: `hd-tools/estimate.txt` (set
+up, and each scope's seconds and MB), the second line of `hd-work/hd-work.txt` (stopped, and in which scope), and
+`made` in the mod's mod.ini (the scopes it has whole).
+
+- Nothing is fetched before **Download and set up** in a dialog that names the three and where they come from.
+- Exit code 3 while making (a tool gone, or a newer version wanted by a new release) asks for Set up again.
+- A warning shows for Quick under 7 GB of video memory and Full under 9: mods' pictures get at most half of it
+  (`vp_tex_budget`), 2 GB of which the game's own want. That is reckoned, not seen on such a card.
+- **Delete** takes only what the script made: pictures named by an id, `aliases.txt`, `mod.ini`. With a file of the
+  player's in the folder, that and `mod.ini` stay.
+
 ## Checked
 
 - With the Kit's Python in a folder named with an accent and brackets: the tools fetched, `hero` killed after 75 s with
@@ -59,6 +75,9 @@ near the camera is, far things are not.
 - The 297 pictures also made by the first trial's scripts differ from them by 0.28 of 255 in the median.
 - Every texture's biggest copy up to 1024 a side is among those read: 6,109 names, 5,704 different pictures.
 - The game takes the pack from that folder, and the photo camera's pictures are as the first trial's.
+- From the launcher's window: Set up with its downloads (15 s here), Make, Stop, Go on, the window closed over it (no
+  process left), `hero` to its end, Delete with and without a file of the player's in the folder and with the tools.
+  The game's code was built, stopped and built whole through the shared part.
 - `tests/test_hdtextures.py`: a made-up game and a stand-in for the upscaler.
 
 ## Not tried

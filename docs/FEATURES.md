@@ -469,7 +469,11 @@ the packer checks first ([note](notes/2026-11-20-mods-aliases-and-patches.md)). 
 the id of a texture of the game's: each goes in that texture's place as the texture reaches the graphics card, at any
 size, or over it as an overlay; its `aliases.txt` gives one picture to more textures; **Write out the game's
 textures** (`mods.dump_textures`) writes each texture the game loads into `textures-dump\`, named by its id
-([note](notes/2026-11-18-mods-textures.md)). The log has a `[mods]` line with each mod and what it gave, and
+([note](notes/2026-11-18-mods-textures.md)). **HD textures** on the tab makes the game's own textures twice as big on
+this PC's graphics card, as a mod: Kratos and his weapons, every texture up to 512 a side, or up to 1024. **Set up**
+downloads what that needs (64 MB: Pillow, NumPy and Real-ESRGAN, each checked by SHA-256) after asking, and times the
+card; each choice then says how long it takes and how big it gets. It can be stopped, by Stop, Play or closing the
+window, and goes on from there; **Delete** removes the pack ([note](notes/2026-12-29-hd-textures-in-one-go.md)). The log has a `[mods]` line with each mod and what it gave, and
 names each file taken (`[fs] mod`); the problem report has the same line, without paths. [MODDING.md](MODDING.md) has
 the layout a mod comes in, its `mod.ini`, and how the settings keep the order (`[mods] order` and `off`).
 

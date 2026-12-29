@@ -926,9 +926,10 @@ extern "C" void game_module_kit(wchar_t* out, size_t n, const wchar_t* name);
 /* The Kit: the game's code built on this PC, once (kit_start). The Kit's Python runs gowa.py kit-build, which says how
  * far it is in lines that start with @; the rest of what it prints is in game-code\build.log. Stop ends it, and Build
  * goes on where it stopped. */
-enum { WM_KIT_BUILD = WM_APP + 3 };
-static struct {
+enum { WM_KIT_BUILD = WM_APP + 3, WM_HD = WM_APP + 37 };
+struct KitRun {
     HANDLE proc, job, reader, out;     /* the Python, the job it and its compilers are in, the thread reading it */
+    UINT msg;                          /* posted to the window: 0 it says how far it is, 1 it exited */
     volatile LONG running;
     volatile LONG permille, left;      /* how far, and the seconds left (-1 while that is not known) */
     SRWLOCK lock;                      /* over what and err */
@@ -936,13 +937,16 @@ static struct {
     wchar_t err[400];                  /* @error, or how it ended */
     char last[240];                    /* its last line that was not an @ line: Python's own complaint, if it had one */
     volatile LONG done, stopped;       /* @done came; Stop was pressed */
+    DWORD code;                        /* what it exited with */
+    ULONGLONG started;
+};
+static struct : KitRun {
     int state;                         /* game_module_state(): 0 built, 1 not yet, 2 for another version, 3 no Kit,
                                         * 5 damaged, 6 not loaded by Windows (Play looks: kit_check), 7 for AVX2,
                                         * which this CPU does not have */
     unsigned long load_error;          /* with 6: Windows's error */
     int pgo;                           /* game_module_pgo(): built with Optimise for this PC (kit_state: 4 when not) */
     int partly;                        /* a build that stopped left its work: Build goes on from there */
-    ULONGLONG started;
 } s_kit;
 
 static void kit_start(void);
@@ -979,19 +983,19 @@ static void kit_copy(wchar_t* to, size_t n, const char* s)
     to[k > 0 ? k : 0] = 0;
 }
 
-/* The line the ready check shows while it builds; the level as check_line takes it. */
-static int kit_line(wchar_t* b, size_t n)
+/* The line shown while it runs (the ready check's, the Mods tab's); the level as check_line takes it. */
+static int kit_line(KitRun& r, wchar_t* b, size_t n)
 {
-    AcquireSRWLockShared(&s_kit.lock);
-    const long left = s_kit.left;
-    const int secs = (int)((GetTickCount64() - s_kit.started) / 1000);
-    if (s_kit.stopped) swprintf(b, n, TW(L"Stopping\x2026"));
-    else if (!s_kit.what[0]) swprintf(b, n, TW(L"Starting\x2026"));
-    /* The stage, as gowa.py's PROGRESS.phase names it (in the catalog, scripts/lang.py). */
-    else if (left >= 90) swprintf(b, n, TW(L"%ls \x00B7 about %ld min left"), TW(s_kit.what), (left + 30) / 60);
-    else if (left >= 0) swprintf(b, n, TW(L"%ls \x00B7 about a minute left"), TW(s_kit.what));
-    else swprintf(b, n, L"%ls \x00B7 %d:%02d", TW(s_kit.what), secs / 60, secs % 60);
-    ReleaseSRWLockShared(&s_kit.lock);
+    AcquireSRWLockShared(&r.lock);
+    const long left = r.left;
+    const int secs = (int)((GetTickCount64() - r.started) / 1000);
+    if (r.stopped) swprintf(b, n, TW(L"Stopping\x2026"));
+    else if (!r.what[0]) swprintf(b, n, TW(L"Starting\x2026"));
+    /* The stage, as gowa.py's PROGRESS.phase or hdtextures.py names it (in the catalog, scripts/lang.py). */
+    else if (left >= 90) swprintf(b, n, TW(L"%ls \x00B7 about %ld min left"), TW(r.what), (left + 30) / 60);
+    else if (left >= 0) swprintf(b, n, TW(L"%ls \x00B7 about a minute left"), TW(r.what));
+    else swprintf(b, n, L"%ls \x00B7 %d:%02d", TW(r.what), secs / 60, secs % 60);
+    ReleaseSRWLockShared(&r.lock);
     return 2;
 }
 
@@ -1210,7 +1214,7 @@ static int game_status(wchar_t* b, size_t n)
     switch (g.state) {
     case GAME_OK:
 #ifdef PORT_GAME_MODULE
-        if (s_kit.running) return kit_line(b, n);
+        if (s_kit.running) return kit_line(s_kit, b, n);
 #endif
         if (g.archives_changed) { game_changed_text(&g, b, n); return 0; }
         if (g.films_bad) { game_films_text(&g, b, n); return 0; }
@@ -1270,7 +1274,7 @@ static int gpu_first(IDXGIFactory6* f, DXGI_GPU_PREFERENCE pref, DXGI_ADAPTER_DE
 /* The GPU Windows calls fast and the one it calls low-power: what the renderer asks for
  * graphics.gpu, so the name shown is the one the game runs on. The same adapter twice is a PC with
  * one GPU, and the row is not shown. */
-static struct { char name[2][128]; char desc[1024]; int n; bool nvidia, amd; } s_gpus;
+static struct { char name[2][128]; char desc[1024]; int n; bool nvidia, amd; unsigned vram[2]; /* MB */ } s_gpus;
 
 /* The Graphics card row's line, in the language shown. */
 static void gpu_desc(void)
@@ -1321,9 +1325,11 @@ static void gpu_detect(void)
             s_gpus.n = 1;
             s_gpus.nvidia = fast.VendorId == 0x10DE;
             s_gpus.amd = fast.VendorId == 0x1002;
+            s_gpus.vram[0] = (unsigned)(fast.DedicatedVideoMemory >> 20);
             if (gpu_first(f, DXGI_GPU_PREFERENCE_MINIMUM_POWER, &low) && memcmp(&fast.AdapterLuid, &low.AdapterLuid, sizeof(LUID))) {
                 WideCharToMultiByte(CP_UTF8, 0, low.Description, -1, s_gpus.name[1], sizeof s_gpus.name[1], NULL, NULL);
                 s_gpus.n = 2;
+                s_gpus.vram[1] = (unsigned)(low.DedicatedVideoMemory >> 20);
                 s_gpus.nvidia = s_gpus.nvidia || low.VendorId == 0x10DE;
                 s_gpus.amd = s_gpus.amd || low.VendorId == 0x1002;
             }
@@ -2430,7 +2436,7 @@ enum {
     H_PICK_RPCS3, H_GET_RPCS3, H_PICK_RAP, H_PICK_ELF, H_PREP_RETRY, H_PREP_STOP, H_KB_OK, H_KB_CANCEL, H_KB_DEFAULTS,
     H_UPDATE_OPEN, H_UPDATE_CLOSE, H_UPDATE_APPLY, H_UPDATE_STOP, H_PREBUILD, H_MODS_OPEN, H_ANR_ZIP, H_ANR_STOP, H_DLSS_GET, H_DLSS_STOP, H_SUPPORT,
 #ifdef PORT_GAME_MODULE
-    H_KIT_BUILD, H_KIT_STOP, H_KIT_LOG,
+    H_KIT_BUILD, H_KIT_STOP, H_KIT_LOG, H_HD_START, H_HD_STOP, H_HD_DELETE, H_HD_SCOPE, H_HD_SCOPE_END = H_HD_SCOPE + 3,
 #endif
     H_KBIND = 8500,   /* the keyboard keys' bindings */
     H_DDITEM = 9000,
@@ -3139,7 +3145,7 @@ static void draw_play(void)
         /* The game's code, built here: what it is at, and under it the bar and Stop, or what Build would do. */
         wchar_t b[480];
         const wchar_t* hint = L"";
-        const int level = s_kit.running ? kit_line(b, 480) : kit_need(b, 480, &hint);
+        const int level = s_kit.running ? kit_line(s_kit, b, 480) : kit_need(b, 480, &hint);
         check_line(lx, y, lw, level, b);
         if (s_kit.running) {
             y += 34;
@@ -3624,7 +3630,149 @@ static void toast_bad(const char* s);
 static ModList s_mods;
 static int s_mods_read;        /* read once at least: Save writes the order */
 static int s_mods_stale = 1;   /* to be read again */
-static const float MOD_FOLDER_H = 64.0f, MOD_EMPTY_H = 72.0f, MOD_NOTE_H = 40.0f, MOD_CTL_W = 134.0f;
+static const float MOD_FOLDER_H = 64.0f, MOD_EMPTY_H = 72.0f, MOD_NOTE_H = 40.0f, MOD_CTL_W = 134.0f,
+                   HD_CTL_W = 318.0f, HD_STATUS_H = 80.0f;
+
+#ifdef PORT_GAME_MODULE
+/* The Mods tab's HD textures: the game's own textures made twice as big on this PC, as the mod "HD textures", by
+ * modtools.py hd (scripts/hdtextures.py) with the Kit's Python. Set up fetches what that needs, once the player has
+ * agreed, and times the card; then Make, for one of three scopes, which can be stopped and goes on from there. */
+static const wchar_t k_hd_mod[] = L"HD textures";
+static const char* const k_hd_scope[3] = { "hero", "quick", "full" };   /* hdtextures.py SCOPES */
+enum { HD_TOOLS_MB = 64 };                                              /* its WHEELS and UPSCALER, the downloads */
+static struct : KitRun {
+    int here;            /* the Kit has the script */
+    int ready;           /* set up: the estimates are there */
+    int secs[3], mb[3];  /* them, a scope each */
+    int made;            /* the scopes the mod has whole, a bit each */
+    int mod;             /* the mod is there, whole or not */
+    int partly;          /* one that was stopped: its scope + 1 */
+    int scope;           /* the one chosen */
+    int chosen;          /* by the player, or by what is there: not again */
+    int setting_up;      /* what runs is Set up */
+} s_hd;
+
+static void hd_refresh(void)
+{
+    wchar_t p[GAME_PATH_MAX];
+    game_module_kit(p, GAME_PATH_MAX, L"scripts\\hdtextures.py");
+    s_hd.here = GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES;
+    if (!s_hd.here || s_hd.running) return;
+    s_hd.ready = 0;
+    data_file(p, GAME_PATH_MAX, L"hd-tools\\estimate.txt");
+    if (FILE* f = _wfopen(p, L"rb")) {
+        char name[16];
+        int secs, mb, got = 0;
+        while (fscanf(f, "%15s %d %d", name, &secs, &mb) == 3)
+            for (int i = 0; i < 3; i++)
+                if (!strcmp(name, k_hd_scope[i])) { s_hd.secs[i] = secs; s_hd.mb[i] = mb; got |= 1 << i; }
+        fclose(f);
+        s_hd.ready = got == 7;
+    }
+    s_hd.partly = 0;
+    data_file(p, GAME_PATH_MAX, L"hd-work\\hd-work.txt");
+    if (FILE* f = _wfopen(p, L"rb")) {
+        char l[128];
+        while (fgets(l, sizeof l, f)) {
+            l[strcspn(l, "\r\n")] = 0;
+            for (int i = 0; i < 3; i++) if (!strcmp(l, k_hd_scope[i])) s_hd.partly = i + 1;
+        }
+        fclose(f);
+    }
+    const std::wstring mod = mods_folder() + L"\\" + k_hd_mod;
+    s_hd.mod = GetFileAttributesW(mod.c_str()) != INVALID_FILE_ATTRIBUTES;
+    s_hd.made = 0;
+    wchar_t made[64];
+    GetPrivateProfileStringW(L"mod", L"made", L"", made, 64, (mod + L"\\mod.ini").c_str());
+    if (wcsstr(made, L"hero")) s_hd.made |= 1;
+    if (wcsstr(made, L"quick")) s_hd.made |= 2;
+    if (wcsstr(made, L"full")) s_hd.made = 7;   /* has the others' */
+    if (!s_hd.chosen) {
+        s_hd.chosen = 1;
+        s_hd.scope = s_hd.partly ? s_hd.partly - 1 : s_hd.made & 4 ? 2 : s_hd.made & 2 ? 1 : 0;
+    }
+}
+
+/* About how long, as the row and the question say it. */
+static std::wstring hd_span(int secs)
+{
+    const int m = secs / 60 + 1;
+    return m < 90 ? fmt_w(TW(L"about %d minutes"), m) : fmt_w(TW(L"about %.1f hours"), secs / 3600.0);
+}
+
+/* Whether this card's memory is small for a scope: the game's textures get half of it at most (rsx_d3d12_backend.c
+ * vp_tex_budget), 2 GB of that for the game's own. */
+static int hd_tight(int scope)
+{
+    const unsigned mb = s_gpus.vram[s_gpus.n == 2 && gpu_chosen() == s_gpus.name[1]];
+    return mb && scope > 0 && (int)(mb / 2) + 512 < 2048 + (scope == 1 ? 1970 : 3000);
+}
+
+static const wchar_t* const k_hd_desc =
+    L"The game's own textures, made twice as big by your graphics card, as a mod for you alone. Clearest at 1440p and "
+    L"up, on what the camera sees close: cloth, leather, metal, the ground.";
+static float hd_desc_h(float w, float* dh) { return label_h(k_hd_desc, w - HD_CTL_W - 24.0f, dh); }
+static float hd_h(float w)
+{
+    float dh;
+    return s_hd.here ? row_h(hd_desc_h(w, &dh)) + HD_STATUS_H : 0.0f;
+}
+
+static void hd_draw(float x, float y, float w)
+{
+    float dh;
+    const float lh = hd_desc_h(w, &dh), rh = row_h(lh);
+    w_rule(x, y, w);
+    w_label(L"HD textures", k_hd_desc, x, y, w - HD_CTL_W - 24.0f, rh, lh, dh);
+    static const wchar_t* const name[3] = { L"Kratos", L"Quick", L"Full" };
+    static const wchar_t* const takes[3] = { L"Kratos, his weapons and chains", L"Every texture up to 512 a side",
+                                             L"Every texture up to 1024 a side" };
+    const float bw = HD_CTL_W / 3.0f;
+    for (int i = 0; i < 3; i++) {
+        const D2D1_RECT_F r = R(x + w - HD_CTL_W + bw * i, y + (rh - SEG_H) * 0.5f, bw - 2, SEG_H);
+        w_choice(r, s_hd.scope == i, s_hd.running ? -2 : H_HD_SCOPE + i, name[i]);
+        if (!s_hd.running) hit(r, H_HD_SCOPE + i);
+    }
+    y += rh;
+    const int sc = s_hd.scope;
+    wchar_t b[480];
+    if (s_hd.running) {
+        const int level = kit_line(s_hd, b, 480);
+        check_line(x, y, w - 106, level, b);
+        draw_progress(x + 26, y + 36, w - 26 - 106, (float)s_hd.permille / 1000.0f, s_hd.stopped != 0);
+        text(L"Play, or closing this window, stops it: it goes on from there next time.", s_tf_small,
+             R(x + 26, y + 50, w - 26 - 106, 22), C_MUTED);
+        w_button(L"Stop", R(x + w - 96, y + 4, 96, 30), H_HD_STOP, B_PLAIN);
+        return;
+    }
+    AcquireSRWLockShared(&s_hd.lock);
+    const std::wstring err = s_hd.err;
+    ReleaseSRWLockShared(&s_hd.lock);
+    const int whole = s_hd.made >> sc & 1, del = s_hd.mod || s_hd.partly;
+    float bx = x + w;
+    const wchar_t* go = !s_hd.ready ? L"Set up\x2026" : whole ? NULL : s_hd.partly == sc + 1 ? L"Go on" : L"Make";
+    if (go) { bx -= 110; w_button(go, R(bx, y + 4, 110, 30), H_HD_START, B_PLAIN); bx -= 10; }
+    if (del) { bx -= 110; w_button(L"Delete\x2026", R(bx, y + 4, 110, 30), H_HD_DELETE, B_PLAIN); bx -= 10; }
+    int level = 1;
+    std::wstring st;
+    if (!err.empty()) { st = TW(L"The HD textures could not be made"); level = -1; }
+    else if (whole) st = TW(L"Made: it is in the list below");
+    else if (!s_hd.ready) { st = fmt_w(TW(L"Needs a download of %d MB first, once"), (int)HD_TOOLS_MB); level = 2; }
+    else {
+        st = s_hd.partly == sc + 1 ? std::wstring(TW(L"Partly made: it goes on where it stopped"))
+                                   : fmt_w(TW(L"Takes %ls on this PC, and %.1f GB of disk"), hd_span(s_hd.secs[sc]).c_str(), s_hd.mb[sc] / 1024.0);
+        level = 2;
+    }
+    check_line(x, y, bx - x, level, st.c_str());
+    if (!err.empty())   /* two lines of it */
+        text(err.c_str(), s_tf_small, R(x + 26, y + 30, w - 26, 44), C_WARN_T);
+    else if (!whole && hd_tight(sc))
+        text(L"This graphics card's memory may be too small for it: a smaller choice is safer.", s_tf_small,
+             R(x + 26, y + 32, w - 26, 22), C_WARN_T);
+    else
+        text(takes[sc], s_tf_small, R(x + 26, y + 32, w - 26, 22), C_MUTED);
+}
+#endif
 
 static void mods_refresh(void)
 {
@@ -3632,6 +3780,9 @@ static void mods_refresh(void)
     s_mods_stale = 0;
     mods_scan(&s_mods, 1);
     s_mods_read = 1;
+#ifdef PORT_GAME_MODULE
+    hd_refresh();
+#endif
 }
 
 /* The order and the switches as the tab has them, into the settings (save_all writes them). */
@@ -3714,6 +3865,9 @@ static float mod_row_h(const ModInfo& m, float tw)
 static float mods_h(float w)
 {
     float h = MOD_FOLDER_H + MOD_NOTE_H;
+#ifdef PORT_GAME_MODULE
+    h += hd_h(w);
+#endif
     if (s_mods.mods.empty()) return h + MOD_EMPTY_H;
     for (const ModInfo& m : s_mods.mods) h += mod_row_h(m, w - MOD_CTL_W - 24.0f);
     return h;
@@ -3730,6 +3884,9 @@ static void mods_draw(float x, float y, float w, float top, float bottom)
     text(s_mods.dir.c_str(), s_tf_path, R(x, y + 35, w - 212, 20), C_MUTED);
     w_button(L"Open folder\x2026", R(x + w - 180, y + (MOD_FOLDER_H - SEG_H) * 0.5f, 180, SEG_H), H_MODS_OPEN, B_PLAIN);
     y += MOD_FOLDER_H;
+#ifdef PORT_GAME_MODULE
+    if (s_hd.here) { hd_draw(x, y, w); y += hd_h(w); }
+#endif
     if (s_mods.mods.empty()) {
         w_rule(x, y, w);
         icon(k_ic_info, x, y + 25, C_MUTED);
@@ -4740,69 +4897,173 @@ static void pb_stop(void)
 
 #ifdef PORT_GAME_MODULE
 /* --- the Kit: the game's code built here ----------------------------------------- */
-static void kit_parse(const char* l)
+static void kit_parse(KitRun& r, const char* l)
 {
     if (l[0] != '@') {
-        if (l[0]) snprintf(s_kit.last, sizeof s_kit.last, "%s", l);
+        if (l[0]) snprintf(r.last, sizeof r.last, "%s", l);
         return;
     }
     long pm = 0, left = -1;
     int at = 0;
     if (sscanf(l, "@progress %ld %ld %n", &pm, &left, &at) == 2 && at) {
-        AcquireSRWLockExclusive(&s_kit.lock);
-        kit_copy(s_kit.what, sizeof s_kit.what / sizeof s_kit.what[0], l + at);
-        ReleaseSRWLockExclusive(&s_kit.lock);
-        InterlockedExchange(&s_kit.permille, pm);
-        InterlockedExchange(&s_kit.left, left);
+        AcquireSRWLockExclusive(&r.lock);
+        kit_copy(r.what, sizeof r.what / sizeof r.what[0], l + at);
+        ReleaseSRWLockExclusive(&r.lock);
+        InterlockedExchange(&r.permille, pm);
+        InterlockedExchange(&r.left, left);
     } else if (!strncmp(l, "@error ", 7)) {
-        AcquireSRWLockExclusive(&s_kit.lock);
-        kit_copy(s_kit.err, sizeof s_kit.err / sizeof s_kit.err[0], l + 7);
-        ReleaseSRWLockExclusive(&s_kit.lock);
+        AcquireSRWLockExclusive(&r.lock);
+        kit_copy(r.err, sizeof r.err / sizeof r.err[0], l + 7);
+        ReleaseSRWLockExclusive(&r.lock);
     } else if (!strncmp(l, "@done", 5)) {
-        InterlockedExchange(&s_kit.done, 1);
+        InterlockedExchange(&r.done, 1);
     } else {
         return;
     }
-    PostMessageA(s_main, WM_KIT_BUILD, 0, 0);
+    PostMessageA(s_main, r.msg, 0, 0);
 }
 
-static DWORD WINAPI kit_reader(LPVOID)
+static DWORD WINAPI kit_reader(LPVOID run)
 {
+    KitRun& r = *(KitRun*)run;
     char buf[4096], line[512];
     size_t n = 0;
     DWORD got = 0;
-    while (ReadFile(s_kit.out, buf, sizeof buf, &got, NULL) && got) {
+    while (ReadFile(r.out, buf, sizeof buf, &got, NULL) && got) {
         for (DWORD i = 0; i < got; i++) {
             if (buf[i] == '\n' || n + 1 >= sizeof line) {
                 line[n] = 0;
                 n = 0;
-                kit_parse(line);
+                kit_parse(r, line);
             } else if (buf[i] != '\r') {
                 line[n++] = buf[i];
             }
         }
     }
-    WaitForSingleObject(s_kit.proc, INFINITE);
-    DWORD code = 1;
-    GetExitCodeProcess(s_kit.proc, &code);
-    AcquireSRWLockExclusive(&s_kit.lock);
-    if (s_kit.stopped) s_kit.err[0] = 0;   /* stopped is not failed */
-    else if (!s_kit.done && !s_kit.err[0]) {
-        swprintf(s_kit.err, sizeof s_kit.err / sizeof s_kit.err[0], TW(L"it stopped (%lu)%ls"), code, s_kit.last[0] ? L": " : L"");
-        const size_t k = wcslen(s_kit.err);
-        kit_copy(s_kit.err + k, sizeof s_kit.err / sizeof s_kit.err[0] - k, s_kit.last);
+    WaitForSingleObject(r.proc, INFINITE);
+    r.code = 1;
+    GetExitCodeProcess(r.proc, &r.code);
+    AcquireSRWLockExclusive(&r.lock);
+    if (r.stopped) r.err[0] = 0;   /* stopped is not failed */
+    else if (!r.done && !r.err[0]) {
+        swprintf(r.err, sizeof r.err / sizeof r.err[0], TW(L"it stopped (%lu)%ls"), r.code, r.last[0] ? L": " : L"");
+        const size_t k = wcslen(r.err);
+        kit_copy(r.err + k, sizeof r.err / sizeof r.err[0] - k, r.last);
     }
-    ReleaseSRWLockExclusive(&s_kit.lock);
-    PostMessageA(s_main, WM_KIT_BUILD, 1, 0);
+    ReleaseSRWLockExclusive(&r.lock);
+    PostMessageA(s_main, r.msg, 1, 0);
     return 0;
 }
 
-/* The Kit's Python, in a job of its own at below normal priority: closing the job ends it and every compiler it
- * started, and so does this window's end, whatever way it ends. */
+/* This environment, without the port's variables and another Python's, and with add's. */
+static std::wstring kit_env(const std::vector<std::wstring>& add)
+{
+    std::wstring e;
+    if (wchar_t* cur = GetEnvironmentStringsW()) {
+        for (const wchar_t* p = cur; *p; p += wcslen(p) + 1)
+            if (_wcsnicmp(p, L"GOWA_", 5) && _wcsnicmp(p, L"PYTHON", 6)) e.append(p).push_back(0);
+        FreeEnvironmentStringsW(cur);
+    }
+    for (const std::wstring& a : add) e.append(a).push_back(0);
+    e.push_back(0);
+    return e;
+}
+
+/* The Kit's Python with a command line of one of its scripts, in a job of its own at below normal priority: closing
+ * the job ends it and everything it started, and so does this window's end, whatever way it ends. 0: not started. */
+static int kit_launch(KitRun& r, UINT msg, const wchar_t* py, const std::wstring& line, std::wstring env, const wchar_t* dir)
+{
+    SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
+    HANDLE rd = NULL, wr = NULL;
+    HANDLE job = CreateJobObjectW(NULL, NULL);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION li = {};
+    li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_PRIORITY_CLASS;
+    li.BasicLimitInformation.PriorityClass = BELOW_NORMAL_PRIORITY_CLASS;
+    if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &li, sizeof li) || !CreatePipe(&rd, &wr, &sa, 0)) {
+        if (job) CloseHandle(job);
+        return 0;
+    }
+    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+    STARTUPINFOW si = {};
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = wr;
+    si.hStdError = wr;
+    PROCESS_INFORMATION pi = {};
+    std::wstring cmd = line;
+    BOOL ok = CreateProcessW(py, &cmd[0], NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT,
+                             &env[0], dir, &si, &pi);
+    CloseHandle(wr);
+    if (ok && !AssignProcessToJobObject(job, pi.hProcess)) {
+        TerminateProcess(pi.hProcess, 1);
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+        ok = FALSE;
+    }
+    if (!ok) {
+        CloseHandle(rd);
+        CloseHandle(job);
+        return 0;
+    }
+    r.proc = pi.hProcess;
+    r.job = job;
+    r.out = rd;
+    r.msg = msg;
+    r.permille = 0;
+    r.left = -1;
+    r.what[0] = r.err[0] = 0;
+    r.last[0] = 0;
+    r.done = r.stopped = 0;
+    r.code = 0;
+    r.started = GetTickCount64();
+    r.running = 1;
+    r.reader = CreateThread(NULL, 0, kit_reader, &r, 0, NULL);
+    if (!r.reader) {   /* nothing would read it: stop it */
+        CloseHandle(job);   /* ends it */
+        CloseHandle(pi.hThread);
+        CloseHandle(r.proc);
+        CloseHandle(r.out);
+        r.running = 0;
+        return 0;
+    }
+    ResumeThread(pi.hThread);
+    CloseHandle(pi.hThread);
+    return 1;
+}
+
+static void kit_stop(KitRun& r)
+{
+    if (!r.running || r.stopped) return;
+    InterlockedExchange(&r.stopped, 1);
+    TerminateJobObject(r.job, 1);
+}
+
+/* It exited: the handles closed. wait: how long its reader may take. */
+static void kit_close(KitRun& r, DWORD wait)
+{
+    WaitForSingleObject(r.reader, wait);
+    CloseHandle(r.reader);
+    CloseHandle(r.proc);
+    CloseHandle(r.out);
+    CloseHandle(r.job);
+    r.reader = r.proc = r.out = r.job = NULL;
+    r.running = 0;
+}
+
+/* The window closed under it: it stops, and goes on from there next time. */
+static void kit_kill(KitRun& r)
+{
+    if (!r.running) return;
+    kit_stop(r);
+    kit_close(r, 5000);
+}
+
+/* The game's code built (gowa.py kit-build). */
 static void kit_start(void)
 {
     if (s_kit.running) return;
     if (update_running()) { toast("Wait for the update to finish, or stop it first"); return; }
+    if (s_hd.running) { toast("Wait for the HD textures to finish, or stop them first (Mods tab)"); return; }
     static wchar_t py[GAME_PATH_MAX], script[GAME_PATH_MAX], out[GAME_PATH_MAX], work[GAME_PATH_MAX + 8], dir[GAME_PATH_MAX];
     game_module_kit(py, GAME_PATH_MAX, L"python\\python.exe");
     game_module_kit(script, GAME_PATH_MAX, L"scripts\\gowa.py");
@@ -4820,106 +5081,109 @@ static void kit_start(void)
     game_module_built(out, GAME_PATH_MAX, L"");
     swprintf(work, GAME_PATH_MAX + 8, L"%ls\\work", out);
     CreateDirectoryW(out, NULL);
-    /* This environment, with the Kit's two and nothing of another Python's. */
-    wchar_t* cur = GetEnvironmentStringsW();
-    size_t len = 0;
-    for (const wchar_t* p = cur; *p; p += wcslen(p) + 1) len += wcslen(p) + 1;
-    const size_t cap = len + 2 * GAME_PATH_MAX + 64;
-    wchar_t* env = (wchar_t*)malloc(cap * sizeof(wchar_t));
-    if (!env) { FreeEnvironmentStringsW(cur); return; }
-    size_t at = 0;
-    for (const wchar_t* p = cur; *p; p += wcslen(p) + 1) {
-        if (!_wcsnicmp(p, L"GOWA_", 5) || !_wcsnicmp(p, L"PYTHON", 6)) continue;
-        wcscpy(env + at, p);
-        at += wcslen(p) + 1;
-    }
-    FreeEnvironmentStringsW(cur);
-    at += swprintf(env + at, cap - at, L"GOWA_WORK=%ls", work) + 1;
-    at += swprintf(env + at, cap - at, L"GOWA_ELF=%ls", W(elf)) + 1;
-    env[at] = 0;
-
     static wchar_t cmd[4 * GAME_PATH_MAX];
     const int pgo = kit_optimise();
     swprintf(cmd, sizeof cmd / sizeof cmd[0], L"\"%ls\" -E -s -B -X utf8 \"%ls\" kit-build --out \"%ls\"%ls%ls", py, script,
              out, pgo ? L" --pgo" : L"", gowa_cpu_kind() < 2 ? L" --cpu avx" : L"");
-    SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
-    HANDLE rd = NULL, wr = NULL;
-    HANDLE job = CreateJobObjectW(NULL, NULL);
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION li = {};
-    li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_PRIORITY_CLASS;
-    li.BasicLimitInformation.PriorityClass = BELOW_NORMAL_PRIORITY_CLASS;
-    if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &li, sizeof li) || !CreatePipe(&rd, &wr, &sa, 0)) {
-        if (job) CloseHandle(job);
-        free(env);
+    if (!kit_launch(s_kit, WM_KIT_BUILD, py, cmd,
+                    kit_env({ L"GOWA_WORK=" + std::wstring(work), L"GOWA_ELF=" + std::wstring(W(elf)) }), dir)) {
         toast_bad("Could not start the build");
         return;
     }
-    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
-    STARTUPINFOW si = {};
-    si.cb = sizeof si;
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdOutput = wr;
-    si.hStdError = wr;
-    PROCESS_INFORMATION pi = {};
-    BOOL ok = CreateProcessW(py, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT,
-                             env, dir, &si, &pi);
-    free(env);
-    CloseHandle(wr);
-    if (ok && !AssignProcessToJobObject(job, pi.hProcess)) {
-        TerminateProcess(pi.hProcess, 1);
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
-        ok = FALSE;
-    }
-    if (!ok) {
-        CloseHandle(rd);
-        CloseHandle(job);
-        toast_bad("Could not start the build");
-        return;
-    }
-    s_kit.proc = pi.hProcess;
-    s_kit.job = job;
-    s_kit.out = rd;
-    s_kit.permille = 0;
-    s_kit.left = -1;
-    s_kit.what[0] = s_kit.err[0] = 0;
-    s_kit.last[0] = 0;
-    s_kit.done = s_kit.stopped = 0;
-    s_kit.started = GetTickCount64();
-    s_kit.running = 1;
-    s_kit.reader = CreateThread(NULL, 0, kit_reader, NULL, 0, NULL);
-    if (!s_kit.reader) {   /* nothing would read it: stop it */
-        CloseHandle(job);   /* ends it */
-        CloseHandle(pi.hThread);
-        CloseHandle(s_kit.proc);
-        CloseHandle(s_kit.out);
-        s_kit.running = 0;
-        toast_bad("Could not start the build");
-        return;
-    }
-    ResumeThread(pi.hThread);
-    CloseHandle(pi.hThread);
     toast(pgo ? "Building the game's code: about 25 minutes" : "Building the game's code: about 10 minutes");
 }
 
-static void kit_stop(void)
+/* The HD textures (modtools.py hd): set_up fetches what it needs and times the card, else the chosen scope is made. */
+static void hd_start(int set_up)
 {
-    if (!s_kit.running || s_kit.stopped) return;
-    InterlockedExchange(&s_kit.stopped, 1);
-    TerminateJobObject(s_kit.job, 1);
+    if (s_hd.running) return;
+    if (update_running()) { toast("Wait for the update to finish, or stop it first"); return; }
+    if (s_kit.running) { toast("Wait for the game's code build to finish first"); return; }
+    wchar_t py[GAME_PATH_MAX], script[GAME_PATH_MAX], dir[GAME_PATH_MAX], tools[GAME_PATH_MAX], work[GAME_PATH_MAX];
+    game_module_kit(py, GAME_PATH_MAX, L"python\\python.exe");
+    game_module_kit(script, GAME_PATH_MAX, L"scripts\\modtools.py");
+    game_module_kit(dir, GAME_PATH_MAX, L"");
+    data_file(tools, GAME_PATH_MAX, L"hd-tools");
+    data_file(work, GAME_PATH_MAX, L"hd-work");
+    auto q = [](const std::wstring& v) { return L" \"" + v + L"\""; };
+    std::wstring cmd = q(py).substr(1) + L" -E -s -B -X utf8" + q(script) + L" hd --progress --tools" + q(tools) +
+                       L" --work" + q(work);
+    if (set_up) {
+        cmd += L" --check --get-tools";
+    } else {
+        if (!s_rc.elf_ok || s_game.g.state < GAME_NO_ELF) { s_tab = T_SYSTEM; toast_bad(game_needed_toast()); return; }
+        cmd += L" --scope " + std::wstring(W(k_hd_scope[s_hd.scope])) + L" --mod" + q(mods_folder() + L"\\" + k_hd_mod) +
+               L" --game" + q(s_game.g.dir) +
+               L" --updates" + q(std::wstring(s_game.g.disc ? s_game.g.update : s_game.g.dir) + L"\\USRDIR");
+    }
+    if (!kit_launch(s_hd, WM_HD, py, cmd, kit_env({}), dir)) { toast_bad("The HD textures could not be started"); return; }
+    s_hd.setting_up = set_up;
+}
+
+static void hd_forget_error(void)
+{
+    AcquireSRWLockExclusive(&s_hd.lock);
+    s_hd.err[0] = 0;
+    ReleaseSRWLockExclusive(&s_hd.lock);
+}
+
+static void hd_end(void)
+{
+    if (!s_hd.running) return;
+    kit_close(s_hd, INFINITE);
+    s_mods_stale = 1;
+    hd_refresh();
+    if (s_hd.done) toast(s_hd.setting_up ? "HD textures: ready to make" : "The HD textures are made");
+    else if (s_hd.stopped) toast(s_hd.setting_up ? "Stopped" : "Stopped: Go on makes the rest");
+    else if (s_hd.code == 3) {   /* a tool is not there any more, or another one is wanted since: set up again */
+        hd_forget_error();
+        s_hd.ready = 0;
+        toast_bad("HD textures: something they need is missing, set them up again");
+    } else toast_bad("The HD textures could not be made");
+}
+
+/* What was made: the pictures and the lists this makes, and the mod's folder when nothing else is in it; what a
+ * stopped run left. With tools, what was downloaded too. */
+static int hd_delete(int tools)
+{
+    wchar_t d[GAME_PATH_MAX], p[GAME_PATH_MAX];
+    data_file(d, GAME_PATH_MAX, L"");
+    const std::wstring mod = mods_folder() + L"\\" + k_hd_mod, tex = mod + L"\\textures";
+    const DWORD at = GetFileAttributesW(mod.c_str()), at2 = GetFileAttributesW(tex.c_str());
+    if (at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        WIN32_FIND_DATAW fd;
+        HANDLE h = at2 != INVALID_FILE_ATTRIBUTES && !(at2 & FILE_ATTRIBUTE_REPARSE_POINT)
+                       ? FindFirstFileW((tex + L"\\*").c_str(), &fd) : INVALID_HANDLE_VALUE;
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                const std::wstring f = fd.cFileName;
+                const int id = wcsspn(f.c_str(), L"0123456789abcdef") == 16;
+                const std::wstring ext = f.size() > 16 ? f.substr(16) : L"";
+                if ((id && (ext == L".dds" || ext == L".dds.part")) || f == L"aliases.txt" || f == L"aliases.txt.part")
+                    DeleteFileW((tex + L"\\" + f).c_str());
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+        if (RemoveDirectoryW(tex.c_str()) || GetFileAttributesW(tex.c_str()) == INVALID_FILE_ATTRIBUTES)
+            DeleteFileW((mod + L"\\mod.ini").c_str());
+        else WritePrivateProfileStringW(L"mod", L"made", NULL, (mod + L"\\mod.ini").c_str());   /* others' are left */
+        RemoveDirectoryW(mod.c_str());
+    }
+    data_file(p, GAME_PATH_MAX, L"hd-work\\hd-work.txt");
+    if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) {
+        data_file(p, GAME_PATH_MAX, L"hd-work");
+        mods_remove_tree(p, d);
+    }
+    data_file(p, GAME_PATH_MAX, L"hd-tools");
+    if (tools) mods_remove_tree(p, d);
+    return GetFileAttributesW(mod.c_str()) == INVALID_FILE_ATTRIBUTES;
 }
 
 /* Its end: the handles closed, what is there now looked at again, and the toast. */
 static void kit_end(void)
 {
     if (!s_kit.running) return;
-    WaitForSingleObject(s_kit.reader, INFINITE);
-    CloseHandle(s_kit.reader);
-    CloseHandle(s_kit.proc);
-    CloseHandle(s_kit.out);
-    CloseHandle(s_kit.job);
-    s_kit.reader = s_kit.proc = s_kit.out = s_kit.job = NULL;
-    s_kit.running = 0;
+    kit_close(s_kit, INFINITE);
     if (s_kit.done) {
         game_module_forget();
         printf("[start] the game's code is built\n");   /* over what kit_check may have said (report.cpp) */
@@ -4946,20 +5210,6 @@ static int kit_check(void)
         toast_bad("The game's code could not be loaded");
     }
     return 0;
-}
-
-/* The window closed under it: it stops, and Build goes on from there next time. */
-static void kit_kill(void)
-{
-    if (!s_kit.running) return;
-    InterlockedExchange(&s_kit.stopped, 1);
-    TerminateJobObject(s_kit.job, 1);
-    WaitForSingleObject(s_kit.reader, 5000);
-    CloseHandle(s_kit.reader);
-    CloseHandle(s_kit.proc);
-    CloseHandle(s_kit.out);
-    CloseHandle(s_kit.job);
-    s_kit.running = 0;
 }
 
 static void kit_log(void)
@@ -5723,6 +5973,78 @@ static void dlss_offer(int which)
     if (pressed == 100) dlss_dl_start(which);
 }
 
+#ifdef PORT_GAME_MODULE
+/* Set up: asks before anything is fetched. */
+static void hd_offer(void)
+{
+    if (s_hd.running) return;
+    wchar_t what[1400];
+    swprintf(what, 1400,
+             TW(L"Making HD textures needs three things that are not in the release (%d MB):\n\n"
+                L"\x2022 Pillow and NumPy, from the Python Package Index (pypi.org)\n"
+                L"\x2022 Real-ESRGAN, the upscaler with its model, from GitHub (github.com/xinntao/Real-ESRGAN)\n\n"
+                L"Ascension-R downloads them, checks each against the SHA-256 it keeps, and puts them in the hd-tools "
+                L"folder beside your settings. Then it times your graphics card for a few seconds, to say how long each "
+                L"choice takes. Nothing is installed in Windows, and nothing of your game is sent."),
+             (int)HD_TOOLS_MB);
+    int pressed = 0;
+    const task_dialog_fn td = task_dialog();
+    if (td) {
+        TASKDIALOG_BUTTON b[2] = { { 100, TW(L"Download and set up") }, { 102, TW(L"Not now") } };
+        TASKDIALOGCONFIG c = {};
+        c.cbSize = sizeof c;
+        c.hwndParent = s_main;
+        c.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+        c.pszWindowTitle = TW(L"HD textures");
+        c.pszMainIcon = TD_INFORMATION_ICON;
+        c.pszMainInstruction = TW(L"Download what HD textures need?");
+        c.pszContent = what;
+        c.cButtons = 2;
+        c.pButtons = b;
+        c.nDefaultButton = 100;
+        if (FAILED(td(&c, &pressed, NULL, NULL))) return;
+    } else {
+        pressed = MessageBoxW(s_main, what, TW(L"Download what HD textures need?"), MB_YESNO | MB_ICONQUESTION) == IDYES ? 100 : 102;
+    }
+    if (pressed == 100) hd_start(1);
+}
+
+static void hd_delete_offer(void)
+{
+    if (s_hd.running) return;
+    const wchar_t* what = TW(L"The textures made on this PC are deleted, and what a stopped run left. The game's own are not "
+                             L"touched. To have them again they have to be made again.");
+    int pressed = 0;
+    BOOL tools = FALSE;
+    const task_dialog_fn td = task_dialog();
+    if (td) {
+        TASKDIALOG_BUTTON b[2] = { { 100, TW(L"Delete") }, { 102, TW(L"Keep them") } };
+        TASKDIALOGCONFIG c = {};
+        c.cbSize = sizeof c;
+        c.hwndParent = s_main;
+        c.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+        c.pszWindowTitle = TW(L"HD textures");
+        c.pszMainIcon = TD_WARNING_ICON;
+        c.pszMainInstruction = TW(L"Delete the HD textures?");
+        c.pszContent = what;
+        c.pszVerificationText = TW(L"Also delete the tools that were downloaded for them");
+        c.cButtons = 2;
+        c.pButtons = b;
+        c.nDefaultButton = 102;
+        if (FAILED(td(&c, &pressed, NULL, &tools))) return;
+    } else {
+        pressed = MessageBoxW(s_main, what, TW(L"Delete the HD textures?"), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES ? 100 : 102;
+    }
+    if (pressed != 100) return;
+    SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    const int gone = hd_delete(tools);
+    s_mods_stale = 1;
+    hd_forget_error();
+    if (gone) toast("The HD textures are deleted");
+    else toast_bad("Some files in the HD textures folder were left there");
+}
+#endif
+
 static void update_apply_offer(void)
 {
     UpdateInstallInfo ui;
@@ -5734,6 +6056,7 @@ static void update_apply_offer(void)
     }
 #ifdef PORT_GAME_MODULE
     if (s_kit.running) { toast("Wait for the game's code build to finish first"); return; }
+    if (s_hd.running) { toast("Wait for the HD textures to finish, or stop them first (Mods tab)"); return; }
 #endif
     if (s_prep.thread) { toast("Wait for the game setup to finish first"); return; }
     if (s_pb.running) { toast("Wait for the shader build to finish first"); return; }
@@ -5919,7 +6242,13 @@ static void act(int id)
         case H_PREP_STOP: if (s_prep.thread) game_progress_stop(&s_prep.progress); break;
 #ifdef PORT_GAME_MODULE
         case H_KIT_BUILD: kit_start(); break;
-        case H_KIT_STOP: kit_stop(); break;
+        case H_KIT_STOP: kit_stop(s_kit); break;
+        case H_HD_START: if (s_hd.ready) hd_start(0); else hd_offer(); break;
+        case H_HD_STOP: kit_stop(s_hd); break;
+        case H_HD_DELETE: hd_delete_offer(); break;
+        case H_HD_SCOPE: case H_HD_SCOPE + 1: case H_HD_SCOPE + 2:
+            if (!s_hd.running) { s_hd.scope = id - H_HD_SCOPE; hd_forget_error(); }
+            break;
         case H_KIT_LOG: kit_log(); break;
 #endif
         case H_GAME_AUTO:
@@ -6199,6 +6528,10 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (w == 1) kit_end();   /* it exited */
         redraw();
         return 0;
+    case WM_HD:
+        if (w == 1) hd_end();
+        redraw();
+        return 0;
 #endif
     case WM_PREBUILD:
         if (w == 1) pb_end();   /* it exited */
@@ -6228,7 +6561,7 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (s_find.thread) redraw();   /* the folder it is in */
         { UpdateInstallInfo ui; update_install_status(&ui); if (ui.running) redraw(); }
 #ifdef PORT_GAME_MODULE
-        if (s_kit.running) redraw();    /* the time it has taken */
+        if (s_kit.running || s_hd.running) redraw();    /* the time it has taken */
 #endif
         static int tick;
         if (++tick % 4 == 0) {   /* every 2 s: a controller plugged in or out */
@@ -6265,7 +6598,8 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
  * or at GOWA_LAUNCHER_SHOT_DPI. The scene stands still in them, and nothing
  * runs: each state is only set while its shot is drawn, then put back. */
 enum { S_TAB, S_LIST, S_SEARCH, S_END, S_TOAST, S_DECRYPT, S_KEYS, S_KEYS_WAIT, S_KIT_RUN, S_KIT_NEED, S_KIT_ROW,
-       S_UPDATE, S_PREBUILD, S_ONLINE_JOIN, S_ONLINE_LIST, S_ONLINE_TWIN, S_SCALING };
+       S_UPDATE, S_PREBUILD, S_ONLINE_JOIN, S_ONLINE_LIST, S_ONLINE_TWIN, S_SCALING,
+       S_HD_NEW, S_HD_READY, S_HD_RUN, S_HD_FAILED, S_HD_MADE };
 static const int k_shots[][2] = {
     { T_PLAY, S_TAB }, { T_GRAPHICS, S_TAB }, { T_DISPLAY, S_TAB }, { T_CONTROLS, S_TAB }, { T_PATCHES, S_TAB },
     { T_CHEATS, S_TAB }, { T_MODS, S_TAB }, { T_TROPHIES, S_TAB }, { T_TROPHIES, S_END }, { T_SYSTEM, S_TAB },
@@ -6275,6 +6609,8 @@ static const int k_shots[][2] = {
     { T_CONTROLS, S_KEYS }, { T_CONTROLS, S_KEYS_WAIT },
 #ifdef PORT_GAME_MODULE
     { T_PLAY, S_KIT_RUN }, { T_PLAY, S_KIT_NEED }, { T_SYSTEM, S_KIT_ROW },
+    { T_MODS, S_HD_NEW }, { T_MODS, S_HD_READY }, { T_MODS, S_HD_RUN }, { T_MODS, S_HD_FAILED },
+    { T_MODS, S_HD_MADE },
 #endif
     { T_PLAY, S_UPDATE }, { T_PLAY, S_PREBUILD }, { T_MODS, S_END },
     { T_ONLINE, S_TAB }, { T_ONLINE, S_ONLINE_JOIN }, { T_ONLINE, S_END }, { T_ONLINE, S_ONLINE_LIST },
@@ -6372,6 +6708,23 @@ static void shot_state(int what, int on)
         s_kit.left = on ? 360 : -1;
         s_kit.started = GetTickCount64();
         swprintf(s_kit.what, 200, L"%ls", on ? TW(L"Compiling the game's code") : L"");
+    }
+    if (what >= S_HD_NEW && what <= S_HD_MADE) {   /* not set up; a choice of Full; at work; no room; made */
+        static int was[8];
+        int* const v[8] = { &s_hd.ready, &s_hd.secs[2], &s_hd.mb[2], &s_hd.made, &s_hd.mod, &s_hd.partly, &s_hd.scope, &s_hd.here };
+        if (on) mods_refresh();
+        const int set[8] = { what != S_HD_NEW, 10800, 6320, what == S_HD_MADE ? 7 : 0, what == S_HD_MADE, 0,
+                             what == S_HD_NEW ? 0 : 2, 1 };
+        for (int i = 0; i < 8; i++) {
+            if (on) was[i] = *v[i];
+            *v[i] = on ? set[i] : was[i];
+        }
+        s_hd.running = on && what == S_HD_RUN;
+        swprintf(s_hd.err, 400, L"%hs", on && what == S_HD_FAILED ? "not enough room on C: (about 9.7 GB are needed and "
+                                                                  "3.1 GB are free)\t" : "");
+        s_hd.permille = 420;
+        s_hd.left = 6240;
+        swprintf(s_hd.what, 200, L"%ls", on ? L"Making the textures" : L"");
     }
     if (what == S_KIT_NEED) {
         static int state;
@@ -6567,7 +6920,8 @@ extern "C" int gowa_launcher(void)
     if (s_prep.thread) game_progress_stop(&s_prep.progress);
     prepare_end();
 #ifdef PORT_GAME_MODULE
-    kit_kill();
+    kit_kill(s_kit);
+    kit_kill(s_hd);
 #endif
     s_find.stop = 1;
     find_end();

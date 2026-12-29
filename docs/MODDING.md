@@ -39,9 +39,12 @@ modtools upscale textures-all "%LOCALAPPDATA%\Ascension-R\mods\Upscaled"
 
 ## HD textures in one go
 
+The launcher does this on its **Mods** tab: **HD textures**, **Set up** once, then **Make** for Kratos, Quick or Full.
+What follows is the same from a command prompt.
+
 `modtools hd` makes a mod of your own game's textures at twice their size, on your graphics card: it reads them from
 the game's files, puts them through an AI upscaler and writes the mod **HD textures** into your mods folder. The first
-time it needs three things the release does not have, and says what, from where and how big (66 MB together: Pillow and
+time it needs three things the release does not have, and says what, from where and how big (64 MB together: Pillow and
 NumPy from PyPI, Real-ESRGAN's program and model from its GitHub releases). It downloads them only with `--get-tools`,
 checks each against the size and SHA-256 it knows, and keeps them in `hd-tools` beside your settings; nothing is
 installed.
@@ -64,7 +67,7 @@ modtools hd --scope full               every texture up to 1024 a side
 
 - **Stop it whenever you like** (Ctrl+C, or close the window) and give the same command again: it goes on from there.
   One scope after another adds to the same mod. While it works it keeps up to 2.6 GB in `hd-work` beside your settings,
-  which it removes at the end.
+  which it removes at the end. **Delete** on the Mods tab removes the pack, and the downloaded tools too if you say so.
 - **What to expect:** cloth, leather and metal on Kratos seen close, and the ground near the camera, are clearly
   sharper at 1440p and up. Far things look the same, and at 1080p the difference is small. Textures of 2048 and more a
   side (Kratos's skin and face are) are left as they are.

@@ -122,8 +122,24 @@ class Hd(unittest.TestCase):
         self.assertEqual(code, 0, said)
         self.assertEqual(self.made(), sorted([self.skin, self.wall]))                # not the smaller copy, not 1024
         self.assertIn("(1 were there)", said)
+        ini = Path(self.d, "mods", "HD textures", "mod.ini")
+        ini.write_text(ini.read_text() + "author = Me\n")
         code, said = self.hd("--scope", "full")
         self.assertEqual(self.made(), sorted([self.skin, self.wall, self.huge]), said)
+        self.assertEqual(ini.read_text().splitlines()[1], "made = hero quick full")
+        self.assertIn("author = Me", ini.read_text())
+
+    def test_what_the_launcher_reads(self):
+        code, said = self.hd("--check", "--progress")
+        self.assertEqual((code, said.splitlines()[-1]), (0, "@done"), said)
+        got = [ln.split() for ln in Path(self.d, "tools", hd.ESTIMATE).read_text().splitlines()]
+        self.assertEqual([g[0] for g in got], ["hero", "quick", "full"])
+        self.assertTrue(all(int(g[1]) > 0 and int(g[2]) == hd.SCOPES[g[0]]["mb"] for g in got))
+        self.assertFalse(os.path.exists(os.path.join(self.d, "work")))
+        src = (ROOT / "port" / "launcher.cpp").read_text(encoding="utf-8")
+        mb = sum(i["size"] for i in hd.WHEELS + (hd.UPSCALER,)) / 1048576.0
+        self.assertIn("HD_TOOLS_MB = %d }" % round(mb), src)
+        self.assertIn('k_hd_scope[3] = { "hero", "quick", "full" };', src)
 
     def test_stopped_and_gone_on_with(self):
         with mock.patch.object(hd, "BATCH_FILES", 1):
@@ -132,9 +148,29 @@ class Hd(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("@error the upscaler stopped (255): vkCreateDevice failed", said)
             self.assertNotIn("@done", said)
-            os.remove(self.stop)
             tex = Path(self.d, "mods", "HD textures", "textures")
             (tex / "0123456789abcdef.dds.part").write_bytes(b"half")
+            # Of the batch it was stopped in: one the upscaler had given back, and one it was writing.
+            from PIL import Image
+            batch = next(Path(self.d, "work").glob("batch*"))
+            ids = [f.stem for f in sorted(Path(self.d, "work", "read", "game").glob("*.dds"))]
+            for k, name in enumerate(ids[:2]):
+                tid, size = name.split("_")[:2]
+                w, h = map(int, size.split("x"))
+                p = batch / "out" / (tid + ".png")
+                src = batch / "in" / (tid + ".png")
+                if not src.is_file():
+                    game = str(Path(self.d, "work", "read", "game", name + ".dds"))
+                    hd._pad_out((mt.Job(game, tid, w, h, 0x86, "colour", 2), str(src)))
+                with Image.open(src) as im:
+                    im.resize((im.width * 4, im.height * 4)).save(p)
+                if k:
+                    p.write_bytes(p.read_bytes()[:200])
+            self.assertEqual(self.hd("--scope", "full")[0], 1)    # the card fails again, but the first one is whole
+            self.assertEqual(self.made(), [int(ids[0].split("_")[0], 16)])
+            self.assertNotIn("made", Path(self.d, "mods", "HD textures", "mod.ini").read_text().split("\n")[1])
+            self.assertEqual(Path(self.d, "work", "hd-work.txt").read_text().split()[-1], "full")
+            os.remove(self.stop)
             with mock.patch.object(hd.mt, "texture_sources", side_effect=AssertionError("read again")):
                 code, said = self.hd("--scope", "full")      # what was read of the game is there still
         self.assertEqual(code, 0, said)

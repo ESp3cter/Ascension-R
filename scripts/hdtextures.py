@@ -34,12 +34,13 @@ from concurrent.futures import ProcessPoolExecutor
 
 import modtools as mt
 
+ESTIMATE = "estimate.txt"  # in the tools' folder, from --check: a line a scope, its name, seconds and MB
 EXIT_NO_TOOLS = 3      # --get-tools was not given and something is missing
 EXIT_STOPPED = 4       # Ctrl+C: what is made stays
 
 # For each scope: the longer side a texture may have, which files it takes them from (None: all), and, of the EU disc
-# with its updates, what there is to do: millions of texels for the upscaler, normal maps' texels, the pack's MB, seconds for the
-# reading # (docs/notes/2026-12-29-hd-textures-in-one-go.md). A texture of 2048 a side is sharp as it is.
+# with its updates, what there is to do: millions of texels for the upscaler, normal maps' texels, the pack's
+# MB, seconds for the reading (docs/notes/2026-12-29-hd-textures-in-one-go.md). A texture of 2048 a side is sharp as it is.
 HERO = re.compile(r"^R_(HERO00|KRATOS(CHAIN\w+|OLIVEWT00)|W_(?!SPARTAN|MP)\w+(?<!_MP))\.(AS|WAD)$")
 SCOPES = {
     "hero": {"side": 1024, "files": HERO, "texels": 82, "normals": 26, "mb": 380, "read": 10},
@@ -170,7 +171,7 @@ class Tools:
         for i in items:
             os.makedirs(self.folder, exist_ok=True)
             name = os.path.join(self.folder, i["url"].rsplit("/", 1)[1])
-            text = "Downloading %s" % i["name"]
+            text = "Downloading what it needs"
 
             def step(n, base=done, text=text):
                 say.at(20.0 * (base + n) / total, None, text)
@@ -440,12 +441,52 @@ def made_already(out_dir, tid):
     return any(os.path.isfile(os.path.join(out_dir, tid + e)) for e in (".dds", ".png"))
 
 
+def _finish_left(a):
+    """One the upscaler had given back when a run was stopped: finished when it is whole (its last may not be)."""
+    np, Image = mt.imaging()
+    try:
+        with Image.open(a[1]) as im:
+            im.load()
+    except (OSError, SyntaxError, ValueError):
+        return
+    _finish_one(a)
+
+
+def finish_left(jobs, work, out_dir, pool):
+    """What the batches a stopped run left in the work folder have, into the mod; their folders removed."""
+    by_id = {j.id: j for j in jobs}
+    old = [e.path for e in os.scandir(work) if e.is_dir() and re.fullmatch(r"batch\d+", e.name)]
+    left = []
+    for d in old:
+        out = os.path.join(d, "out")
+        for f in sorted(os.listdir(out)) if os.path.isdir(out) else ():
+            j = by_id.get(os.path.splitext(f)[0])
+            if j and f.endswith(".png") and not made_already(out_dir, j.id):
+                left.append((j, os.path.join(out, f), out_dir))
+    list(pool.map(_finish_left, left))
+    for d in old:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def write_ini(mod):
     ini = os.path.join(mod, "mod.ini")
     if not os.path.isfile(ini):
         with open(ini, "w", encoding="utf-8", newline="\n") as f:
             f.write("[mod]\nname = %s\ndescription = Your game's own textures, made twice as big on this PC with "
                     "Real-ESRGAN. For you alone: they are the game's.\n" % os.path.basename(os.path.abspath(mod)))
+
+
+def note_made(mod, scope):
+    """The mod.ini's `made`: the scopes that are whole in it, which the launcher shows. The rest of it stays."""
+    ini = os.path.join(mod, "mod.ini")
+    made = set((mt.settings_value(ini, "mod", "made") or "").split()) | {scope}
+    with open(ini, encoding="utf-8-sig") as f:
+        lines = [ln for ln in f.read().splitlines() if not re.match(r"\s*made\s*=", ln, re.I)]
+    at = next((n for n, ln in enumerate(lines) if ln.strip().lower() == "[mod]"), -1) + 1
+    lines.insert(at, "made = " + " ".join(s for s in ("hero", "quick", "full") if s in made))
+    with open(ini + ".part", "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    os.replace(ini + ".part", ini)
 
 
 def write_aliases(out_dir, jobs):
@@ -472,6 +513,7 @@ def make(jobs, tools, mod, work, pool, say, tile=0):
     for f in os.listdir(out_dir):   # one the last run was stopped in
         if f.endswith((".part", ".part.png")):
             os.remove(os.path.join(out_dir, f))
+    finish_left(jobs, work, out_dir, pool)
     todo = [j for j in jobs if not made_already(out_dir, j.id)]
     normals = [j for j in todo if j.kind == "normal"]
     rest = sorted((j for j in todo if j.kind != "normal"), key=lambda j: j.id)
@@ -633,17 +675,24 @@ def run(args, say):
     mt.imaging()
 
     os.makedirs(work, exist_ok=True)
-    with open(os.path.join(work, "hd-work.txt"), "w", encoding="ascii") as f:
-        f.write("Ascension-R's modtools hd works here; the folder can be deleted.\n")
+    stopped = os.path.isdir(os.path.join(work, "read"))     # a run that goes on later: --check leaves it be
+    if not (args.check and stopped):
+        with open(os.path.join(work, "hd-work.txt"), "w", encoding="ascii") as f:
+            f.write("Ascension-R's modtools hd works here; the folder can be deleted.\n%s\n" % args.scope)
     if args.check:
-        rate = measure(tools, work, args.tile)
+        say.at(40, None, "Timing the graphics card")
+        rate, found = measure(tools, work, args.tile), []
         for s in ("hero", "quick", "full"):
             c = SCOPES[s]
             secs = OVERHEAD * rate * (c["texels"] + NORMAL_COST * c["normals"]) + c["read"]
-            if args.progress:
-                say.line("@estimate %s %d %d" % (s, secs, c["mb"]))
+            found.append("%s %d %d\n" % (s, secs, c["mb"]))
             say.line("  %-6s about %s, %.1f GB" % (s, span(secs), c["mb"] / 1024.0))
-        shutil.rmtree(work, ignore_errors=True)
+        # The launcher shows these; the tools are whole and work here when the file is there.
+        with open(os.path.join(tools.folder, ESTIMATE + ".part"), "w", encoding="ascii", newline="\n") as f:
+            f.writelines(found)
+        os.replace(os.path.join(tools.folder, ESTIMATE + ".part"), os.path.join(tools.folder, ESTIMATE))
+        if not stopped:
+            shutil.rmtree(work, ignore_errors=True)
         return 0
 
     game, updates = mt.game_and_updates(args)
@@ -657,7 +706,7 @@ def run(args, say):
         if os.path.splitdrive(mod)[0].lower() == os.path.splitdrive(work)[0].lower():
             need = max(0, SCOPES[args.scope]["mb"] - have // (1 << 20)) + WORK_MB
         if free_mb(path) < need + 1024:
-            raise mt.ModError("not enough room on %s: about %.1f GB are needed and %.1f GB are free" % (
+            raise mt.ModError("not enough room on %s (about %.1f GB are needed and %.1f GB are free)" % (
                 os.path.splitdrive(path)[0] or path, (need + 1024) / 1024.0, free_mb(path) / 1024.0))
 
     dump = read_textures(disc, updates, args.scope, os.path.join(work, "read"), args.jobs, say)
@@ -668,6 +717,7 @@ def run(args, say):
         except BaseException:
             pool.shutdown(wait=True, cancel_futures=True)
             raise
+    note_made(mod, args.scope)
     shutil.rmtree(work, ignore_errors=True)
     say.at(1000, 0, "Done")
     say.line("%d textures made in %s (%d were there), %d more take one of them; %.0f MB new in %s" % (
