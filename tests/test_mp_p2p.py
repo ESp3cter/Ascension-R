@@ -208,6 +208,19 @@ class P2P(unittest.TestCase):
         kind, p = sb.recv()
         self.assertEqual((kind, sig_t.endpoint(p)), (nss.ACTIVATED, ("PlayerA", "127.0.0.1", 3658)))
 
+    def test_a_node_hears_on_after_a_closed_port(self):
+        """What it sends to a player who has just left comes back as an error; the others must still get through."""
+        a, b = self.node("PlayerA", 3658), self.node("PlayerB", 3659)
+        gone = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        gone.bind(("127.0.0.1", 0))
+        addr = gone.getsockname()
+        gone.close()
+        for _ in range(5):
+            for r in (a, b):
+                r.call(lambda n=r.node: [n.t.sendto(b"x", addr) for _ in range(20)])
+            time.sleep(0.05)
+        self.link(a, b)
+
     def test_three_searching_for_two_two_meet(self):
         rs = [self.node("Player%s" % c, 3658 + i) for i, c in enumerate("ABC")]
         self.link(*rs)
@@ -487,8 +500,8 @@ class P2P(unittest.TestCase):
         tried = []
         with sig_t.refusing_udp(True, tried):
             r = self.node("PlayerA")
-        self.assertEqual(len(tried), 2)
-        self.assertEqual(r.ports[2], tried[1])
+        self.assertGreaterEqual(len(tried), 2)                      # the second can be taken by chance as well
+        self.assertEqual(r.ports[2], tried[-1])
         self.signaling(r, "PlayerA", 3658)
 
     def test_a_game_that_stops_searching_is_left_out(self):

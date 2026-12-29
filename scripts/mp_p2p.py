@@ -118,6 +118,21 @@ def local_addresses():
     return [ip for ip in ips if not ip.startswith(("127.", "169.254."))][:4]
 
 
+def keep_hearing(transport):
+    """Windows reports a datagram that found nobody at its port (a player who left) as an error of the next receive, and
+    asyncio of some Pythons (3.12.10, 3.14.3) then stops receiving for good: the socket is told not to report it."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+    off, got = ctypes.c_ulong(0), ctypes.c_ulong(0)
+    ioctl = ctypes.windll.ws2_32.WSAIoctl
+    ioctl.argtypes = [ctypes.c_size_t, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong,
+                      ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    for code in (0x9800000C, 0x9800000F):       # SIO_UDP_CONNRESET, SIO_UDP_NETRESET
+        ioctl(transport.get_extra_info("socket").fileno(), code, ctypes.byref(off), 4, None, 0, ctypes.byref(got),
+              None, None)
+
+
 class Peer:
     """Another player's node: reached at addr, or through the node via when nothing got through."""
 
@@ -244,6 +259,7 @@ class Socket(asyncio.DatagramProtocol):
         self.node = node
 
     def connection_made(self, t):
+        keep_hearing(t)
         self.node.t = t
 
     def datagram_received(self, data, addr):
@@ -337,6 +353,7 @@ class Node:
                 try:
                     udp, _ = await loop.create_datagram_endpoint(lambda: nss.Udp(self.srv),
                                                                  local_addr=("127.0.0.1", number))
+                    keep_hearing(udp)
                     return sig, udp, number
                 except OSError:
                     sig.close()

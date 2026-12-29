@@ -80,3 +80,12 @@ suggested (343 of 343 mixes), and four did so in 400 of 2401. Now nothing starts
 first, three take FFR4 (3 to 4 with our playlist), and a smaller group only starts after the 20 s a mode waits to fill
 up. Two still start after 5 s, so a friend who comes later than that is left out. Those who choose a mode themselves are
 matched as before.
+
+## A node that hears nothing any more
+
+CI (Python 3.12.10) failed where this PC did not: a node got nothing from anyone after the other player's port had
+closed. Windows reports a datagram that found nobody at its port as an error of the next receive, and asyncio of some
+Pythons then stops receiving for good. The Kit's Python up to 0.4.6 (3.14.3) does: one player who left over a LAN, or a
+router that says so, and the node was deaf until the game was started again. The one since 0.5.0 (3.14.9) goes on
+receiving. The node's sockets are now told not to report it (`keep_hearing`), whatever the Python, as the game's own
+socket has been since 0.5.0.

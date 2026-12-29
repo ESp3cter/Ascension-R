@@ -218,6 +218,16 @@ class LostWays(unittest.TestCase):
                 lambda: type(old.t.get_protocol())(m.b), local_addr=("127.0.0.1", 0))
             m.b.t, m.new = Wire(t), t.get_extra_info("sockname")[:2]
             old.close()
+            m.sending.discard("PlayerB")        # A's data finds nobody there first, and Windows tells A so
+            await asyncio.sleep(0.2)
+            gone = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)     # (asyncio may still hold the one it closed)
+            gone.bind(("127.0.0.1", 0))
+            addr = gone.getsockname()
+            gone.close()
+            for _ in range(5):
+                m.a.t.sendto(b"x", addr)
+                await asyncio.sleep(0.02)
+            m.sending.add("PlayerB")
         m, away = self.play(None, lose)
         self.back(m, away, moved=False)
 
