@@ -3725,7 +3725,8 @@ static void hd_draw(float x, float y, float w)
     w_rule(x, y, w);
     w_label(L"HD textures", k_hd_desc, x, y, w - HD_CTL_W - 24.0f, rh, lh, dh);
     static const wchar_t* const name[3] = { L"Kratos", L"Quick", L"Full" };
-    static const wchar_t* const takes[3] = { L"Kratos, his weapons and chains", L"Every texture up to 512 a side",
+    static const wchar_t* const takes[3] = { L"Kratos, his weapons and chains",
+                                             L"Every texture up to 512 a side: mostly the levels' small things, little to see in play",
                                              L"Every texture up to 1024 a side" };
     const float bw = HD_CTL_W / 3.0f;
     for (int i = 0; i < 3; i++) {
