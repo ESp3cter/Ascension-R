@@ -25,8 +25,9 @@ modtools extract textures-all
 It finds your game and its update where the launcher set them up, so `--game` and `--updates` are only for another
 copy. In a build from source the same commands go to `python scripts\modtools.py`.
 
-`upscale` needs Pillow and NumPy, which the Kit's Python cannot take (it is the embeddable kind, without pip). Give it
-a Python of your own, from python.org or one you have already:
+`hd` and `upscale` need Pillow and NumPy, which the Kit's Python does not have. `modtools hd --check --get-tools`
+downloads them for it ([HD textures in one go](#hd-textures-in-one-go)). Or give the tools a Python of your own, from
+python.org or one you have already:
 
 ```
 <your python.exe> -m pip install pillow numpy
@@ -35,6 +36,44 @@ modtools upscale textures-all "%LOCALAPPDATA%\Ascension-R\mods\Upscaled"
 ```
 
 `MODTOOLS_PYTHON` holds for that command prompt; `modtools.bat` runs the tools with it in place of the Kit's.
+
+## HD textures in one go
+
+`modtools hd` makes a mod of your own game's textures at twice their size, on your graphics card: it reads them from
+the game's files, puts them through an AI upscaler and writes the mod **HD textures** into your mods folder. The first
+time it needs three things the release does not have, and says what, from where and how big (66 MB together: Pillow and
+NumPy from PyPI, Real-ESRGAN's program and model from its GitHub releases). It downloads them only with `--get-tools`,
+checks each against the size and SHA-256 it knows, and keeps them in `hd-tools` beside your settings; nothing is
+installed.
+
+```
+modtools hd                            what it needs, or the pack when it has it all
+modtools hd --check --get-tools        downloads it, times your card and says how long each scope takes
+modtools hd --scope hero               Kratos, his weapons and chains
+modtools hd --scope quick              every texture up to 512 a side
+modtools hd --scope full               every texture up to 1024 a side
+```
+
+| scope | pictures | on the disk | on a Radeon RX 6700 XT |
+|---|---|---|---|
+| `hero` | about 500 | 0.4 GB | about 10 minutes |
+| `quick` | about 4,300 | 1.9 GB | about 1 hour |
+| `full` | about 5,700 | 6.2 GB | about 3 hours |
+
+(`hero` was timed; the other two are worked out from it.)
+
+- **Stop it whenever you like** (Ctrl+C, or close the window) and give the same command again: it goes on from there.
+  One scope after another adds to the same mod. While it works it keeps up to 2.6 GB in `hd-work` beside your settings,
+  which it removes at the end.
+- **What to expect:** cloth, leather and metal on Kratos seen close, and the ground near the camera, are clearly
+  sharper at 1440p and up. Far things look the same, and at 1080p the difference is small. Textures of 2048 and more a
+  side (Kratos's skin and face are) are left as they are.
+- **It gives the texture its grain back.** The model takes the grain of stone and the weave of cloth for noise and
+  smooths them away; what the game's own texture holds is put back over its result (`upscale` does the same with
+  `--keep-detail`).
+- It needs a card with Vulkan. For one that runs out of memory, `--tile 128` (or less, down to 32) works in smaller
+  pieces. `--mod` names another folder for the mod, `--game` and `--updates` another copy of the game.
+- The pack is made from your game and stays yours: do not pass it on.
 
 ## A mod's layout
 
@@ -291,8 +330,11 @@ MyMod\
   modtools upscale <dump> mods\Upscaled --upscaler "C:\tools\realesrgan\realesrgan-ncnn-vulkan.exe -i {in_dir} -o {out_dir} -s 4 -n ultrasharp-4x"
   ```
 
+  With `--keep-detail` what the model smoothed away of the texture is put back over its result.
+
   The model matters more than anything else here. Tried on the first levels' textures with realesrgan-ncnn-vulkan:
-  its own `realesrgan-x4plus` sharpens edges but smooths the grain of stone and patina away (a painted look);
+  its own `realesrgan-x4plus` sharpens edges but smooths the grain of stone and patina away (a painted look), which
+  `--keep-detail` gives back;
   `ultrasharp-4x` (4x-UltraSharp, from Upscayl's models) keeps the grain and sharpens the edges, the best of those
   tried; `remacri-4x` over-sharpens rock into black and white specks. A model's file goes in the upscaler's `models\`
   folder; each has its own licence. 779 textures took 17 minutes on a Radeon RX 6700 XT. It is handed RGB pictures and

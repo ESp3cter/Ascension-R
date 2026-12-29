@@ -68,6 +68,7 @@ jobs:
           python tests/test_mods.py
           python tests/test_modpack.py
           python tests/test_modtools.py
+          python tests/test_hdtextures.py
           python tests/test_textures.py
           python tests/test_proportions.py
           python tests/test_mp_sam.py

@@ -5,6 +5,7 @@
     modtools.py extract <a folder> [--game <the game's PS3_GAME folder>] [--updates <its updates' USRDIR>]
 
 In a release, modtools.bat beside Ascension-R.exe runs it with the Kit's own Python: modtools extract textures-all.
+    modtools.py hd [--scope hero|quick|full] [--get-tools] [--check]
     modtools.py upscale <the textures dump> <the mod's folder> [--scale 2] [--upscaler lanczos|"<command>"] [...]
 
 textures: pictures that are one file byte for byte, kept once. The first by name stays; each other one's id goes
@@ -37,6 +38,8 @@ upscaled on its own. Textures with the same texels are made once and the others 
 mod has already are not made again (--force). The upscaler: Lanczos built in, or the player's own as a command,
 e.g. "realesrgan-ncnn-vulkan -i {in_dir} -o {out_dir} -s 4 -n realesrgan-x4plus" (a picture it gives bigger than
 asked is brought to the size). Needs Pillow and NumPy (python -m pip install pillow numpy).
+
+hd: the whole of it in one go, extract and upscale with an AI upscaler it downloads when asked to: hdtextures.py.
 
 The game's patch (version 4): u16 version, u16 n, n steps of (u32 from, u32 length), then the patch's own data. A
 step with the top bit of `from` set takes `length` bytes of the patch's own data, from the offset the other bits give;
@@ -90,23 +93,27 @@ def settings_file(root=None, local=None):
     return None
 
 
-def settings_paths(ini):
-    """[paths] vfs and hdd0 of a settings file, each None when it has none."""
-    vals = {}
-    section = None
+def settings_value(ini, section, key):
+    """A setting of a settings file, None when it has none (or an empty one)."""
+    at, got = None, None
     with open(ini, encoding="utf-8-sig", errors="replace") as f:
         for line in f:
             line = line.strip()
             if not line or line[0] in ";#":
                 continue
             if line.startswith("[") and line.endswith("]"):
-                section = line[1:-1].strip().lower()
-            elif section == "paths" and "=" in line:
+                at = line[1:-1].strip().lower()
+            elif at == section and "=" in line:
                 k, v = line.split("=", 1)
-                v = v.strip().strip('"')
-                if v:
-                    vals[k.strip().lower()] = os.path.join(os.path.dirname(ini), v)   # one that is whole stays whole
-    return vals.get("vfs"), vals.get("hdd0")
+                if k.strip().lower() == key and v.strip().strip('"'):
+                    got = v.strip().strip('"')
+    return got
+
+
+def settings_paths(ini):
+    """[paths] vfs and hdd0 of a settings file, each None when it has none."""
+    vals = [settings_value(ini, "paths", k) for k in ("vfs", "hdd0")]
+    return tuple(v and os.path.join(os.path.dirname(ini), v) for v in vals)   # one that is whole stays whole
 
 
 def game_paths(root=None, local=None):
@@ -539,14 +546,12 @@ def game_file(name, disc_arc, upd, disc, updates):
     return gt.psarc_read(disc_arc, {name})[name] if disc_arc else None
 
 
-def game_textures(disc, updates=None, log=print):
-    """Every copy of every DXT texture in the game's files, as the game reads them (its updates over its disc): (file,
-    texture name, format byte, width, height, first level's bytes). disc: the disc's USRDIR."""
-    upd = update_files(updates)
-    seen = set()
-    arcs = sorted(f for f in os.listdir(disc) if f.upper().endswith(".PSARC") and not f.upper().startswith("TPPS"))
-    t0 = time.time()
-    for i, a in enumerate(arcs):
+def texture_sources(disc, updates=None, upd=None, log=print):
+    """The files that hold the game's textures, as (name, the disc's archive or None, its .TS's name or None, that one's
+    archive or None): the .AS and .WAD of the disc's archives, each once, then those only an update has."""
+    upd = update_files(updates) if upd is None else upd
+    out, seen = [], set()
+    for a in sorted(f for f in os.listdir(disc) if f.upper().endswith(".PSARC") and not f.upper().startswith("TPPS")):
         p = os.path.join(disc, a)
         try:
             names = gt.psarc_names(p)
@@ -558,25 +563,37 @@ def game_textures(disc, updates=None, log=print):
             if not n.upper().endswith((".AS", ".WAD")) or n.upper() in seen:
                 continue
             seen.add(n.upper())
-            d = game_file(n, p, upd, disc, updates)
-            tsu = os.path.splitext(n)[0].upper() + ".TS"
-            ts = game_file(have.get(tsu, tsu), p if tsu in have else None, upd, disc, updates) \
-                if tsu in have or tsu in upd else None
-            if d is None:
-                continue
-            for c in texture_copies(d, ts):
-                yield (n,) + c
-        log("  %d/%d %s, %.0f s" % (i + 1, len(arcs), a, time.time() - t0))
-    for u, (arc, entry, patch) in sorted(upd.items()):   # files only an update has
+            ts = os.path.splitext(n)[0].upper() + ".TS"
+            out.append((n, p, have.get(ts, ts) if ts in have or ts in upd else None, p if ts in have else None))
+    for u, (arc, entry, patch) in sorted(upd.items()):
         if not u.endswith((".AS", ".WAD")) or u in seen:
             continue
         seen.add(u)
-        d = game_file(entry[:-6] if patch else entry, None, upd, disc, updates)
-        tsu = os.path.splitext(u)[0] + ".TS"
-        ts = game_file(tsu, None, upd, disc, updates) if tsu in upd else None
-        if d is not None:
-            for c in texture_copies(d, ts):
-                yield (entry,) + c
+        ts = os.path.splitext(u)[0] + ".TS"
+        out.append((entry[:-6] if patch else entry, None, ts if ts in upd else None, None))
+    return out
+
+
+def source_textures(source, upd, disc, updates=None):
+    """texture_copies of one of texture_sources, as the game reads the file."""
+    name, arc, ts, ts_arc = source
+    d = game_file(name, arc, upd, disc, updates)
+    if d is None:
+        return iter(())
+    return texture_copies(d, game_file(ts, ts_arc, upd, disc, updates) if ts else None)
+
+
+def game_textures(disc, updates=None, log=print):
+    """Every copy of every DXT texture in the game's files, as the game reads them (its updates over its disc): (file,
+    texture name, format byte, width, height, first level's bytes). disc: the disc's USRDIR."""
+    upd = update_files(updates)
+    t0, last = time.time(), None
+    for src in texture_sources(disc, updates, upd, log):
+        if src[1] != last:
+            log("  %s, %.0f s" % (os.path.basename(src[1]) if src[1] else "the updates' own", time.time() - t0))
+            last = src[1]
+        for c in source_textures(src, upd, disc, updates):
+            yield (src[0],) + c
 
 
 def dds_of_level(fmt, w, h, level):
@@ -639,13 +656,18 @@ KINDS = ("colour", "alpha", "normal")
 def imaging():
     """Pillow and NumPy, which upscale needs and the Kit's own Python does not have."""
     try:
-        import numpy
+        try:
+            import numpy
+        except ImportError:   # the ones `hd` fetched for the Kit's Python
+            import hdtextures
+            hdtextures.fetched_libraries()
+            import numpy
         from PIL import Image
     except ImportError:
         here = os.path.dirname(sys.executable)
         if any(f.endswith("._pth") for f in os.listdir(here)):   # an embeddable Python, as the Kit's is: no pip
-            raise ModError("upscale needs Pillow and NumPy, which the Kit's own Python cannot take. Run it with a Python "
-                           "of your own (python.org, or one you have already):\n"
+            raise ModError("upscale needs Pillow and NumPy, which the Kit's own Python does not have. `hd --check --get-tools` "
+                           "downloads them for it; or run this with a Python of your own:\n"
                            "  <your python> -m pip install pillow numpy\n"
                            "  <your python> \"%s\" upscale <dump> <mod folder>\n"
                            "or set MODTOOLS_PYTHON to that python.exe, and modtools.bat uses it."
@@ -700,6 +722,24 @@ def resize_channel(ch, w, h):
 def lanczos_rgb(rgb, w, h):
     np, Image = imaging()
     return np.asarray(Image.fromarray(rgb, "RGB").resize((w, h), Image.Resampling.LANCZOS))
+
+
+def keep_detail(up, src, rounds=2):
+    """An upscaler's picture (float RGB, a whole multiple of src's size) with what the source holds and the upscaler
+    smoothed away put back: brought down to the source's size it is the source again, near enough, and what the
+    upscaler added between the source's texels stays. A model for photos takes the grain of stone, cloth and leather for
+    noise; this gives it back."""
+    np, Image = imaging()
+    H, W = up.shape[:2]
+    h, w = src.shape[:2]
+    y = np.array(up, np.float32)
+    for c in range(3):
+        s, ch = src[..., c].astype(np.float32), y[..., c]
+        for _ in range(rounds):
+            low = np.asarray(Image.fromarray(ch).resize((w, h), Image.Resampling.BOX))
+            ch = ch + np.asarray(Image.fromarray(s - low).resize((W, H), Image.Resampling.BICUBIC))
+        y[..., c] = ch
+    return y
 
 
 def run_upscaler(template, src, dst, scale):
@@ -777,9 +817,10 @@ def prepare(job, normals_by_upscaler):
     return {"rgb": padded[..., :3].copy(), "alpha": padded[..., 3].copy() if job.kind == "alpha" else None}
 
 
-def finish(job, prep, up_rgb, fmt, out_dir):
+def finish(job, prep, up_rgb, fmt, out_dir, detail=False):
     """The upscaled texels cropped to the texture's own, a normal map normalised and packed back as AG, alpha upscaled
-    apart, and written: a DDS with its chain, or a PNG. Returns (file, bytes on the GPU)."""
+    apart, and written: a DDS with its chain, or a PNG. detail: with what the upscaler smoothed away put back
+    (keep_detail). Returns (file, bytes on the GPU)."""
     np, Image = imaging()
     s, p = job.scale, job.pad
     W, H = (job.w + 2 * p) * s, (job.h + 2 * p) * s
@@ -802,6 +843,8 @@ def finish(job, prep, up_rgb, fmt, out_dir):
     else:
         if up_rgb.shape[1] != W or up_rgb.shape[0] != H:
             up_rgb = lanczos_rgb(up_rgb, W, H)
+        if detail:
+            up_rgb = np.clip(keep_detail(up_rgb, prep["rgb"]) + 0.5, 0, 255).astype(np.uint8)
         out = np.empty((job.th, job.tw, 4), np.uint8)
         out[..., :3] = up_rgb[crop]
         if prep.get("alpha") is not None:
@@ -945,7 +988,7 @@ def cmd_upscale(args):
                             raise ModError("the upscaler wrote nothing for %s in %s" % (j.id, dst_dir))
                         with Image.open(os.path.join(dst_dir, found[0])) as im:
                             up = np.asarray(im.convert("RGB"))
-                    path, b = finish(j, preps.pop(j.id), up, args.format, out_dir)
+                    path, b = finish(j, preps.pop(j.id), up, args.format, out_dir, args.keep_detail)
                     made += 1
                     gpu += b
                     if made % 50 == 0:
@@ -996,6 +1039,9 @@ def main(argv=None):
     u.add_argument("--upscaler", default="lanczos",
                    help='lanczos (built in, default), or a command: {in} {out} for one picture, {in_dir} {out_dir} '
                         'for a folder of them, {scale}')
+    u.add_argument("--keep-detail", action="store_true",
+                   help="put back what the upscaler smoothed away of the texture (grain, weave): for a model that "
+                        "leaves a painted look")
     u.add_argument("--normals", choices=("lanczos", "upscaler"), default="lanczos",
                    help="normal maps by Lanczos (default) or by the upscaler, as their normals in RGB")
     u.add_argument("--format", choices=("dds", "png"), default="dds", help="dds (BC1/BC3 with the chain) or png")
@@ -1010,13 +1056,18 @@ def main(argv=None):
     u.add_argument("--batch", type=int, default=48, help="pictures handed to the upscaler at once (default 48)")
     u.add_argument("--force", action="store_true", help="make again pictures the mod has already")
     u.add_argument("--dry-run", action="store_true", help="say what it would make, write nothing")
+    import hdtextures
+    h = sub.add_parser("hd", help="a mod of the game's textures at twice the size, all of it in one go")
+    hdtextures.add_arguments(h)
     a = p.parse_args(argv)
     try:
-        return {"patch": cmd_patch, "textures": cmd_textures, "upscale": cmd_upscale, "extract": cmd_extract}[a.cmd](a)
+        return {"patch": cmd_patch, "textures": cmd_textures, "upscale": cmd_upscale, "extract": cmd_extract,
+                "hd": hdtextures.cmd_hd}[a.cmd](a)
     except (ModError, OSError, gt.TextError) as e:
         print("modtools: %s" % e, file=sys.stderr)
         return 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import modtools   # one module for this and what imports it (hdtextures.py), so one ModError and one Job
+    sys.exit(modtools.main())

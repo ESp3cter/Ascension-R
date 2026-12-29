@@ -413,7 +413,8 @@ KIT_TEXT = {
         "\n"
         "modtools.bat, beside Ascension-R.exe, runs the port's mod tools with that Python: in a command prompt in this\n"
         "folder, modtools extract textures-all writes every texture of your game into textures-all, for a pack of your\n"
-        "own (docs/MODDING.md in the port's repository says what each tool does).\n"
+        "own, and modtools hd makes your game's textures twice as big on your graphics card, a mod for you alone: it says\n"
+        "first what it has to download for that (docs/MODDING.md in the port's repository says what each tool does).\n"
         "\n"
         "\n",
     "@KIT_UPDATE@\n":
@@ -2377,8 +2378,8 @@ KIT_TOOLS = ("ppu_loader.py", "extract_spu_images.py", "wrap_spu_elf.py", "spu_l
              "lift_spu_pic.py", "ppu_lifter.py", "build_spu_workloads.py")
 # What of scripts/ the build reads: this script, its three modules, the routines' writer and the lists of the lift;
 # and the mods' packer, which the game runs with the Kit's Python (port/mods.h).
-KIT_SCRIPTS = ("gowa.py", "bench.py", "frames.py", "gametext.py", "modpack.py", "modtools.py", "spu_to_native.py",
-               "jobmods_extra.json",
+KIT_SCRIPTS = ("gowa.py", "bench.py", "frames.py", "gametext.py", "modpack.py", "modtools.py", "hdtextures.py",
+               "spu_to_native.py", "jobmods_extra.json",
                "ppu_hooks.json", "spu_g6_routines.json", "spu_native_hooks.json", "spu_pic_pieces.json",
                "title_patches.json")
 # What the game itself runs with the Kit's Python while it plays, beside the build: the multiplayer's node
@@ -2389,7 +2390,7 @@ KIT_PLAY = ("scripts/mp_node.py", "scripts/mp_play.py", "scripts/mp_tss.py", "sc
 KIT_PLAY_FOLDERS = ("online/tss",)
 # The mods' packer and tools (port/mods.cpp, packaging/modtools.bat; `gowa.py text` is gametext.py's): not in the
 # Kit's id either. The launcher packs the mods again by itself when one of them changes.
-KIT_MODS = ("scripts/gametext.py", "scripts/modpack.py", "scripts/modtools.py")
+KIT_MODS = ("scripts/gametext.py", "scripts/modpack.py", "scripts/modtools.py", "scripts/hdtextures.py")
 # Never in the Kit, whatever names them: what decrypts.
 KIT_NEVER = {"sdata_decrypt.h", "edat.c", "edat.h", "pkg_extract.py", "extract_jobmods.py", "check_repo.py"}
 KIT_ID = "kit-id.txt"
