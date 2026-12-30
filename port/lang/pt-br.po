@@ -282,7 +282,7 @@ msgstr "Só o ambiente"
 msgid "The game's"
 msgstr "O do jogo"
 
-#: launcher.cpp:209 launcher.cpp:210 launcher.cpp:219 game_menu.cpp:413
+#: launcher.cpp:209 launcher.cpp:210 launcher.cpp:219 game_menu.cpp:419
 msgid "On"
 msgstr "Ligado"
 
@@ -2548,7 +2548,7 @@ msgstr " · outros dados multijogador, sem partidas juntos"
 msgid " · heard of from another node"
 msgstr " · conhecido por outro nó"
 
-#: launcher.cpp:4332 game_menu.cpp:530
+#: launcher.cpp:4332 game_menu.cpp:535
 msgid "and %d more"
 msgstr "e mais %d"
 
@@ -3490,71 +3490,67 @@ msgstr "Não foi possível criar o link"
 msgid "Cannot replace the link"
 msgstr "Não foi possível substituir o link"
 
-#: game_menu.cpp:429
+#: game_menu.cpp:435
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr "As trapaças estão desligadas desde que o jogo ficou on-line para o multijogador. Voltam na próxima inicialização."
 
-#: game_menu.cpp:433
+#: game_menu.cpp:439
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "As mudanças são salvas. F1, Esc ou L3 segurado volta ao jogo."
 
-#: game_menu.cpp:434
+#: game_menu.cpp:440
 msgid "Changes are kept. F1 or Esc goes back to the game."
 msgstr "As mudanças são salvas. F1 ou Esc volta ao jogo."
 
-#: game_menu.cpp:435
+#: game_menu.cpp:441
 msgid "Changes are kept. F1, Esc or L3 + Select goes back to the game."
 msgstr "As mudanças são salvas. F1, Esc ou L3 + Select volta ao jogo."
 
-#: game_menu.cpp:464
+#: game_menu.cpp:470
 msgid "Quick Play, any mode"
 msgstr "Partida rápida, qualquer modo"
 
-#: game_menu.cpp:465
+#: game_menu.cpp:471
 msgid "Teams"
 msgstr "Equipes"
 
-#: game_menu.cpp:465
+#: game_menu.cpp:471
 msgid "Free for all"
 msgstr "Todos contra todos"
 
-#: game_menu.cpp:466
+#: game_menu.cpp:472
 msgid "Capture the flag"
 msgstr "Capture a bandeira"
 
-#: game_menu.cpp:466
+#: game_menu.cpp:472
 msgid "Two against the gods"
 msgstr "Dois contra os deuses"
 
-#: game_menu.cpp:467
+#: game_menu.cpp:473
 msgid "One on one"
 msgstr "Um contra um"
 
-#: game_menu.cpp:467
+#: game_menu.cpp:473
 msgid "Another mode"
 msgstr "Outro modo"
 
-#: game_menu.cpp:471
+#: game_menu.cpp:477
 msgid "%s, %s players"
 msgstr "%s, %s jogadores"
 
-#: game_menu.cpp:523
+#: game_menu.cpp:529
 msgid "Looking for players"
 msgstr "Procurando jogadores"
 
-#: game_menu.cpp:525
+#: game_menu.cpp:531
 msgid "Players online: %d, with you"
 msgstr "Jogadores online: %d, com você"
 
-#: game_menu.cpp:526
+#: game_menu.cpp:532
 msgid "Looking for a match: %d"
 msgstr "Procurando partida: %d"
 
-#: game_menu.cpp:528
-msgid "You"
-msgstr "Você"
-
-#: game_menu.cpp:531
+#: game_menu.cpp:536
 msgid "With other multiplayer data: %d"
 msgstr "Com outros dados multijogador: %d"
 

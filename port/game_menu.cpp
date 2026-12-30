@@ -347,8 +347,9 @@ static int scale(void)
     return (int)vh;
 }
 
-/* To the renderer, with round corners; what is above top is left clear. */
-static void hand_over(Canvas& c, int top)
+/* To the renderer, with round corners; what is above top is left clear. solid: how much of the ground hides the picture,
+ * what is written on it always does. */
+static void hand_over(Canvas& c, int top, float solid)
 {
     GdiFlush();
     const int w = c.w, ow = c.w / FINE, oh = c.h / FINE;
@@ -360,7 +361,12 @@ static void hand_over(Canvas& c, int top)
                 const uint32_t p = c.px[(size_t)(y * FINE + k / FINE) * w + q * FINE + k % FINE];
                 for (int s = 0; s < 3; s++) sum[s] += (p >> (16 - 8 * s)) & 255;
             }
-            const float a = cover(q, y, all, 12.0f * s_u / FINE) * 0.94f, k = a / (FINE * FINE);
+            float ink = 0.0f;       /* how far from the ground's colour: the text and its edges */
+            for (int s = 0; s < 3; s++) {
+                const float d = ((float)sum[s] / (FINE * FINE) - (float)((C_BG >> (16 - 8 * s)) & 255)) / 150.0f;
+                if (d > ink) ink = d < 1.0f ? d : 1.0f;
+            }
+            const float a = cover(q, y, all, 12.0f * s_u / FINE) * (solid + (0.94f - solid) * ink), k = a / (FINE * FINE);
             c.out[(size_t)y * ow + q] = (uint32_t)(a * 255.0f + 0.5f) << 24 | (uint32_t)((float)sum[2] * k) << 16 |
                                         (uint32_t)((float)sum[1] * k) << 8 | (uint32_t)((float)sum[0] * k);
         }
@@ -435,7 +441,7 @@ static void paint(Canvas& c)
                                                  : T("Changes are kept. F1, Esc or L3 + Select goes back to the game.")), { m, U(580), w - m, U(604) }, C_DIM, one);
     LeaveCriticalSection(&s_lock);
 
-    hand_over(c, 0);
+    hand_over(c, 0, 0.94f);
     SelectObject(c.dc, was);
     DeleteObject(ft); DeleteObject(fr); DeleteObject(fb); DeleteObject(fs);
 }
@@ -455,7 +461,7 @@ struct Search {
 struct Online {
     int searching, known, online, looking, other;   /* known: the node's first look is over, or it found somebody */
     int ours, n;                                    /* our search has reached the node; the other players' in who */
-    Search mine, who[4];
+    Search who[4];
 };
 
 /* What a search is for (mp_sam.py KNOWN_MODES), in our words: the game's names for its modes are in its own language. */
@@ -491,7 +497,7 @@ static Online online_of(const char* p)
         } else if (f[0] == "search") {
             Search s = { f[1] == "quick", atoi(f[2].c_str()), atoi(f[3].c_str()), atoi(f[4].c_str()), {} };
             snprintf(s.name, sizeof s.name, "%s", f[5].c_str());
-            if (!s.name[0]) o.ours = 1, o.mine = s;
+            if (!s.name[0]) o.ours = 1;
             else if (o.n++ < 4) o.who[o.n - 1] = s;
         } else if (f[0] == "player") {
             o.known = 1;
@@ -525,10 +531,9 @@ static void paint_online(Canvas& c, const Online& o)
         add(T("Players online: %d, with you"), o.online + 1);
         add(T("Looking for a match: %d"), (o.looking > o.n ? o.looking : o.n) + o.ours);
     }
-    if (o.ours) row_of(T("You"), o.mine);
     for (int i = 0; i < o.n && i < 4; i++) row_of(o.who[i].name, o.who[i]);
     if (o.n > 4) add(T("and %d more"), o.n - 4);
-    if (o.known && o.other) add(T("With other multiplayer data: %d"), o.other);
+    if (o.known && o.other && !o.online) add(T("With other multiplayer data: %d"), o.other);
     HFONT fb = font(15, FW_SEMIBOLD), fr = font(13.5f, FW_NORMAL);
     if (!canvas(c, U(100) & ~(FINE - 1), U(100) & ~(FINE - 1))) { DeleteObject(fb); DeleteObject(fr); return; }   /* a dc to measure with */
     HGDIOBJ was = SelectObject(c.dc, fr);
@@ -547,7 +552,7 @@ static void paint_online(Canvas& c, const Online& o)
         for (int i = 0; i < n; i++)
             text(c, i ? fr : fb, line[i], { m, top + U(9) + i * row, c.w - m / 2, top + U(9) + (i + 1) * row },
                  i ? C_TEXT : C_GOLD, DT_SINGLELINE | DT_VCENTER);
-        hand_over(c, top);
+        hand_over(c, top, 0.5f);
         SelectObject(c.dc, was);
     }
     DeleteObject(fb);

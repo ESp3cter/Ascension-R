@@ -282,7 +282,7 @@ msgstr "Nur Umgebung"
 msgid "The game's"
 msgstr "Wie im Spiel"
 
-#: launcher.cpp:209 launcher.cpp:210 launcher.cpp:219 game_menu.cpp:413
+#: launcher.cpp:209 launcher.cpp:210 launcher.cpp:219 game_menu.cpp:419
 msgid "On"
 msgstr "An"
 
@@ -2548,7 +2548,7 @@ msgstr " · andere Mehrspielerdaten, kein gemeinsames Match"
 msgid " · heard of from another node"
 msgstr " · von einem anderen Knoten gemeldet"
 
-#: launcher.cpp:4332 game_menu.cpp:530
+#: launcher.cpp:4332 game_menu.cpp:535
 msgid "and %d more"
 msgstr "und %d weitere"
 
@@ -3490,71 +3490,67 @@ msgstr "Link kann nicht erstellt werden"
 msgid "Cannot replace the link"
 msgstr "Link kann nicht ersetzt werden"
 
-#: game_menu.cpp:429
+#: game_menu.cpp:435
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr "Cheats sind aus, seit das Spiel für den Mehrspielermodus online ging. Beim nächsten Start sind sie wieder da."
 
-#: game_menu.cpp:433
+#: game_menu.cpp:439
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "Änderungen werden gespeichert. F1, Esc oder L3 gedrückt halten führt zurück ins Spiel."
 
-#: game_menu.cpp:434
+#: game_menu.cpp:440
 msgid "Changes are kept. F1 or Esc goes back to the game."
 msgstr "Änderungen werden gespeichert. F1 oder Esc führt zurück ins Spiel."
 
-#: game_menu.cpp:435
+#: game_menu.cpp:441
 msgid "Changes are kept. F1, Esc or L3 + Select goes back to the game."
 msgstr "Änderungen werden gespeichert. F1, Esc oder L3 + Select führt zurück ins Spiel."
 
-#: game_menu.cpp:464
+#: game_menu.cpp:470
 msgid "Quick Play, any mode"
 msgstr "Schnelles Spiel, jeder Modus"
 
-#: game_menu.cpp:465
+#: game_menu.cpp:471
 msgid "Teams"
 msgstr "Teams"
 
-#: game_menu.cpp:465
+#: game_menu.cpp:471
 msgid "Free for all"
 msgstr "Jeder gegen jeden"
 
-#: game_menu.cpp:466
+#: game_menu.cpp:472
 msgid "Capture the flag"
 msgstr "Flaggenraub"
 
-#: game_menu.cpp:466
+#: game_menu.cpp:472
 msgid "Two against the gods"
 msgstr "Zu zweit gegen die Götter"
 
-#: game_menu.cpp:467
+#: game_menu.cpp:473
 msgid "One on one"
 msgstr "Eins gegen eins"
 
-#: game_menu.cpp:467
+#: game_menu.cpp:473
 msgid "Another mode"
 msgstr "Anderer Modus"
 
-#: game_menu.cpp:471
+#: game_menu.cpp:477
 msgid "%s, %s players"
 msgstr "%s, %s Spieler"
 
-#: game_menu.cpp:523
+#: game_menu.cpp:529
 msgid "Looking for players"
 msgstr "Suche nach Spielern"
 
-#: game_menu.cpp:525
+#: game_menu.cpp:531
 msgid "Players online: %d, with you"
 msgstr "Spieler online: %d, mit dir"
 
-#: game_menu.cpp:526
+#: game_menu.cpp:532
 msgid "Looking for a match: %d"
 msgstr "Suchen ein Match: %d"
 
-#: game_menu.cpp:528
-msgid "You"
-msgstr "Du"
-
-#: game_menu.cpp:531
+#: game_menu.cpp:536
 msgid "With other multiplayer data: %d"
 msgstr "Mit anderen Mehrspielerdaten: %d"
 

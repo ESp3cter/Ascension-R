@@ -282,7 +282,7 @@ msgstr "Hanya lingkungan"
 msgid "The game's"
 msgstr "Asli game"
 
-#: launcher.cpp:209 launcher.cpp:210 launcher.cpp:219 game_menu.cpp:413
+#: launcher.cpp:209 launcher.cpp:210 launcher.cpp:219 game_menu.cpp:419
 msgid "On"
 msgstr "Aktif"
 
@@ -2548,7 +2548,7 @@ msgstr " · data multiplayer lain, tidak bisa satu pertandingan"
 msgid " · heard of from another node"
 msgstr " · diketahui dari node lain"
 
-#: launcher.cpp:4332 game_menu.cpp:530
+#: launcher.cpp:4332 game_menu.cpp:535
 msgid "and %d more"
 msgstr "dan %d lainnya"
 
@@ -3490,71 +3490,67 @@ msgstr "Tidak bisa membuat tautan"
 msgid "Cannot replace the link"
 msgstr "Tidak bisa mengganti tautan"
 
-#: game_menu.cpp:429
+#: game_menu.cpp:435
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr "Cheat mati sejak game masuk multiplayer online. Cheat aktif lagi saat game dijalankan berikutnya."
 
-#: game_menu.cpp:433
+#: game_menu.cpp:439
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "Perubahan disimpan. F1, Esc, atau tahan L3 untuk kembali ke game."
 
-#: game_menu.cpp:434
+#: game_menu.cpp:440
 msgid "Changes are kept. F1 or Esc goes back to the game."
 msgstr "Perubahan disimpan. F1 atau Esc untuk kembali ke game."
 
-#: game_menu.cpp:435
+#: game_menu.cpp:441
 msgid "Changes are kept. F1, Esc or L3 + Select goes back to the game."
 msgstr "Perubahan disimpan. F1, Esc, atau L3 + Select untuk kembali ke game."
 
-#: game_menu.cpp:464
+#: game_menu.cpp:470
 msgid "Quick Play, any mode"
 msgstr "Quick Play, mode apa saja"
 
-#: game_menu.cpp:465
+#: game_menu.cpp:471
 msgid "Teams"
 msgstr "Tim"
 
-#: game_menu.cpp:465
+#: game_menu.cpp:471
 msgid "Free for all"
 msgstr "Semua lawan semua"
 
-#: game_menu.cpp:466
+#: game_menu.cpp:472
 msgid "Capture the flag"
 msgstr "Rebut bendera"
 
-#: game_menu.cpp:466
+#: game_menu.cpp:472
 msgid "Two against the gods"
 msgstr "Dua orang melawan para dewa"
 
-#: game_menu.cpp:467
+#: game_menu.cpp:473
 msgid "One on one"
 msgstr "Satu lawan satu"
 
-#: game_menu.cpp:467
+#: game_menu.cpp:473
 msgid "Another mode"
 msgstr "Mode lain"
 
-#: game_menu.cpp:471
+#: game_menu.cpp:477
 msgid "%s, %s players"
 msgstr "%s, %s pemain"
 
-#: game_menu.cpp:523
+#: game_menu.cpp:529
 msgid "Looking for players"
 msgstr "Mencari pemain"
 
-#: game_menu.cpp:525
+#: game_menu.cpp:531
 msgid "Players online: %d, with you"
 msgstr "Pemain online: %d, termasuk Anda"
 
-#: game_menu.cpp:526
+#: game_menu.cpp:532
 msgid "Looking for a match: %d"
 msgstr "Mencari pertandingan: %d"
 
-#: game_menu.cpp:528
-msgid "You"
-msgstr "Anda"
-
-#: game_menu.cpp:531
+#: game_menu.cpp:536
 msgid "With other multiplayer data: %d"
 msgstr "Dengan data multiplayer lain: %d"
 

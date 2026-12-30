@@ -282,7 +282,7 @@ msgstr "仅环境"
 msgid "The game's"
 msgstr "原版"
 
-#: launcher.cpp:209 launcher.cpp:210 launcher.cpp:219 game_menu.cpp:413
+#: launcher.cpp:209 launcher.cpp:210 launcher.cpp:219 game_menu.cpp:419
 msgid "On"
 msgstr "开"
 
@@ -2548,7 +2548,7 @@ msgstr " · 多人游戏数据不同，无法同场游戏"
 msgid " · heard of from another node"
 msgstr " · 从其他节点得知"
 
-#: launcher.cpp:4332 game_menu.cpp:530
+#: launcher.cpp:4332 game_menu.cpp:535
 msgid "and %d more"
 msgstr "还有 %d 人"
 
@@ -3490,71 +3490,67 @@ msgstr "无法创建链接"
 msgid "Cannot replace the link"
 msgstr "无法替换链接"
 
-#: game_menu.cpp:429
+#: game_menu.cpp:435
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr "游戏已联机进行多人游戏，作弊已关闭。下次启动时恢复。"
 
-#: game_menu.cpp:433
+#: game_menu.cpp:439
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "更改会保存。按 F1、Esc 或按住 L3 返回游戏。"
 
-#: game_menu.cpp:434
+#: game_menu.cpp:440
 msgid "Changes are kept. F1 or Esc goes back to the game."
 msgstr "更改会保存。按 F1 或 Esc 返回游戏。"
 
-#: game_menu.cpp:435
+#: game_menu.cpp:441
 msgid "Changes are kept. F1, Esc or L3 + Select goes back to the game."
 msgstr "更改会保存。按 F1、Esc 或 L3 + Select 返回游戏。"
 
-#: game_menu.cpp:464
+#: game_menu.cpp:470
 msgid "Quick Play, any mode"
 msgstr "快速游戏，任意模式"
 
-#: game_menu.cpp:465
+#: game_menu.cpp:471
 msgid "Teams"
 msgstr "团队"
 
-#: game_menu.cpp:465
+#: game_menu.cpp:471
 msgid "Free for all"
 msgstr "自由混战"
 
-#: game_menu.cpp:466
+#: game_menu.cpp:472
 msgid "Capture the flag"
 msgstr "夺旗"
 
-#: game_menu.cpp:466
+#: game_menu.cpp:472
 msgid "Two against the gods"
 msgstr "双人对抗众神"
 
-#: game_menu.cpp:467
+#: game_menu.cpp:473
 msgid "One on one"
 msgstr "一对一"
 
-#: game_menu.cpp:467
+#: game_menu.cpp:473
 msgid "Another mode"
 msgstr "其他模式"
 
-#: game_menu.cpp:471
+#: game_menu.cpp:477
 msgid "%s, %s players"
 msgstr "%s，%s 名玩家"
 
-#: game_menu.cpp:523
+#: game_menu.cpp:529
 msgid "Looking for players"
 msgstr "正在寻找玩家"
 
-#: game_menu.cpp:525
+#: game_menu.cpp:531
 msgid "Players online: %d, with you"
 msgstr "在线玩家：%d（包括你）"
 
-#: game_menu.cpp:526
+#: game_menu.cpp:532
 msgid "Looking for a match: %d"
 msgstr "正在寻找比赛：%d"
 
-#: game_menu.cpp:528
-msgid "You"
-msgstr "你"
-
-#: game_menu.cpp:531
+#: game_menu.cpp:536
 msgid "With other multiplayer data: %d"
 msgstr "多人游戏数据不同：%d"
 

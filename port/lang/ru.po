@@ -282,7 +282,7 @@ msgstr "Только окружение"
 msgid "The game's"
 msgstr "Как в игре"
 
-#: launcher.cpp:209 launcher.cpp:210 launcher.cpp:219 game_menu.cpp:413
+#: launcher.cpp:209 launcher.cpp:210 launcher.cpp:219 game_menu.cpp:419
 msgid "On"
 msgstr "Вкл."
 
@@ -2548,7 +2548,7 @@ msgstr " · другие данные мультиплеера, общий ма�
 msgid " · heard of from another node"
 msgstr " · известен от другого узла"
 
-#: launcher.cpp:4332 game_menu.cpp:530
+#: launcher.cpp:4332 game_menu.cpp:535
 msgid "and %d more"
 msgstr "и ещё %d"
 
@@ -3490,71 +3490,67 @@ msgstr "Не удаётся создать ссылку"
 msgid "Cannot replace the link"
 msgstr "Не удаётся заменить ссылку"
 
-#: game_menu.cpp:429
+#: game_menu.cpp:435
 msgid "Cheats are off since the game went online for multiplayer. They come back at the next start."
 msgstr "Читы выключены, так как игра вышла в сеть для мультиплеера. Они вернутся при следующем запуске."
 
-#: game_menu.cpp:433
+#: game_menu.cpp:439
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "Изменения сохраняются. F1, Esc или удержание L3 — назад в игру."
 
-#: game_menu.cpp:434
+#: game_menu.cpp:440
 msgid "Changes are kept. F1 or Esc goes back to the game."
 msgstr "Изменения сохраняются. F1 или Esc — назад в игру."
 
-#: game_menu.cpp:435
+#: game_menu.cpp:441
 msgid "Changes are kept. F1, Esc or L3 + Select goes back to the game."
 msgstr "Изменения сохраняются. F1, Esc или L3 + Select — назад в игру."
 
-#: game_menu.cpp:464
+#: game_menu.cpp:470
 msgid "Quick Play, any mode"
 msgstr "Быстрая игра, любой режим"
 
-#: game_menu.cpp:465
+#: game_menu.cpp:471
 msgid "Teams"
 msgstr "Команды"
 
-#: game_menu.cpp:465
+#: game_menu.cpp:471
 msgid "Free for all"
 msgstr "Каждый сам за себя"
 
-#: game_menu.cpp:466
+#: game_menu.cpp:472
 msgid "Capture the flag"
 msgstr "Захват флага"
 
-#: game_menu.cpp:466
+#: game_menu.cpp:472
 msgid "Two against the gods"
 msgstr "Вдвоём против богов"
 
-#: game_menu.cpp:467
+#: game_menu.cpp:473
 msgid "One on one"
 msgstr "Один на один"
 
-#: game_menu.cpp:467
+#: game_menu.cpp:473
 msgid "Another mode"
 msgstr "Другой режим"
 
-#: game_menu.cpp:471
+#: game_menu.cpp:477
 msgid "%s, %s players"
 msgstr "%s, игроков: %s"
 
-#: game_menu.cpp:523
+#: game_menu.cpp:529
 msgid "Looking for players"
 msgstr "Поиск игроков"
 
-#: game_menu.cpp:525
+#: game_menu.cpp:531
 msgid "Players online: %d, with you"
 msgstr "Игроков в сети: %d, включая вас"
 
-#: game_menu.cpp:526
+#: game_menu.cpp:532
 msgid "Looking for a match: %d"
 msgstr "Ищут матч: %d"
 
-#: game_menu.cpp:528
-msgid "You"
-msgstr "Вы"
-
-#: game_menu.cpp:531
+#: game_menu.cpp:536
 msgid "With other multiplayer data: %d"
 msgstr "С другими данными мультиплеера: %d"
 
