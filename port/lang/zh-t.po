@@ -118,7 +118,7 @@ msgstr "完整：最多兩秒"
 msgid "Short"
 msgstr "短"
 
-#: launcher.cpp:157 launcher.cpp:3763
+#: launcher.cpp:157 launcher.cpp:3785
 msgid "Full"
 msgstr "完整"
 
@@ -290,7 +290,7 @@ msgstr "高品質"
 msgid "High"
 msgstr "高"
 
-#: launcher.cpp:207 launcher.cpp:6008
+#: launcher.cpp:207 launcher.cpp:6051
 msgid "ANR FG (beta)"
 msgstr "ANR FG（測試版）"
 
@@ -735,7 +735,7 @@ msgstr "對比"
 msgid "Lit surfaces and highlights stand out more; deep shadows keep their detail, black and white kept."
 msgstr "受光表面與亮部更加突出；深色陰影保留細節，黑色與白色維持不變。"
 
-#: launcher.cpp:344 launcher.cpp:5437
+#: launcher.cpp:344 launcher.cpp:5480
 msgid "Frame generation"
 msgstr "幀生成"
 
@@ -1355,7 +1355,7 @@ msgid "An antivirus may be holding it back"
 msgstr "可能遭防毒軟體攔截"
 
 #. toast_bad
-#: launcher.cpp:1077 launcher.cpp:6264
+#: launcher.cpp:1077 launcher.cpp:6307
 msgid "No Kit folder to build the game's code with"
 msgstr "沒有可用來建置遊戲程式碼的 Kit 資料夾"
 
@@ -1488,7 +1488,7 @@ msgid "its folder could not be put in place"
 msgstr "無法將其資料夾放到定位"
 
 #. snprintf
-#: launcher.cpp:1486 launcher.cpp:5944
+#: launcher.cpp:1486 launcher.cpp:5987
 msgid "graphics.anr_dll is not a path"
 msgstr "graphics.anr_dll 不是路徑"
 
@@ -1501,7 +1501,7 @@ msgid "its DLL is not signed by Apex Compute, Inc., so it was taken out again"
 msgstr "其 DLL 並非由 Apex Compute, Inc. 簽署，因此已再次移除"
 
 #. toast
-#: launcher.cpp:1565 launcher.cpp:1614 launcher.cpp:4668 launcher.cpp:4914
+#: launcher.cpp:1565 launcher.cpp:1614 launcher.cpp:4693 launcher.cpp:4957
 msgid "Wait for the update to finish, or stop it first"
 msgstr "請等待更新完成，或先停止更新"
 
@@ -1660,7 +1660,7 @@ msgid "Update failed: %s"
 msgstr "更新失敗：%s"
 
 #. snprintf
-#: launcher.cpp:2930 launcher.cpp:7055
+#: launcher.cpp:2930 launcher.cpp:7099
 msgid "unknown error"
 msgstr "未知錯誤"
 
@@ -1678,12 +1678,12 @@ msgid "Built %ls"
 msgstr "建置於 %ls"
 
 #. side_link
-#: launcher.cpp:3001 launcher.cpp:5364 launcher.cpp:5374 launcher.cpp:5397
+#: launcher.cpp:3001 launcher.cpp:5407 launcher.cpp:5417 launcher.cpp:5440
 msgid "Report a problem"
 msgstr "回報問題"
 
 #. side_link
-#: launcher.cpp:3002 launcher.cpp:4839
+#: launcher.cpp:3002 launcher.cpp:4864
 msgid "Clear shaders"
 msgstr "清除著色器"
 
@@ -1813,7 +1813,7 @@ msgid "Not version 1.12 (System tab)"
 msgstr "不是 1.12 版（「系統」分頁）"
 
 #. check_line, toast_bad
-#: launcher.cpp:3204 launcher.cpp:4794
+#: launcher.cpp:3204 launcher.cpp:4819
 msgid "Game not found"
 msgstr "找不到遊戲"
 
@@ -2105,1296 +2105,1332 @@ msgid "Save files"
 msgstr "存檔檔案"
 
 #. text
-#: launcher.cpp:3491 launcher.cpp:4429
+#: launcher.cpp:3491 launcher.cpp:4454
 msgid "(none)"
 msgstr "（無）"
 
-#: launcher.cpp:3590
+#. text
+#: launcher.cpp:3506
+msgid "Game cache"
+msgstr "遊戲快取"
+
+#. w_button
+#: launcher.cpp:3507
+msgid "Clear"
+msgstr "清除"
+
+#: launcher.cpp:3510
+msgid "%.1f GB of the disc's files. Clear it if the sound is gone or a loading screen never ends."
+msgstr "光碟檔案的快取，%.1f GB。如果沒有聲音或載入畫面一直不結束，請清除它。"
+
+#: launcher.cpp:3512
+msgid "Empty: the game fills it as you play."
+msgstr "空：遊戲會在你遊玩時填入。"
+
+#: launcher.cpp:3612
 msgid "Won %ls"
 msgstr "獲得於 %ls"
 
-#: launcher.cpp:3591
+#: launcher.cpp:3613
 msgid "Won"
 msgstr "已獲得"
 
 #. text
-#: launcher.cpp:3600
+#: launcher.cpp:3622
 msgid "The trophies come from the game's own files: once the game is found (System tab), they show here."
 msgstr "獎盃資料取自遊戲本身的檔案：找到遊戲後（「系統」分頁），就會顯示在這裡。"
 
-#: launcher.cpp:3604
+#: launcher.cpp:3626
 msgid "Platinum"
 msgstr "白金"
 
-#: launcher.cpp:3604
+#: launcher.cpp:3626
 msgid "Gold"
 msgstr "金"
 
-#: launcher.cpp:3604
+#: launcher.cpp:3626
 msgid "Silver"
 msgstr "銀"
 
-#: launcher.cpp:3604
+#: launcher.cpp:3626
 msgid "Bronze"
 msgstr "銅"
 
-#: launcher.cpp:3618
+#: launcher.cpp:3640
 msgid "%d of %d won  ·  %d%%"
 msgstr "已獲得 %d / %d  ·  %d%%"
 
 #. text
-#: launcher.cpp:3646
+#: launcher.cpp:3668
 msgid "Hidden trophy"
 msgstr "隱藏獎盃"
 
 #. text
-#: launcher.cpp:3647
+#: launcher.cpp:3669
 msgid "What it is for shows once it is won."
 msgstr "獲得後才會顯示獲得條件。"
 
 #. text
-#: launcher.cpp:3648
+#: launcher.cpp:3670
 msgid "Won in the multiplayer, which this port does not have. The platinum does without it."
 msgstr "需在多人模式中獲得，而本移植版沒有該模式。白金獎盃不需要它。"
 
-#: launcher.cpp:3654
+#: launcher.cpp:3676
 msgid "Not in this port"
 msgstr "本移植版無此項"
 
-#: launcher.cpp:3654
+#: launcher.cpp:3676
 msgid "Not won yet"
 msgstr "尚未獲得"
 
 #. w_label
-#: launcher.cpp:3676 launcher.cpp:3762 launcher.cpp:6096 launcher.cpp:6124
+#: launcher.cpp:3698 launcher.cpp:3784 launcher.cpp:6139 launcher.cpp:6167
 msgid "HD textures"
 msgstr "高畫質紋理"
 
-#: launcher.cpp:3736
+#: launcher.cpp:3758
 msgid "about %d minutes"
 msgstr "約 %d 分鐘"
 
-#: launcher.cpp:3736
+#: launcher.cpp:3758
 msgid "about %.1f hours"
 msgstr "約 %.1f 小時"
 
-#: launcher.cpp:3748
+#: launcher.cpp:3770
 msgid "The game's own textures, made twice as big by your graphics card, as a mod for you alone. Clearest at 1440p and up, on what the camera sees close: cloth, leather, metal, the ground."
 msgstr "由你的顯示卡把遊戲本身的紋理放大一倍，做成僅供你自己使用的模組。在 1440p 以上、鏡頭靠近的地方最明顯：布料、皮革、金屬、地面。"
 
-#: launcher.cpp:3763
+#: launcher.cpp:3785
 msgid "Quick"
 msgstr "快速"
 
-#: launcher.cpp:3764
+#: launcher.cpp:3786
 msgid "Kratos, his weapons and chains"
 msgstr "Kratos、他的武器和鎖鏈"
 
-#: launcher.cpp:3765
+#: launcher.cpp:3787
 msgid "Every texture up to 512 a side: mostly the levels' small things, little to see in play"
 msgstr "邊長不超過 512 的所有紋理：大多是關卡中的小物件，遊玩時變化不大"
 
-#: launcher.cpp:3766
+#: launcher.cpp:3788
 msgid "Every texture up to 1024 a side"
 msgstr "邊長不超過 1024 的所有紋理"
 
 #. text
-#: launcher.cpp:3780
+#: launcher.cpp:3802
 msgid "Play, or closing this window, stops it: it goes on from there next time."
 msgstr "開始遊戲或關閉此視窗會使其停止：下次從停止處繼續。"
 
-#: launcher.cpp:3790
+#: launcher.cpp:3812
 msgid "Set up…"
 msgstr "準備…"
 
-#: launcher.cpp:3790
+#: launcher.cpp:3812
 msgid "Go on"
 msgstr "繼續"
 
-#: launcher.cpp:3790
+#: launcher.cpp:3812
 msgid "Make"
 msgstr "製作"
 
 #. w_button
-#: launcher.cpp:3792
+#: launcher.cpp:3814
 msgid "Delete…"
 msgstr "刪除…"
 
 #. toast_bad
-#: launcher.cpp:3795 launcher.cpp:5240
+#: launcher.cpp:3817 launcher.cpp:5283
 msgid "The HD textures could not be made"
 msgstr "無法製作高畫質紋理"
 
-#: launcher.cpp:3796
+#: launcher.cpp:3818
 msgid "Made: it is in the list below"
 msgstr "已製作：在下方清單中"
 
-#: launcher.cpp:3797
+#: launcher.cpp:3819
 msgid "Needs a download of %d MB first, once"
 msgstr "需要先下載 %d MB，僅一次"
 
-#: launcher.cpp:3799
+#: launcher.cpp:3821
 msgid "Partly made: it goes on where it stopped"
 msgstr "已製作一部分：從停止處繼續"
 
-#: launcher.cpp:3800
+#: launcher.cpp:3822
 msgid "Takes %ls on this PC, and %.1f GB of disk"
 msgstr "在這台電腦上需要%ls，佔用 %.1f GB 磁碟空間"
 
 #. text
-#: launcher.cpp:3807
+#: launcher.cpp:3829
 msgid "This graphics card's memory may be too small for it: a smaller choice is safer."
 msgstr "這張顯示卡的記憶體可能不夠：選擇較小的一項較穩妥。"
 
 #. toast_bad
-#: launcher.cpp:3873
+#: launcher.cpp:3895
 msgid "The mods folder could not be made"
 msgstr "無法建立模組資料夾"
 
 #. text
-#: launcher.cpp:3920
+#: launcher.cpp:3942
 msgid "Mods folder"
 msgstr "模組資料夾"
 
 #. w_button
-#: launcher.cpp:3922
+#: launcher.cpp:3944
 msgid "Open folder…"
 msgstr "開啟資料夾…"
 
 #. text
-#: launcher.cpp:3930
+#: launcher.cpp:3952
 msgid "No mods yet. Put a mod's folder or its .zip into the mods folder: it shows here, switched on."
 msgstr "尚無模組。將模組的資料夾或其 .zip 放入模組資料夾：它就會出現在這裡，並且已開啟。"
 
-#: launcher.cpp:3946
+#: launcher.cpp:3968
 msgid "by "
 msgstr "作者 "
 
-#: launcher.cpp:3946
+#: launcher.cpp:3968
 msgid "  ·  by "
 msgstr "  ·  作者 "
 
-#: launcher.cpp:3962
+#: launcher.cpp:3984
 msgid "Not read: %ls"
 msgstr "未讀取：%ls"
 
-#: launcher.cpp:3965
+#: launcher.cpp:3987
 msgid "%d file"
 msgstr "%d 個檔案"
 
-#: launcher.cpp:3965
+#: launcher.cpp:3987
 msgid "%d files"
 msgstr "%d 個檔案"
 
-#: launcher.cpp:3969
+#: launcher.cpp:3991
 msgid "%d of them from %ls, above"
 msgstr "其中 %d 個改用上方的 %ls"
 
-#: launcher.cpp:3980
+#: launcher.cpp:4002
 msgid "archive: %d file"
 msgstr "archive：%d 個檔案"
 
-#: launcher.cpp:3980
+#: launcher.cpp:4002
 msgid "archive: %d files"
 msgstr "archive：%d 個檔案"
 
-#: launcher.cpp:3983
+#: launcher.cpp:4005
 msgid "text: %d file"
 msgstr "text：%d 個檔案"
 
-#: launcher.cpp:3983
+#: launcher.cpp:4005
 msgid "text: %d files"
 msgstr "text：%d 個檔案"
 
-#: launcher.cpp:3984
+#: launcher.cpp:4006
 msgid ", packed when the game starts"
 msgstr "，遊戲啟動時打包"
 
-#: launcher.cpp:3988
+#: launcher.cpp:4010
 msgid "textures: %d picture"
 msgstr "textures：%d 張圖片"
 
-#: launcher.cpp:3988
+#: launcher.cpp:4010
 msgid "textures: %d pictures"
 msgstr "textures：%d 張圖片"
 
-#: launcher.cpp:3989
+#: launcher.cpp:4011
 msgid ", %d more by aliases.txt"
 msgstr "，另有 %d 張來自 aliases.txt"
 
-#: launcher.cpp:3991
+#: launcher.cpp:4013
 msgid "not read by this build yet:"
 msgstr "此版本尚不支援讀取："
 
-#: launcher.cpp:4012
+#: launcher.cpp:4034
 msgid "At the last start the mods' archive and text were not packed: %ls"
 msgstr "上次啟動時，模組的 archive 與 text 未能打包：%ls"
 
 #. text
-#: launcher.cpp:4018
+#: launcher.cpp:4040
 msgid "The first one in the list wins where two mods have the same file. Mods are files alone: the game's folder is never changed."
 msgstr "兩個模組有相同檔案時，以清單中較前面的為準。模組只是檔案：絕不會改動遊戲資料夾。"
 
 #. text
-#: launcher.cpp:4020
+#: launcher.cpp:4042
 msgid "Use mods is off: the game starts without any of them."
 msgstr "「使用模組」已關閉：遊戲啟動時不會載入任何模組。"
 
-#: launcher.cpp:4041
+#: launcher.cpp:4063
 msgid "other players can reach it"
 msgstr "其他玩家可以連到它"
 
-#: launcher.cpp:4042
+#: launcher.cpp:4064
 msgid "others reach it once introduced"
 msgstr "經介紹後其他玩家即可連到它"
 
-#: launcher.cpp:4043
+#: launcher.cpp:4065
 msgid "others reach it only through another node"
 msgstr "其他玩家只能透過其他節點連到它"
 
-#: launcher.cpp:4044
+#: launcher.cpp:4066
 msgid "how others reach it is not known yet"
 msgstr "尚不清楚其他玩家如何連到它"
 
-#: launcher.cpp:4045
+#: launcher.cpp:4067
 msgid "Your node is on: %ls."
 msgstr "你的節點已開啟：%ls。"
 
-#: launcher.cpp:4046
+#: launcher.cpp:4068
 msgid "Your node is starting…"
 msgstr "你的節點正在啟動…"
 
-#: launcher.cpp:4047
+#: launcher.cpp:4069
 msgid "Your node did not start: %ls"
 msgstr "你的節點未能啟動：%ls"
 
-#: launcher.cpp:4048
+#: launcher.cpp:4070
 msgid "Your node starts once your online ID is set."
 msgstr "設定線上 ID 後，你的節點就會啟動。"
 
-#: launcher.cpp:4052
+#: launcher.cpp:4074
 msgid "Another player online has the same online ID as you. The game tells players apart by it, so the two of you never meet in a match: change yours."
 msgstr "另一位在線玩家的線上 ID 與你相同。遊戲靠它區分玩家，所以你們兩人永遠不會進入同一場對戰：請更改你的 ID。"
 
-#: launcher.cpp:4059
+#: launcher.cpp:4081
 msgid "Your community node is on. Players on it: %d. Pairs that play through it now: %d."
 msgstr "你的社群節點已啟用。節點上的玩家：%d。目前經由它進行遊戲的玩家對數：%d。"
 
-#: launcher.cpp:4062
+#: launcher.cpp:4084
 msgid "Your PC is not a community node yet: nothing from the internet reaches it. Allow Python in Windows' firewall, and forward UDP port %d on your router to this PC. It is checked again every few minutes."
 msgstr "你的電腦尚未成為社群節點：網際網路無法連到它。請在 Windows 防火牆中允許 Python，並在路由器上將 UDP 連接埠 %d 轉送到這台電腦。每隔幾分鐘會重新檢測。"
 
-#: launcher.cpp:4066
+#: launcher.cpp:4088
 msgid "Your PC cannot be a community node on this connection: another router, or the address your provider shares between its customers (CGNAT), is in front of your router, and lets nothing in."
 msgstr "在目前的網路下，你的電腦無法成為社群節點：你的路由器前面還有另一台路由器，或電信業者讓多個用戶共用的位址（CGNAT），外部連線無法進入。"
 
-#: launcher.cpp:4069
+#: launcher.cpp:4091
 msgid "Your PC is not a community node: another program uses UDP port %d."
 msgstr "你的電腦不是社群節點：UDP 連接埠 %d 已被其他程式佔用。"
 
-#: launcher.cpp:4071
+#: launcher.cpp:4093
 msgid "Your PC is not a community node yet: no server answered the check whether the internet reaches it. It is tried again every few minutes."
 msgstr "你的電腦尚未成為社群節點：沒有伺服器回應連線檢測。每隔幾分鐘會重試。"
 
-#: launcher.cpp:4073
+#: launcher.cpp:4095
 msgid "Your community node: checking whether the internet reaches it…"
 msgstr "你的社群節點：正在檢測網際網路能否連到它…"
 
-#: launcher.cpp:4077
+#: launcher.cpp:4099
 msgid "Auto finds the other players through the BitTorrent DHT and on this PC's network: anyone who looks for Ascension-R players there can see this PC's address while this window or the game is open on Auto. Windows may ask to let Python through: allow it."
 msgstr "「自動」會透過 BitTorrent DHT 與這台電腦所在的網路尋找其他玩家：當此視窗或遊戲以「自動」開啟時，任何在那裡搜尋 Ascension-R 玩家的人都能看到這台電腦的位址。Windows 可能會詢問是否允許 Python 通過：請允許。"
 
-#: launcher.cpp:4087
+#: launcher.cpp:4109
 msgid "Players on this PC's network join at %ls. From the internet: forward TCP 10070 and 10012 and TCP and UDP 36101 to this PC on its router and give them its internet address, or have everyone join one virtual network (Tailscale, ZeroTier, Radmin VPN) and give its address. Windows may ask to let Python through: allow it."
 msgstr "與這台電腦同一網路的玩家可透過 %ls 加入。從網際網路加入：在路由器上將 TCP 10070 與 10012，以及 TCP 與 UDP 36101 轉送到這台電腦，並把它的網際網路位址告訴他們；或讓所有人加入同一個虛擬網路（Tailscale、ZeroTier、Radmin VPN），並告知它在該網路中的位址。Windows 可能會詢問是否允許 Python 通過：請允許。"
 
-#: launcher.cpp:4090
+#: launcher.cpp:4112
 msgid "this PC's address"
 msgstr "這台電腦的位址"
 
-#: launcher.cpp:4094
+#: launcher.cpp:4116
 msgid "The players you play with see your PC's address. Nothing goes to Sony's servers."
 msgstr "一起遊玩的玩家會看到你電腦的位址。不會傳送任何資料到 Sony 的伺服器。"
 
-#: launcher.cpp:4099
+#: launcher.cpp:4121
 msgid "Your PC keeps in touch with every node here, and players who cannot reach each other go through the quickest by itself. Each name is the one its owner gave it."
 msgstr "你的電腦與這裡的每個節點保持聯繫，無法直接互相連線的玩家會自動經由最快的節點連線。每個名稱均由節點擁有者填寫。"
 
-#: launcher.cpp:4122
+#: launcher.cpp:4144
 msgid "COMMUNITY NODES: %d"
 msgstr "社群節點：%d"
 
 #. text
-#: launcher.cpp:4126
+#: launcher.cpp:4148
 msgid "None found yet. Players who reach each other themselves need none."
 msgstr "尚未找到。能直接互相連線的玩家不需要它。"
 
-#: launcher.cpp:4132
+#: launcher.cpp:4154
 msgid "Node without a name"
 msgstr "未命名節點"
 
-#: launcher.cpp:4133
+#: launcher.cpp:4155
 msgid "%d ms · "
 msgstr "%d 毫秒 · "
 
-#: launcher.cpp:4134
+#: launcher.cpp:4156
 msgid "players: %d"
 msgstr "玩家：%d"
 
-#: launcher.cpp:4135
+#: launcher.cpp:4157
 msgid " · in use"
 msgstr " · 使用中"
 
-#: launcher.cpp:4140
+#: launcher.cpp:4162
 msgid "and %d more nodes"
 msgstr "另有 %d 個節點"
 
-#: launcher.cpp:4164
+#: launcher.cpp:4186
 msgid "ONLINE NOW: %d"
 msgstr "目前在線：%d"
 
 #. text
-#: launcher.cpp:4168
+#: launcher.cpp:4190
 msgid "No other player yet. Players show up here while their launcher or game runs on Auto."
 msgstr "目前還沒有其他玩家。玩家的啟動器或遊戲以「自動」執行時，就會顯示在這裡。"
 
-#: launcher.cpp:4179
+#: launcher.cpp:4201
 msgid " · through %ls"
 msgstr " · 經由 %ls"
 
-#: launcher.cpp:4179
+#: launcher.cpp:4201
 msgid " · through another node"
 msgstr " · 經由其他節點"
 
-#: launcher.cpp:4181
+#: launcher.cpp:4203
 msgid " · another region's game, no match together"
 msgstr " · 其他地區版本，無法同場遊戲"
 
-#: launcher.cpp:4182
+#: launcher.cpp:4204
 msgid " · heard of from another node"
 msgstr " · 從其他節點得知"
 
-#: launcher.cpp:4187
+#: launcher.cpp:4209
 msgid "and %d more"
 msgstr "另有 %d 位"
 
-#: launcher.cpp:4213
+#: launcher.cpp:4235
 msgid "Which key or mouse button plays each PS3 button."
 msgstr "每個 PS3 按鈕由哪個按鍵或滑鼠按鈕操作。"
 
 #. w_label
-#: launcher.cpp:4263
+#: launcher.cpp:4288
 msgid "Keyboard keys"
 msgstr "鍵盤按鍵"
 
 #. w_button
-#: launcher.cpp:4264
+#: launcher.cpp:4289
 msgid "Edit keys…"
 msgstr "編輯按鍵…"
 
 #. text
-#: launcher.cpp:4272
+#: launcher.cpp:4297
 msgid "Off: drawn as on the PS3. The game reads these when it starts."
 msgstr "關閉：繪製方式與 PS3 相同。遊戲會在啟動時讀取這些設定。"
 
-#: launcher.cpp:4315
+#: launcher.cpp:4340
 msgid "no AA"
 msgstr "無反鋸齒"
 
-#: launcher.cpp:4317
+#: launcher.cpp:4342
 msgid "frame generation"
 msgstr "幀生成"
 
-#: launcher.cpp:4317
+#: launcher.cpp:4342
 msgid "ANR FG"
 msgstr "ANR FG"
 
-#: launcher.cpp:4318
+#: launcher.cpp:4343
 msgid "no cap"
 msgstr "無上限"
 
 #. w_button
-#: launcher.cpp:4328
+#: launcher.cpp:4353
 msgid "PLAY"
 msgstr "開始遊戲"
 
-#: launcher.cpp:4329
+#: launcher.cpp:4354
 msgid "QUIT"
 msgstr "結束"
 
-#: launcher.cpp:4329
+#: launcher.cpp:4354
 msgid "SAVE"
 msgstr "儲存"
 
 #. text_w, w_button
-#: launcher.cpp:4329 launcher.cpp:4435 launcher.cpp:4436
+#: launcher.cpp:4354 launcher.cpp:4460 launcher.cpp:4461
 msgid "DEFAULTS"
 msgstr "預設值"
 
-#: launcher.cpp:4354
+#: launcher.cpp:4379
 msgid "%ls preset"
 msgstr "%ls預設集"
 
-#: launcher.cpp:4355
+#: launcher.cpp:4380
 msgid "Custom setup"
 msgstr "自訂設定"
 
 #. text, glow_text
-#: launcher.cpp:4408 launcher.cpp:4409
+#: launcher.cpp:4433 launcher.cpp:4434
 msgid "KEYBOARD KEYS"
 msgstr "鍵盤按鍵"
 
 #. text
-#: launcher.cpp:4410
+#: launcher.cpp:4435
 msgid "Click an action, then press a key or a mouse button. Backspace clears it, Esc gives up. Edit ascension-r.ini to give an action more than one key."
 msgstr "點選一個動作，再按下按鍵或滑鼠按鈕。Backspace 清除，Esc 取消。若要讓一個動作對應多個按鍵，請編輯 ascension-r.ini。"
 
 #. text
-#: launcher.cpp:4429
+#: launcher.cpp:4454
 msgid "Press a key or button"
 msgstr "請按下按鍵或按鈕"
 
 #. text_w, w_button
-#: launcher.cpp:4435 launcher.cpp:4438
+#: launcher.cpp:4460 launcher.cpp:4463
 msgid "CANCEL"
 msgstr "取消"
 
 #. w_button
-#: launcher.cpp:4437
+#: launcher.cpp:4462
 msgid "OK"
 msgstr "確定"
 
 #. toast
-#: launcher.cpp:4708
+#: launcher.cpp:4733
 msgid "Game ready"
 msgstr "遊戲已就緒"
 
 #. toast_bad, toast
-#: launcher.cpp:4717 launcher.cpp:5235
+#: launcher.cpp:4742 launcher.cpp:5278
 msgid "Stopped"
 msgstr "已停止"
 
 #. toast_bad
-#: launcher.cpp:4717 launcher.cpp:4739
+#: launcher.cpp:4742 launcher.cpp:4764
 msgid "The game could not be prepared"
 msgstr "無法準備遊戲"
 
 #. pick_file
-#: launcher.cpp:4727
+#: launcher.cpp:4752
 msgid "Choose GOWA.elf"
 msgstr "選擇 GOWA.elf"
 
-#: launcher.cpp:4729
+#: launcher.cpp:4754
 msgid "Not GOWA.elf 1.12: decrypt GOWA.SELF of the update, not EBOOT.BIN"
 msgstr "不是 1.12 版的 GOWA.elf：請解密更新中的 GOWA.SELF，而不是 EBOOT.BIN"
 
 #. toast_bad
-#: launcher.cpp:4730
+#: launcher.cpp:4755
 msgid "Not the game's GOWA.elf"
 msgstr "不是本遊戲的 GOWA.elf"
 
-#: launcher.cpp:4738
+#: launcher.cpp:4763
 msgid "Could not keep GOWA.elf"
 msgstr "無法儲存 GOWA.elf"
 
-#: launcher.cpp:4755
+#: launcher.cpp:4780
 msgid "another release"
 msgstr "其他發行版本"
 
-#: launcher.cpp:4755
+#: launcher.cpp:4780
 msgid "not decrypted"
 msgstr "未解密"
 
-#: launcher.cpp:4755
+#: launcher.cpp:4780
 msgid "another build"
 msgstr "其他組建版本"
 
 #. toast
-#: launcher.cpp:4764 launcher.cpp:4791
+#: launcher.cpp:4789 launcher.cpp:4816
 msgid "No better copy found"
 msgstr "沒有找到更好的遊戲副本"
 
 #. toast
-#: launcher.cpp:4768
+#: launcher.cpp:4793
 msgid "Game found"
 msgstr "已找到遊戲"
 
 #. toast
-#: launcher.cpp:4768
+#: launcher.cpp:4793
 msgid "Game folder set"
 msgstr "已設定遊戲資料夾"
 
 #. toast_bad
-#: launcher.cpp:4771 launcher.cpp:4786 launcher.cpp:6279
+#: launcher.cpp:4796 launcher.cpp:4811 launcher.cpp:6322
 msgid "The game's folder could not be set"
 msgstr "無法設定遊戲資料夾"
 
-#: launcher.cpp:4773
+#: launcher.cpp:4798
 msgid "Found %ls in %ls. This port runs %ls 1.12"
 msgstr "找到 %ls，位於 %ls。本移植版執行的是 %ls 1.12"
 
 #. toast_bad
-#: launcher.cpp:4774
+#: launcher.cpp:4799
 msgid "Another release of the game"
 msgstr "這是遊戲的其他發行版本"
 
 #. toast_bad
-#: launcher.cpp:4779
+#: launcher.cpp:4804
 msgid "The disc is an ISO"
 msgstr "光碟是 ISO 映像檔"
 
 #. toast_bad
-#: launcher.cpp:4779
+#: launcher.cpp:4804
 msgid "Found the update, not the disc"
 msgstr "找到更新，但沒有光碟"
 
 #. toast_bad
-#: launcher.cpp:4783
+#: launcher.cpp:4808
 msgid "Found the disc, not its update"
 msgstr "找到光碟，但沒有其更新"
 
 #. toast_bad
-#: launcher.cpp:4784
+#: launcher.cpp:4809
 msgid "The disc's files are encrypted"
 msgstr "光碟的檔案已加密"
 
 #. toast_bad
-#: launcher.cpp:4785
+#: launcher.cpp:4810
 msgid "Found the game, but not all of it"
 msgstr "找到遊戲，但不完整"
 
 #. toast_bad
-#: launcher.cpp:4785
+#: launcher.cpp:4810
 msgid "Found the game, but not 1.12's files"
 msgstr "找到遊戲，但不是 1.12 版的檔案"
 
-#: launcher.cpp:4788
+#: launcher.cpp:4813
 msgid "No game in %ls"
 msgstr "%ls 中沒有遊戲"
 
 #. toast_bad
-#: launcher.cpp:4789
+#: launcher.cpp:4814
 msgid "No game in that folder"
 msgstr "該資料夾中沒有遊戲"
 
-#: launcher.cpp:4793
+#: launcher.cpp:4818
 msgid "Not found on this PC. Browse to its folder (%ls)"
 msgstr "這台電腦上找不到。請用「瀏覽」前往其資料夾（%ls）"
 
 #. toast_bad
-#: launcher.cpp:4804 launcher.cpp:4916
+#: launcher.cpp:4829 launcher.cpp:4959
 msgid "No shader cache in the settings"
 msgstr "設定中沒有著色器快取"
 
 #. toast
-#: launcher.cpp:4832
+#: launcher.cpp:4857
 msgid "No compiled shaders to clear"
 msgstr "沒有可清除的已編譯著色器"
 
-#: launcher.cpp:4836
+#: launcher.cpp:4861
 msgid "Move %.0f MB of compiled shaders to the Recycle Bin?\n\nThe next start builds the vertex shaders first; the rest come as the game reaches them."
 msgstr "要將 %.0f MB 的已編譯著色器移至資源回收筒嗎？\n\n下次啟動時會先建置頂點著色器；其餘的會在遊戲進行到時再建置。"
 
 #. toast_bad
-#: launcher.cpp:4845
+#: launcher.cpp:4870 launcher.cpp:4887
 msgid "Not cleared: is the game running?"
 msgstr "未能清除：遊戲是否正在執行？"
 
 #. toast
-#: launcher.cpp:4846
+#: launcher.cpp:4871
 msgid "Shaders cleared"
 msgstr "已清除著色器"
 
-#: launcher.cpp:4897
+#. toast
+#: launcher.cpp:4879
+msgid "The game cache is empty"
+msgstr "遊戲快取是空的"
+
+#: launcher.cpp:4883
+msgid "Delete the game cache (%.1f GB)?\n\nYour saves and settings are not in it. The game makes it again as you play."
+msgstr "刪除遊戲快取（%.1f GB）？\n\n其中不包含你的存檔和設定。遊戲會在你遊玩時重新產生它。"
+
+#: launcher.cpp:4886
+msgid "Clear the game cache"
+msgstr "清除遊戲快取"
+
+#. toast
+#: launcher.cpp:4888
+msgid "Game cache cleared"
+msgstr "遊戲快取已清除"
+
+#: launcher.cpp:4940
 msgid "Pixel shaders built: %u new, %u kept from before%s"
 msgstr "像素著色器已建置：新增 %u 個，沿用先前的 %u 個%s"
 
-#: launcher.cpp:4897
+#: launcher.cpp:4940
 msgid ", some failed"
 msgstr "，部分失敗"
 
-#: launcher.cpp:4901
+#: launcher.cpp:4944
 msgid "Shaders not built: %s"
 msgstr "著色器未建置：%s"
 
 #. toast
-#: launcher.cpp:4904
+#: launcher.cpp:4947
 msgid "Building shaders stopped"
 msgstr "已停止建置著色器"
 
 #. toast_bad
-#: launcher.cpp:4945 launcher.cpp:4968
+#: launcher.cpp:4988 launcher.cpp:5011
 msgid "Could not start building shaders"
 msgstr "無法開始建置著色器"
 
-#: launcher.cpp:5047
+#: launcher.cpp:5090
 msgid "it stopped (%lu)%ls"
 msgstr "已中止（%lu）%ls"
 
 #. toast
-#: launcher.cpp:5164 launcher.cpp:6157
+#: launcher.cpp:5207 launcher.cpp:6200
 msgid "Wait for the HD textures to finish, or stop them first (Mods tab)"
 msgstr "請等待高畫質紋理完成，或先將其停止（模組分頁）"
 
 #. toast_bad
-#: launcher.cpp:5170
+#: launcher.cpp:5213
 msgid "No Kit folder beside the program"
 msgstr "程式旁沒有 Kit 資料夾"
 
 #. toast_bad
-#: launcher.cpp:5188
+#: launcher.cpp:5231
 msgid "Could not start the build"
 msgstr "無法開始建置"
 
 #. toast
-#: launcher.cpp:5191
+#: launcher.cpp:5234
 msgid "Building the game's code: about 25 minutes"
 msgstr "正在建置遊戲程式碼：約 25 分鐘"
 
 #. toast
-#: launcher.cpp:5191
+#: launcher.cpp:5234
 msgid "Building the game's code: about 10 minutes"
 msgstr "正在建置遊戲程式碼：約 10 分鐘"
 
 #. toast
-#: launcher.cpp:5199 launcher.cpp:6156
+#: launcher.cpp:5242 launcher.cpp:6199
 msgid "Wait for the game's code build to finish first"
 msgstr "請先等待遊戲程式碼建置完成"
 
 #. toast_bad
-#: launcher.cpp:5217
+#: launcher.cpp:5260
 msgid "The HD textures could not be started"
 msgstr "無法開始製作高畫質紋理"
 
 #. toast
-#: launcher.cpp:5234
+#: launcher.cpp:5277
 msgid "HD textures: ready to make"
 msgstr "高畫質紋理：可以製作了"
 
 #. toast
-#: launcher.cpp:5234
+#: launcher.cpp:5277
 msgid "The HD textures are made"
 msgstr "高畫質紋理已製作完成"
 
 #. toast
-#: launcher.cpp:5235
+#: launcher.cpp:5278
 msgid "Stopped: Go on makes the rest"
 msgstr "已停止：按「繼續」製作剩餘部分"
 
 #. toast_bad
-#: launcher.cpp:5239
+#: launcher.cpp:5282
 msgid "HD textures: something they need is missing, set them up again"
 msgstr "高畫質紋理：缺少所需的內容，請重新準備"
 
 #. toast
-#: launcher.cpp:5291
+#: launcher.cpp:5334
 msgid "The game's code is built"
 msgstr "遊戲程式碼已建置完成"
 
 #. toast
-#: launcher.cpp:5292
+#: launcher.cpp:5335
 msgid "Stopped: Build goes on from there"
 msgstr "已停止：「建置」會從此處繼續"
 
 #. toast_bad
-#: launcher.cpp:5293
+#: launcher.cpp:5336
 msgid "The game's code could not be built"
 msgstr "無法建置遊戲程式碼"
 
 #. toast_bad
-#: launcher.cpp:5306
+#: launcher.cpp:5349
 msgid "The game's code was damaged: building it again"
 msgstr "遊戲程式碼已損壞：正在重新編譯"
 
 #. toast_bad
-#: launcher.cpp:5308
+#: launcher.cpp:5351
 msgid "The game's code could not be loaded"
 msgstr "無法載入遊戲程式碼"
 
 #. toast_bad
-#: launcher.cpp:5317
+#: launcher.cpp:5360
 msgid "No build log yet"
 msgstr "尚無建置記錄檔"
 
-#: launcher.cpp:5343
+#: launcher.cpp:5386
 msgid "The report is a zip file for you to attach to an issue on GitHub. The game sends nothing by itself.\n\nIt holds the logs of your last sessions, your button presses and the files the game opened in them, your settings, the log of building the game's code, this PC's hardware and driver versions, and Windows' records of crashes of this game.\n\nFolder paths and your Windows name are hidden. No game files are in it."
 msgstr "報告是一個 zip 檔，讓你附加到 GitHub 上的 issue。遊戲本身不會傳送任何東西。\n\n其中包含你最近幾次執行的記錄檔、你按下的按鍵與遊戲在這些過程中開啟的檔案、你的設定、建置遊戲程式碼的記錄檔、這台電腦的硬體與驅動程式版本，以及 Windows 對本遊戲當機的記錄。\n\n資料夾路徑與你的 Windows 名稱都會隱藏。報告中不含任何遊戲檔案。"
 
-#: launcher.cpp:5350
+#: launcher.cpp:5393
 msgid "The report is a zip file for you to attach to an issue on GitHub. The game sends nothing by itself.\n\nIt holds the logs of your last sessions, your button presses and the files the game opened in them, your settings, this PC's hardware and driver versions, and Windows' records of crashes of this game.\n\nFolder paths and your Windows name are hidden. No game files are in it."
 msgstr "報告是一個 zip 檔，讓你附加到 GitHub 上的 issue。遊戲本身不會傳送任何東西。\n\n其中包含你最近幾次執行的記錄檔、你按下的按鍵與遊戲在這些過程中開啟的檔案、你的設定、這台電腦的硬體與驅動程式版本，以及 Windows 對本遊戲當機的記錄。\n\n資料夾路徑與你的 Windows 名稱都會隱藏。報告中不含任何遊戲檔案。"
 
-#: launcher.cpp:5358
+#: launcher.cpp:5401
 msgid "Make the report"
 msgstr "建立報告"
 
-#: launcher.cpp:5366
+#: launcher.cpp:5409
 msgid "Make a problem report?"
 msgstr "要建立問題報告嗎？"
 
-#: launcher.cpp:5368
+#: launcher.cpp:5411
 msgid "Include my saves, so the problem can be loaded where it happened"
 msgstr "包含我的存檔，以便在問題發生的地方載入"
 
 #. toast_bad
-#: launcher.cpp:5382
+#: launcher.cpp:5425
 msgid "Could not make the report"
 msgstr "無法建立報告"
 
-#: launcher.cpp:5388
+#: launcher.cpp:5431
 msgid "%ls\n\nAttach it to a new issue and say what happened and where you were in the game."
 msgstr "%ls\n\n請將它附加到新的 issue，並說明發生了什麼事，以及當時你在遊戲中的位置。"
 
-#: launcher.cpp:5391
+#: launcher.cpp:5434
 msgid "Open GitHub"
 msgstr "開啟 GitHub"
 
-#: launcher.cpp:5391
+#: launcher.cpp:5434
 msgid "Show the file"
 msgstr "顯示檔案"
 
-#: launcher.cpp:5399
+#: launcher.cpp:5442
 msgid "The report is ready"
 msgstr "報告已就緒"
 
-#: launcher.cpp:5426
+#: launcher.cpp:5469
 msgid "The GPU stopped behind frame generation's swap chain (AMD FSR), which has happened at the start of the game on some PCs. Turning it off keeps everything else, FSR's scaling too. You can turn it on again in the Graphics tab."
 msgstr "GPU 在幀生成的交換鏈（AMD FSR）之後停止運作，這在部分電腦上曾於遊戲開始時發生。關閉幀生成會保留其他所有設定，包括 FSR 的縮放。你可以在「圖形」分頁中重新開啟。"
 
-#: launcher.cpp:5432
+#: launcher.cpp:5475
 msgid "Turn frame generation off"
 msgstr "關閉幀生成"
 
-#: launcher.cpp:5432
+#: launcher.cpp:5475
 msgid "Keep it on"
 msgstr "保持開啟"
 
-#: launcher.cpp:5439
+#: launcher.cpp:5482
 msgid "The game froze in the last session, with frame generation on"
 msgstr "上次執行時遊戲凍結，當時開啟了幀生成"
 
-#: launcher.cpp:5446
+#: launcher.cpp:5489
 msgid "The game froze with frame generation on"
 msgstr "開啟幀生成時遊戲凍結"
 
 #. toast
-#: launcher.cpp:5452
+#: launcher.cpp:5495
 msgid "Frame generation is off"
 msgstr "幀生成已關閉"
 
 #. toast_bad
-#: launcher.cpp:5453
+#: launcher.cpp:5496
 msgid "Could not save the settings"
 msgstr "無法儲存設定"
 
-#: launcher.cpp:5465
+#: launcher.cpp:5508
 msgid "The last session crashed. Make a report of it?"
 msgstr "上次執行時當機了。要建立報告嗎？"
 
-#: launcher.cpp:5466
+#: launcher.cpp:5509
 msgid "The last session lost the graphics device. Make a report of it?"
 msgstr "上次執行時失去了圖形裝置。要建立報告嗎？"
 
-#: launcher.cpp:5467
+#: launcher.cpp:5510
 msgid "The game froze in the last session. Make a report of it?"
 msgstr "上次執行時遊戲凍結。要建立報告嗎？"
 
-#: launcher.cpp:5468
+#: launcher.cpp:5511
 msgid "The game did not start in the last session. Make a report of it?"
 msgstr "上次執行時遊戲沒有啟動。要建立報告嗎？"
 
-#: launcher.cpp:5469
+#: launcher.cpp:5512
 msgid "The last session stopped without saying why. Make a report of it?"
 msgstr "上次執行時遊戲無故停止。要建立報告嗎？"
 
-#: launcher.cpp:5488
+#: launcher.cpp:5531
 msgid "The game's folder: %ls, or a folder it is under"
 msgstr "遊戲資料夾：%ls，或包含它的上層資料夾"
 
 #. snprintf
-#: launcher.cpp:5692
+#: launcher.cpp:5735
 msgid "no save files to export"
 msgstr "沒有可匯出的存檔檔案"
 
 #. snprintf
-#: launcher.cpp:5696
+#: launcher.cpp:5739
 msgid "export failed"
 msgstr "匯出失敗"
 
 #. snprintf
-#: launcher.cpp:5701
+#: launcher.cpp:5744
 msgid "could not save destination zip file"
 msgstr "無法儲存目標 zip 檔案"
 
 #. snprintf
-#: launcher.cpp:5717 launcher.cpp:5775
+#: launcher.cpp:5760 launcher.cpp:5818
 msgid "could not create backup folder"
 msgstr "無法建立備份資料夾"
 
 #. snprintf
-#: launcher.cpp:5730
+#: launcher.cpp:5773
 msgid "no save folders found (missing PARAM.SFO)"
 msgstr "找不到存檔資料夾（缺少 PARAM.SFO）"
 
 #. snprintf
-#: launcher.cpp:5733
+#: launcher.cpp:5776
 msgid "the zip holds duplicate save folders"
 msgstr "zip 內包含重複的存檔資料夾"
 
 #. snprintf
-#: launcher.cpp:5747
+#: launcher.cpp:5790
 msgid "could not back up existing saves"
 msgstr "無法備份現有存檔"
 
 #. snprintf
-#: launcher.cpp:5753
+#: launcher.cpp:5796
 msgid "could not create saves folder"
 msgstr "無法建立存檔資料夾"
 
-#: launcher.cpp:5761
+#: launcher.cpp:5804
 msgid "could not replace save folder"
 msgstr "無法取代存檔資料夾"
 
-#: launcher.cpp:5770
+#: launcher.cpp:5813
 msgid "save target is not a folder"
 msgstr "存檔目標不是資料夾"
 
-#: launcher.cpp:5780
+#: launcher.cpp:5823
 msgid "could not replace existing save folder"
 msgstr "無法取代現有存檔資料夾"
 
-#: launcher.cpp:5788
+#: launcher.cpp:5831
 msgid "could not move imported save folder"
 msgstr "無法移動匯入的存檔資料夾"
 
 #. toast
-#: launcher.cpp:5826
+#: launcher.cpp:5869
 msgid "Saves exported to zip"
 msgstr "存檔已匯出為 zip"
 
 #. toast
-#: launcher.cpp:5826
+#: launcher.cpp:5869
 msgid "Saves imported"
 msgstr "存檔已匯入"
 
-#: launcher.cpp:5830
+#: launcher.cpp:5873
 msgid "Save export: %s"
 msgstr "存檔匯出：%s"
 
-#: launcher.cpp:5830
+#: launcher.cpp:5873
 msgid "Save import: %s"
 msgstr "存檔匯入：%s"
 
-#: launcher.cpp:5836
+#: launcher.cpp:5879
 msgid "%ls\n\nA backup of your previous saves was kept at:\n%ls"
 msgstr "%ls\n\n原有存檔的備份已保留於：\n%ls"
 
 #. pick_file
-#: launcher.cpp:5838 launcher.cpp:5893 launcher.cpp:5904 launcher.cpp:5914
+#: launcher.cpp:5881 launcher.cpp:5936 launcher.cpp:5947 launcher.cpp:5957
 msgid "Import save backup"
 msgstr "匯入存檔備份"
 
 #. toast
-#: launcher.cpp:5846 launcher.cpp:5910 launcher.cpp:6268
+#: launcher.cpp:5889 launcher.cpp:5953 launcher.cpp:6311
 msgid "Save operation in progress"
 msgstr "存檔操作進行中"
 
 #. toast_bad
-#: launcher.cpp:5848 launcher.cpp:5912
+#: launcher.cpp:5891 launcher.cpp:5955
 msgid "No saves folder configured"
 msgstr "尚未設定存檔資料夾"
 
 #. toast_bad
-#: launcher.cpp:5850
+#: launcher.cpp:5893
 msgid "No save files to export"
 msgstr "沒有可匯出的存檔檔案"
 
 #. pick_save_file
-#: launcher.cpp:5857
+#: launcher.cpp:5900
 msgid "Export save backup"
 msgstr "匯出存檔備份"
 
 #. pick_save_file, pick_file
-#: launcher.cpp:5857 launcher.cpp:5914 launcher.cpp:5982
+#: launcher.cpp:5900 launcher.cpp:5957 launcher.cpp:6025
 msgid "Zip files"
 msgstr "Zip 檔案"
 
 #. toast_bad
-#: launcher.cpp:5860
+#: launcher.cpp:5903
 msgid "Cannot export into the saves folder"
 msgstr "無法匯出至存檔資料夾內"
 
 #. toast_bad
-#: launcher.cpp:5875
+#: launcher.cpp:5918
 msgid "Could not start export"
 msgstr "無法開始匯出"
 
 #. toast
-#: launcher.cpp:5878
+#: launcher.cpp:5921
 msgid "Exporting saves…"
 msgstr "正在匯出存檔…"
 
-#: launcher.cpp:5884
+#: launcher.cpp:5927
 msgid "Importing replaces each matching save folder with the version from this backup. A safety copy of your current saves will be saved first in save-backups\\."
 msgstr "匯入會以此備份中的版本取代每個相符的存檔資料夾。目前存檔的安全副本會先儲存在 save-backups\\ 中。"
 
-#: launcher.cpp:5888
+#: launcher.cpp:5931
 msgid "Import saves"
 msgstr "匯入存檔"
 
-#: launcher.cpp:5888
+#: launcher.cpp:5931
 msgid "Cancel"
 msgstr "取消"
 
-#: launcher.cpp:5895
+#: launcher.cpp:5938
 msgid "Import saves from this zip?"
 msgstr "從此 zip 匯入存檔？"
 
 #. toast_bad
-#: launcher.cpp:5933
+#: launcher.cpp:5976
 msgid "Could not start import"
 msgstr "無法開始匯入"
 
 #. toast
-#: launcher.cpp:5936
+#: launcher.cpp:5979
 msgid "Importing saves…"
 msgstr "正在匯入存檔…"
 
 #. snprintf
-#: launcher.cpp:5968
+#: launcher.cpp:6011
 msgid "no zip named"
 msgstr "未指定 zip"
 
 #. pick_file
-#: launcher.cpp:5982
+#: launcher.cpp:6025
 msgid "ANR FG's zip (anr-fg-...-addon.zip, or -full.zip)"
 msgstr "ANR FG 的 zip（anr-fg-...-addon.zip 或 -full.zip）"
 
 #. toast
-#: launcher.cpp:5984
+#: launcher.cpp:6027
 msgid "ANR FG is in place: the game uses it from the next start"
 msgstr "ANR FG 已就位：遊戲從下次啟動起使用"
 
-#: launcher.cpp:5985
+#: launcher.cpp:6028
 msgid "ANR FG: "
 msgstr "ANR FG："
 
-#: launcher.cpp:5995
+#: launcher.cpp:6038
 msgid "ANR FG is Apex Neural Rendering's frame generation, by Apex Compute, in beta. It is not part of Ascension-R and has no licence of its own, so it is not in the download.\n\nAscension-R can download the newest release's addon zip (about 4 MB) from Apex Compute's own releases on GitHub (github.com/apex-compute/ANR), check it against the SHA-256 GitHub lists and Apex Compute's signature, and set it up in the anr folder beside the program. Nothing else is sent or installed."
 msgstr "ANR FG 是 Apex Compute 推出的 Apex Neural Rendering 幀生成，目前為測試版。它不屬於 Ascension-R，本身也沒有授權條款，因此不包含在下載內容中。\n\nAscension-R 可以從 Apex Compute 在 GitHub 上的官方發行頁面（github.com/apex-compute/ANR）下載最新版本的 addon zip（約 4 MB），以 GitHub 列出的 SHA-256 與 Apex Compute 的簽章進行驗證，並安裝到程式旁的 anr 資料夾。不會傳送或安裝任何其他東西。"
 
-#: launcher.cpp:6003 launcher.cpp:6055 launcher.cpp:6091
+#: launcher.cpp:6046 launcher.cpp:6098 launcher.cpp:6134
 msgid "Download and set up"
 msgstr "下載並安裝"
 
-#: launcher.cpp:6003
+#: launcher.cpp:6046
 msgid "Choose a zip I have"
 msgstr "選擇我已有的 zip"
 
-#: launcher.cpp:6003 launcher.cpp:6055 launcher.cpp:6091 launcher.cpp:6185
+#: launcher.cpp:6046 launcher.cpp:6098 launcher.cpp:6134 launcher.cpp:6228
 msgid "Not now"
 msgstr "暫時不要"
 
-#: launcher.cpp:6010 launcher.cpp:6017
+#: launcher.cpp:6053 launcher.cpp:6060
 msgid "Download ANR FG?"
 msgstr "要下載 ANR FG 嗎？"
 
-#: launcher.cpp:6039
+#: launcher.cpp:6082
 msgid "%ls%ls%ls %hs (%d MB)"
 msgstr "%ls%ls%ls %hs（%d MB）"
 
-#: launcher.cpp:6040
+#: launcher.cpp:6083
 msgid " and "
 msgstr " 與 "
 
-#: launcher.cpp:6043
+#: launcher.cpp:6086
 msgid "%ls Its DLL is NVIDIA's, under NVIDIA's RTX SDK license, so it is not in the download.\n\nAscension-R can download %ls from NVIDIA's own DLSS repository on GitHub (github.com/NVIDIA/DLSS), check it against the SHA-256 Ascension-R keeps and NVIDIA's signature, and put it in the dlss folder beside the program. Nothing else is sent or installed."
 msgstr "%ls其 DLL 屬於 NVIDIA，受 NVIDIA RTX SDK 授權條款約束，因此不包含在下載內容中。\n\nAscension-R 可以從 NVIDIA 在 GitHub 上的官方 DLSS 儲存庫（github.com/NVIDIA/DLSS）下載 %ls，以 Ascension-R 保存的 SHA-256 與 NVIDIA 的簽章進行驗證，並放到程式旁的 dlss 資料夾。不會傳送或安裝任何其他東西。"
 
-#: launcher.cpp:6047
+#: launcher.cpp:6090
 msgid "NVIDIA DLSS frame generation makes a frame between each two with NVIDIA's own model, on GeForce RTX 40 and newer cards."
 msgstr "NVIDIA DLSS 幀生成會在 GeForce RTX 40 及更新的顯示卡上，以 NVIDIA 自己的模型在每兩幀之間產生一幀。"
 
-#: launcher.cpp:6049
+#: launcher.cpp:6092
 msgid "NVIDIA DLSS builds the picture with NVIDIA's own model on GeForce RTX and other NVIDIA RTX cards."
 msgstr "NVIDIA DLSS 會在 GeForce RTX 及其他 NVIDIA RTX 顯示卡上，以 NVIDIA 自己的模型建構畫面。"
 
-#: launcher.cpp:6060
+#: launcher.cpp:6103
 msgid "NVIDIA DLSS (beta)"
 msgstr "NVIDIA DLSS（測試版）"
 
-#: launcher.cpp:6062 launcher.cpp:6069
+#: launcher.cpp:6105 launcher.cpp:6112
 msgid "Download NVIDIA DLSS?"
 msgstr "要下載 NVIDIA DLSS 嗎？"
 
-#: launcher.cpp:6081
+#: launcher.cpp:6124
 msgid "Making HD textures needs three things that are not in the release (%d MB):\n\n• Pillow and NumPy, from the Python Package Index (pypi.org)\n• Real-ESRGAN, the upscaler with its model, from GitHub (github.com/xinntao/Real-ESRGAN)\n\nAscension-R downloads them, checks each against the SHA-256 it keeps, and puts them in the hd-tools folder beside your settings. Then it times your graphics card for a few seconds, to say how long each choice takes. Nothing is installed in Windows, and nothing of your game is sent."
 msgstr "製作高畫質紋理需要三樣發行包中沒有的東西（%d MB）：\n\n• Pillow 和 NumPy，來自 Python Package Index (pypi.org)\n• Real-ESRGAN，放大工具及其模型，來自 GitHub (github.com/xinntao/Real-ESRGAN)\n\nAscension-R 會下載它們，以內建的 SHA-256 逐一檢查，並放入設定檔旁的 hd-tools 資料夾。然後用幾秒鐘測試你的顯示卡，以估算每個選項所需的時間。不會在 Windows 中安裝任何東西，也不會傳送你遊戲的任何內容。"
 
-#: launcher.cpp:6098 launcher.cpp:6105
+#: launcher.cpp:6141 launcher.cpp:6148
 msgid "Download what HD textures need?"
 msgstr "下載高畫質紋理所需的內容？"
 
-#: launcher.cpp:6113
+#: launcher.cpp:6156
 msgid "The textures made on this PC are deleted, and what a stopped run left. The game's own are not touched. To have them again they have to be made again."
 msgstr "將刪除在這台電腦上製作的紋理，以及中途停止時留下的內容。遊戲本身的紋理不受影響。要再次使用，需要重新製作。"
 
-#: launcher.cpp:6119
+#: launcher.cpp:6162
 msgid "Delete"
 msgstr "刪除"
 
-#: launcher.cpp:6119
+#: launcher.cpp:6162
 msgid "Keep them"
 msgstr "保留"
 
-#: launcher.cpp:6126 launcher.cpp:6134
+#: launcher.cpp:6169 launcher.cpp:6177
 msgid "Delete the HD textures?"
 msgstr "刪除高畫質紋理？"
 
-#: launcher.cpp:6128
+#: launcher.cpp:6171
 msgid "Also delete the tools that were downloaded for them"
 msgstr "同時刪除為此下載的工具"
 
 #. toast
-#: launcher.cpp:6141
+#: launcher.cpp:6184
 msgid "The HD textures are deleted"
 msgstr "高畫質紋理已刪除"
 
 #. toast_bad
-#: launcher.cpp:6142
+#: launcher.cpp:6185
 msgid "Some files in the HD textures folder were left there"
 msgstr "高畫質紋理資料夾中的部分檔案被保留"
 
 #. toast
-#: launcher.cpp:6159
+#: launcher.cpp:6202
 msgid "Wait for the game setup to finish first"
 msgstr "請先等待遊戲設定完成"
 
 #. toast
-#: launcher.cpp:6160
+#: launcher.cpp:6203
 msgid "Wait for the shader build to finish first"
 msgstr "請先等待著色器建置完成"
 
 #. toast
-#: launcher.cpp:6161
+#: launcher.cpp:6204
 msgid "Wait for the save export or import to finish first"
 msgstr "請先等待存檔匯出或匯入完成"
 
 #. toast
-#: launcher.cpp:6162
+#: launcher.cpp:6205
 msgid "Wait for the current download to finish first"
 msgstr "請先等待目前的下載完成"
 
-#: launcher.cpp:6165
+#: launcher.cpp:6208
 msgid "Update to %ls?"
 msgstr "更新至 %ls？"
 
-#: launcher.cpp:6168
+#: launcher.cpp:6211
 msgid "Ascension-R will download version %ls (%llu MB) from GitHub, check its SHA-256 against the release, and restart to install it.\n\nAfterwards the launcher rebuilds the game's code (about 10 minutes, or about 25 with Optimise for this PC). Your settings, saves, and mods are kept."
 msgstr "Ascension-R 將從 GitHub 下載版本 %ls（%llu MB），與發佈版本比對 SHA-256，然後重新啟動以安裝。\n\n之後啟動器會重新建置遊戲程式碼（約 10 分鐘，若啟用「針對此電腦最佳化」則約 25 分鐘）。你的設定、存檔與模組都會保留。"
 
-#: launcher.cpp:6175
+#: launcher.cpp:6218
 msgid "Ascension-R will download version %ls from GitHub, check its SHA-256 against the release, and restart to install it.\n\nAfterwards the launcher rebuilds the game's code (about 10 minutes, or about 25 with Optimise for this PC). Your settings, saves, and mods are kept."
 msgstr "Ascension-R 將從 GitHub 下載版本 %ls，與發佈版本比對 SHA-256，然後重新啟動以安裝。\n\n之後啟動器會重新建置遊戲程式碼（約 10 分鐘，若啟用「針對此電腦最佳化」則約 25 分鐘）。你的設定、存檔與模組都會保留。"
 
-#: launcher.cpp:6183
+#: launcher.cpp:6226
 msgid "Update now"
 msgstr "立即更新"
 
-#: launcher.cpp:6184
+#: launcher.cpp:6227
 msgid "Open release page"
 msgstr "開啟發佈頁面"
 
 #. toast_bad
-#: launcher.cpp:6209
+#: launcher.cpp:6252
 msgid "Could not start the update"
 msgstr "無法啟動更新"
 
-#: launcher.cpp:6213
+#: launcher.cpp:6256
 msgid "Downloading update %s"
 msgstr "正在下載更新 %s"
 
 #. toast
-#: launcher.cpp:6263
+#: launcher.cpp:6306
 msgid "The game's code is still being built"
 msgstr "遊戲程式碼仍在建置中"
 
 #. toast_bad
-#: launcher.cpp:6295
+#: launcher.cpp:6338
 msgid "Multiplayer could not start"
 msgstr "多人遊戲無法啟動"
 
 #. toast
-#: launcher.cpp:6301 launcher.cpp:6727
+#: launcher.cpp:6344 launcher.cpp:6771
 msgid "Saved"
 msgstr "已儲存"
 
 #. pick_file
-#: launcher.cpp:6328
+#: launcher.cpp:6372
 msgid "Choose rpcs3.exe"
 msgstr "選擇 rpcs3.exe"
 
 #. toast
-#: launcher.cpp:6333
+#: launcher.cpp:6377
 msgid "Now choose the game's license file (.rap)"
 msgstr "現在請選擇遊戲的授權檔（.rap）"
 
 #. pick_file
-#: launcher.cpp:6336
+#: launcher.cpp:6380
 msgid "The game's license file"
 msgstr "遊戲的授權檔"
 
 #. pick_file
-#: launcher.cpp:6336
+#: launcher.cpp:6380
 msgid "License file (*.rap)"
 msgstr "授權檔 (*.rap)"
 
 #. toast
-#: launcher.cpp:6361
+#: launcher.cpp:6405
 msgid "Defaults back: Save or Play keeps them"
 msgstr "已還原預設值：按「儲存」或「開始遊戲」即可保留"
 
-#: launcher.cpp:6791
+#: launcher.cpp:6835
 msgid "Multiplayer: cannot find gowa-host: is the address right?"
 msgstr "多人遊戲：找不到 gowa-host：位址是否正確？"
 
-#: launcher.cpp:6810
+#: launcher.cpp:6854
 msgid "Compiling the game's code"
 msgstr "編譯遊戲程式碼"
 
 #. swprintf
-#: launcher.cpp:6827
+#: launcher.cpp:6871
 msgid "Making the textures"
 msgstr "正在製作紋理"
 
-#: launcher.cpp:7055
+#: launcher.cpp:7099
 msgid "Could not start the updater: %ls"
 msgstr "無法啟動更新程式：%ls"
 
 #. snprintf
-#: launcher.cpp:7064 launcher.cpp:7065
+#: launcher.cpp:7108 launcher.cpp:7109
 msgid "ANR FG is Windows only"
 msgstr "ANR FG 僅支援 Windows"
 
-#: game_find.cpp:502
+#: game_find.cpp:509
 msgid "%.1f GB"
 msgstr "%.1f GB"
 
-#: game_find.cpp:503
+#: game_find.cpp:510
 msgid "%.0f MB"
 msgstr "%.0f MB"
 
-#: game_find.cpp:504
+#: game_find.cpp:511
 msgid "%llu bytes"
 msgstr "%llu 位元組"
 
-#: game_find.cpp:513
+#: game_find.cpp:520
 msgid "Playable, but no behind-the-scenes films: %hs is missing"
 msgstr "可以遊玩，但沒有幕後影片：缺少 %hs"
 
-#: game_find.cpp:515
+#: game_find.cpp:522
 msgid "Playable, but no behind-the-scenes films: %hs has %llu bytes, not %llu"
 msgstr "可以遊玩，但沒有幕後影片：%hs 為 %llu 位元組，應為 %llu"
 
-#: game_find.cpp:518
+#: game_find.cpp:525
 msgid "Playable, but no behind-the-scenes films: %hs is broken (%llu bytes)"
 msgstr "可以遊玩，但沒有幕後影片：%hs 已損壞（%llu 位元組）"
 
-#: game_find.cpp:525
+#: game_find.cpp:532
 msgid "%hs is not the game's own (a mod or a repack): if something is wrong in the game, put the original back"
 msgstr "%hs 不是遊戲原版檔案（模組或重新封裝）：如果遊戲有問題，請換回原版檔案"
 
-#: game_find.cpp:621
+#: game_find.cpp:646
 msgid "The disc (%hs) without its update to 1.12: install the updates 1.04 to 1.12 in RPCS3 (File, Install Packages, in that order), then Auto detect"
 msgstr "光碟（%hs）尚未更新至 1.12：請在 RPCS3 中依序安裝 1.04 到 1.12 的更新（File > Install Packages，按照順序），然後按「自動偵測」"
 
-#: game_find.cpp:625
+#: game_find.cpp:650
 msgid "The update of %hs is in %ls, but not its disc: Browse to the disc's folder (the one holding PS3_GAME)"
 msgstr "%hs 的更新位於 %ls，但沒有其光碟：請用「瀏覽」前往光碟的資料夾（含有 PS3_GAME 的那個）"
 
-#: game_find.cpp:629
+#: game_find.cpp:654
 msgid "RPCS3 has the disc as an ISO, %ls: open it (Mount), copy all of it into a folder, and Browse to that folder"
 msgstr "RPCS3 中的光碟是 ISO 檔，%ls：請開啟它（掛接），將全部內容複製到一個資料夾，再用「瀏覽」前往該資料夾"
 
-#: game_find.cpp:633
+#: game_find.cpp:658
 msgid "The disc's files in %ls are encrypted: a dump never decrypted. A decrypted copy is needed"
 msgstr "%ls 中的光碟檔案已加密：這是從未解密過的傾印。需要解密過的副本"
 
-#: game_find.cpp:641
+#: game_find.cpp:666
 msgid "Not every update is installed: %d file missing, %hs first. Install 1.04 to 1.12, in order"
 msgstr "並非所有更新都已安裝：缺少 %d 個檔案，第一個是 %hs。請依序安裝 1.04 到 1.12"
 
-#: game_find.cpp:642
+#: game_find.cpp:667
 msgid "Not every update is installed: %d files missing, %hs first. Install 1.04 to 1.12, in order"
 msgstr "並非所有更新都已安裝：缺少 %d 個檔案，第一個是 %hs。請依序安裝 1.04 到 1.12"
 
-#: game_find.cpp:645
+#: game_find.cpp:670
 msgid "Not every update is installed: %d file differs, %hs first. Install 1.04 to 1.12, in order"
 msgstr "並非所有更新都已安裝：有 %d 個檔案不符，第一個是 %hs。請依序安裝 1.04 到 1.12"
 
-#: game_find.cpp:646
+#: game_find.cpp:671
 msgid "Not every update is installed: %d files differ, %hs first. Install 1.04 to 1.12, in order"
 msgstr "並非所有更新都已安裝：有 %d 個檔案不符，第一個是 %hs。請依序安裝 1.04 到 1.12"
 
-#: game_find.cpp:651
+#: game_find.cpp:676
 msgid "Not the whole disc: %d of the game's %d files missing (%ls), %hs first. Copy all of the disc again"
 msgstr "光碟不完整：缺少 %d 個遊戲檔案（共 %d 個，%ls），第一個是 %hs。請重新複製整張光碟"
 
-#: game_find.cpp:656
+#: game_find.cpp:681
 msgid "Not the whole game: %d of its %d files missing (%ls), %hs first. Install the game again"
 msgstr "遊戲不完整：缺少 %d 個檔案（共 %d 個，%ls），第一個是 %hs。請重新安裝遊戲"
 
-#: game_find.cpp:659
+#: game_find.cpp:684
 msgid "Files not as the disc has them: %d, %hs first (%llu bytes, not %llu). Copy the disc again"
 msgstr "與光碟不同的檔案：%d 個，第一個是 %hs（%llu 位元組，應為 %llu）。請重新複製光碟"
 
-#: game_find.cpp:660
+#: game_find.cpp:685
 msgid "Files not as 1.12 has them: %d, %hs first (%llu bytes, not %llu). Install the game again"
 msgstr "與 1.12 不同的檔案：%d 個，第一個是 %hs（%llu 位元組，應為 %llu）。請重新安裝遊戲"
 
-#: game_find.cpp:663
+#: game_find.cpp:688
 msgid "%d of the disc's files is not as the disc has it, %hs first. Copy all of the disc again"
 msgstr "有 %d 個檔案與光碟上的不同，第一個是 %hs。請重新複製整張光碟"
 
-#: game_find.cpp:664
+#: game_find.cpp:689
 msgid "%d of the disc's files are not as the disc has them, %hs first. Copy all of the disc again"
 msgstr "有 %d 個檔案與光碟上的不同，第一個是 %hs。請重新複製整張光碟"
 
-#: game_find.cpp:667
+#: game_find.cpp:692
 msgid "%d of the game's files is not as version 1.12 has it, %hs first. Install the game again"
 msgstr "有 %d 個遊戲檔案與 1.12 版的不同，第一個是 %hs。請重新安裝遊戲"
 
-#: game_find.cpp:668
+#: game_find.cpp:693
 msgid "%d of the game's files are not as version 1.12 has them, %hs first. Install the game again"
 msgstr "有 %d 個遊戲檔案與 1.12 版的不同，第一個是 %hs。請重新安裝遊戲"
 
 #. say
-#: game_find.cpp:1338
+#: game_find.cpp:1363
 msgid "A file is in the way"
 msgstr "有檔案擋在那個位置"
 
 #. say
-#: game_find.cpp:1348
+#: game_find.cpp:1373
 msgid "A real folder with files is in the way"
 msgstr "有一個含有檔案的實際資料夾擋在那個位置"
 
 #. say
-#: game_find.cpp:1367
+#: game_find.cpp:1392
 msgid "Not a folder"
 msgstr "不是資料夾"
 
 #. say
-#: game_find.cpp:1370
+#: game_find.cpp:1395
 msgid "A link cannot lead to a network folder"
 msgstr "連結無法指向網路資料夾"
 
 #. say
-#: game_find.cpp:1372 game_find.cpp:1377 game_find.cpp:1399
+#: game_find.cpp:1397 game_find.cpp:1402 game_find.cpp:1424
 msgid "Cannot make the link"
 msgstr "無法建立連結"
 
 #. say
-#: game_find.cpp:1412
+#: game_find.cpp:1437
 msgid "Cannot replace the link"
 msgstr "無法取代連結"
 

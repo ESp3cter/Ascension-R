@@ -379,21 +379,27 @@ int game_films_stand_in(const wchar_t* dir, const char* title_id, const wchar_t*
  * disc's files, by the logs of #84) and the US disc's (the same in the logs of #81 and #101). The table names the
  * archive's files and the packed bytes of each of their blocks, so an archive rebuilt with a file changed has a table of
  * another length, or, rarely, one of the same. #113's RESOURCES.PSARC had one 24 bytes short, and the game stopped at a
- * black screen as it loaded R_PERM.WAD out of it. The language archives' are not known, and are not judged. */
-struct ArchiveTable { const char* name; unsigned asian, us; };
+ * black screen as it loaded R_PERM.WAD out of it. The language archives' are not known, and are not judged.
+ * The Asian disc has two pressings: #84's is as the EU disc; #122's has the sound of the films with speech
+ * (/SOUNDS/STREAMS/CINEMATICS/<film>.XVAG, in ENGLISH.PSARC on the others) in the archive of the film (asian2). */
+struct ArchiveTable { const char* name; unsigned asian, us, asian2; };
 static const ArchiveTable k_tables[] = {
 #include "archive_tables.inc"
 };
 
-/* An archive's table's bytes as the title has them; 0, not known. The disc's own TPPS.PSARC is an empty one, and the
- * update's is the one played. */
-static unsigned table_want(const char* id, const char* rel, int from_update)
+/* Whether an archive's table's bytes are what the title has them; one that is not known passes. want: what they should
+ * be. The disc's own TPPS.PSARC is an empty one, and the update's is the one played. */
+static int table_own(const char* id, const char* rel, int from_update, unsigned long long table, unsigned* want)
 {
     const int us = !strcmp(id, "BCUS98232");
-    if ((!us && strcmp(id, "BCAS25016")) || !game_file_update(rel) != !from_update) return 0;
-    for (const ArchiveTable& t : k_tables)
-        if (!_stricmp(strrchr(rel, '/') + 1, t.name)) return us ? t.us : t.asian;
-    return 0;
+    *want = 0;
+    if ((!us && strcmp(id, "BCAS25016")) || !game_file_update(rel) != !from_update) return 1;
+    for (const ArchiveTable& t : k_tables) {
+        if (_stricmp(strrchr(rel, '/') + 1, t.name)) continue;
+        *want = us ? t.us : t.asian;
+        return table == *want || (!us && t.asian2 && table == t.asian2);
+    }
+    return 1;
 }
 
 /* For a title with no list (the US and Asian discs): every other archive in USRDIR, the disc's and its update's,
@@ -439,11 +445,12 @@ static int archive_heads_check(const wchar_t* dir, int from_update, GameInfo* g)
         }
         unsigned long long table;
         const unsigned long long end = psarc_end(p, &table);
-        const unsigned want = table_want(g->title_id, rel, from_update);
+        unsigned want;
+        const int own = table_own(g->title_id, rel, from_update, table, &want);
         if (!end || size < end) {
             wrong_file(g, rel, !from_update, size, end);
             ok = 0;
-        } else if (want && table != want && !g->archives_changed++) {
+        } else if (!own && !g->archives_changed++) {
             snprintf(g->changed, sizeof g->changed, "%s", rel);
             g->changed_table = table;
             g->changed_want = want;
@@ -524,6 +531,24 @@ void game_changed_text(const GameInfo* g, wchar_t* out, size_t n)
     if (g->archives_changed)
         swprintf(out, n, TW(L"%hs is not the game's own (a mod or a repack): if something is wrong in the game, put the original back"),
                  name_shown(g->changed));
+}
+
+int game_disc_cache(const wchar_t* vfs, int clear, unsigned long long* bytes)
+{
+    static const wchar_t* const k_files[] = { L"cache.idx", L"cache.dat" };   /* the index first: without it the data is not used */
+    int n = 0;
+    *bytes = 0;
+    for (int i = 0; vfs[0] && i < GAME_TITLES; i++)
+        for (const wchar_t* f : k_files) {
+            wchar_t p[GAME_PATH_MAX + 64];
+            swprintf(p, sizeof p / sizeof p[0], L"%ls\\cache\\%hs\\fios\\%ls", vfs, k_game_titles[i].id, f);
+            WIN32_FILE_ATTRIBUTE_DATA a;
+            if (!GetFileAttributesExW(p, GetFileExInfoStandard, &a) || (a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+            if (clear && !DeleteFileW(p)) return -1;
+            *bytes += (unsigned long long)a.nFileSizeHigh << 32 | a.nFileSizeLow;
+            n++;
+        }
+    return n;
 }
 
 void game_archives_each(const wchar_t* dir, void (*one)(const GameArchive* a, void* to), void* to)

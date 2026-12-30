@@ -2464,7 +2464,7 @@ static float text_h(const wchar_t* s, IDWriteTextFormat* f, float w)
  * -----------------------------------------------------------------------*/
 enum {
     H_NAV = 1000, H_SEG = 2000, H_SW = 5000, H_DD = 6000, H_PSW = 7000, H_PRESET = 7500, H_TXT = 7700,
-    H_PLAY = 8000, H_SAVE, H_DEFAULTS, H_QUIT, H_KEYS, H_SAVES, H_EXPORT_SAVES, H_IMPORT_SAVES, H_SHADERS,
+    H_PLAY = 8000, H_SAVE, H_DEFAULTS, H_QUIT, H_KEYS, H_SAVES, H_EXPORT_SAVES, H_IMPORT_SAVES, H_SHADERS, H_DISC_CACHE,
     H_GAME_BROWSE, H_GAME_AUTO, H_REPORT,
     H_PICK_RPCS3, H_GET_RPCS3, H_PICK_RAP, H_PICK_ELF, H_PREP_RETRY, H_PREP_STOP, H_KB_OK, H_KB_CANCEL, H_KB_DEFAULTS,
     H_UPDATE_OPEN, H_UPDATE_CLOSE, H_UPDATE_APPLY, H_UPDATE_STOP, H_PREBUILD, H_MODS_OPEN, H_ANR_ZIP, H_ANR_STOP, H_DLSS_GET, H_DLSS_STOP, H_SUPPORT,
@@ -3491,6 +3491,28 @@ static void draw_saves_row(float x, float y, float w)
     text(saves_dir(path, sizeof path) ? W(path) : L"(none)", s_tf_path, R(x, y + 50, w, 20), C_TEXT2);
 }
 
+/* The game's cache of its disc (game_disc_cache): its size, looked at every other second, and Clear. */
+static const float CACHE_ROW_H = 78.0f;
+static ULONGLONG s_cache_next;
+static void draw_cache_row(float x, float y, float w)
+{
+    static unsigned long long bytes;
+    static int files;
+    if (GetTickCount64() >= s_cache_next) {
+        files = game_disc_cache(s_game.vfs, 0, &bytes);
+        s_cache_next = GetTickCount64() + 2000;
+    }
+    const float bw = 96.0f;
+    text(L"Game cache", s_tf_ui_b, R(x, y + 16, w - bw - 12.0f, 22), C_TEXT);
+    w_button(L"Clear", R(x + w - bw, y + 10, bw, SEG_H), H_DISC_CACHE, B_PLAIN);
+    wchar_t b[300];
+    if (files > 0)
+        swprintf(b, 300, TW(L"%.1f GB of the disc's files. Clear it if the sound is gone or a loading screen never ends."),
+                 (double)bytes / 1073741824.0);
+    else swprintf(b, 300, TW(L"Empty: the game fills it as you play."));
+    text(b, s_tf_small, R(x, y + 50, w, 20), C_TEXT2);
+}
+
 /* --- the Trophies tab -------------------------------------------------------------------------------------------------
  * The game's own list (its TROPHY.TRP: under its update or the digital game's folder, else on its disc) in the game's
  * language, and what the player has won (the file the game keeps beside the saves): read when the tab is first shown,
@@ -4216,7 +4238,7 @@ static void draw_settings(int tab)
     for (int r = 0; r < nr; r++) ch += opt_row_h(*rows[r], rw);
     if (tab == T_CONTROLS) { klh = label_h(keys_desc, rw - 212, &kdh); ch += row_h(klh); }
     if (tab == T_PATCHES) ch += 34.0f;
-    if (tab == T_SYSTEM) ch += game_row_h() + SAVES_ROW_H;
+    if (tab == T_SYSTEM) ch += game_row_h() + SAVES_ROW_H + CACHE_ROW_H;
     if (tab == T_TROPHIES) {
         tro_refresh();
         ch += tro_h();
@@ -4249,6 +4271,9 @@ static void draw_settings(int tab)
         w_rule(rx, y, rw);
         draw_saves_row(rx, y, rw);
         y += SAVES_ROW_H;
+        w_rule(rx, y, rw);
+        draw_cache_row(rx, y, rw);
+        y += CACHE_ROW_H;
         w_rule(rx, y, rw);
     }
     for (int r = 0; r < nr; r++) {
@@ -4844,6 +4869,24 @@ static void clear_shaders(void)
     op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING | FOF_SILENT;
     if (SHFileOperationW(&op) != 0 || op.fAnyOperationsAborted) toast_bad("Not cleared: is the game running?");
     else toast("Shaders cleared");
+}
+
+/* The game's cache of its disc, deleted for good: up to 2 GB that the game makes again. */
+static void clear_disc_cache(void)
+{
+    unsigned long long bytes;
+    if (game_disc_cache(s_game.vfs, 0, &bytes) <= 0) {
+        toast("The game cache is empty");
+        return;
+    }
+    wchar_t m[300];
+    swprintf(m, 300, TW(L"Delete the game cache (%.1f GB)?\n\n"
+                        L"Your saves and settings are not in it. The game makes it again as you play."),
+             (double)bytes / 1073741824.0);
+    if (MessageBoxW(s_main, m, TW(L"Clear the game cache"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return;
+    if (game_disc_cache(s_game.vfs, 1, &bytes) < 0) toast_bad("Not cleared: is the game running?");
+    else toast("Game cache cleared");
+    s_cache_next = 0;
 }
 
 /* --- Build all shaders now: the pixel shaders' build, before play ---------------------------------------------
@@ -6317,6 +6360,7 @@ static void act(int id)
         case H_UPDATE_CLOSE: update_check_dismiss(&s_upd); break;
         case H_REPORT: report_make(NULL); break;
         case H_SHADERS: clear_shaders(); break;
+        case H_DISC_CACHE: clear_disc_cache(); break;
         case H_PREBUILD: pb_start(); break;
         case H_ANR_ZIP: anr_offer(); break;
         case H_ANR_STOP: game_progress_stop(&s_anr_dl.p); break;

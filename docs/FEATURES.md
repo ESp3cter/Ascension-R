@@ -93,6 +93,10 @@ made by the program as the screen opens (`port/precompile_music.cpp`, [note](not
 Precompile music, in the System tab, sets it to Off, Low, Normal (the default) or High.
 Clear shaders, in the launcher's sidebar, moves both to the Recycle Bin.
 
+The game keeps a cache of its disc's files, up to 2 GB, and does not check it: with a broken one the sound can be gone, or
+a loading screen never ends. **Game cache** in the System tab shows its size, and Clear deletes it; saves are not in it,
+and the game makes it again ([note](notes/2026-12-30-search-cache-asian-disc.md)).
+
 Each session started from the launcher (not from a script) writes its output to `logs\session-<date>-<time>.log` beside
 the settings file; the five newest are kept, and the console window gives the path. How the session ended is at its
 end: `[rsx] window closed`, `sys_process_exit` from the game, or `[crash]` with the exception, its address and the

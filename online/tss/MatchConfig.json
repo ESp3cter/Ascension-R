@@ -25,7 +25,7 @@
   "StatsPacketLossSmoothingBits": 3,
   "StatsBandwidthSmoothingBits": 3,
   "MaxReconnectResessionLimit": 32,
-  "SAMTotalSearchTime": 120,
+  "SAMTotalSearchTime": 600,
   "SAMConnectTime": 20,
   "SAMRetryDelay": 2,
   "SAMDefaultMsgSize": 1024,

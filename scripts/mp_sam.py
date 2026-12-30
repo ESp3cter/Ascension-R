@@ -44,7 +44,7 @@ QUICK = 0x40          # search head flag: the game mode is left to us (Quick Pla
 # 3 FFR8, 5 TCTF8.
 KNOWN_MODES = {10: (2, 2), 6: (2, 2), 2: (4, 4), 4: (3, 4), 1: (6, 8), 3: (6, 8), 5: (6, 8)}
 # A mode that takes fewer than its most (FFR4 3..4 with our playlist, the 8-player modes 6..8) waits this long for the
-# rest before it starts with fewer (issue #94). The game gives up searching after 120 s (MatchConfig's
+# rest before it starts with fewer (issue #94). The game gives up searching after 600 s (MatchConfig's
 # SAMTotalSearchTime), and nobody joins a world once it is made.
 FILL_WAIT = 20.0
 

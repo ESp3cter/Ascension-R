@@ -118,7 +118,7 @@ msgstr "Полное: до двух секунд"
 msgid "Short"
 msgstr "Короткое"
 
-#: launcher.cpp:157 launcher.cpp:3763
+#: launcher.cpp:157 launcher.cpp:3785
 msgid "Full"
 msgstr "Полное"
 
@@ -290,7 +290,7 @@ msgstr "Высокое качество"
 msgid "High"
 msgstr "Высокое"
 
-#: launcher.cpp:207 launcher.cpp:6008
+#: launcher.cpp:207 launcher.cpp:6051
 msgid "ANR FG (beta)"
 msgstr "ANR FG (бета)"
 
@@ -735,7 +735,7 @@ msgstr "Контрастность"
 msgid "Lit surfaces and highlights stand out more; deep shadows keep their detail, black and white kept."
 msgstr "Освещённые поверхности и блики выделяются сильнее; в глубоких тенях детали сохраняются, чёрный и белый не меняются."
 
-#: launcher.cpp:344 launcher.cpp:5437
+#: launcher.cpp:344 launcher.cpp:5480
 msgid "Frame generation"
 msgstr "Генерация кадров"
 
@@ -1355,7 +1355,7 @@ msgid "An antivirus may be holding it back"
 msgstr "Возможно, его блокирует антивирус"
 
 #. toast_bad
-#: launcher.cpp:1077 launcher.cpp:6264
+#: launcher.cpp:1077 launcher.cpp:6307
 msgid "No Kit folder to build the game's code with"
 msgstr "Нет папки Kit для сборки кода игры"
 
@@ -1488,7 +1488,7 @@ msgid "its folder could not be put in place"
 msgstr "не удалось поставить его папку на место"
 
 #. snprintf
-#: launcher.cpp:1486 launcher.cpp:5944
+#: launcher.cpp:1486 launcher.cpp:5987
 msgid "graphics.anr_dll is not a path"
 msgstr "graphics.anr_dll — не путь"
 
@@ -1501,7 +1501,7 @@ msgid "its DLL is not signed by Apex Compute, Inc., so it was taken out again"
 msgstr "его DLL не подписана Apex Compute, Inc., поэтому она снова удалена"
 
 #. toast
-#: launcher.cpp:1565 launcher.cpp:1614 launcher.cpp:4668 launcher.cpp:4914
+#: launcher.cpp:1565 launcher.cpp:1614 launcher.cpp:4693 launcher.cpp:4957
 msgid "Wait for the update to finish, or stop it first"
 msgstr "Дождитесь завершения обновления или сначала остановите его"
 
@@ -1660,7 +1660,7 @@ msgid "Update failed: %s"
 msgstr "Ошибка обновления: %s"
 
 #. snprintf
-#: launcher.cpp:2930 launcher.cpp:7055
+#: launcher.cpp:2930 launcher.cpp:7099
 msgid "unknown error"
 msgstr "неизвестная ошибка"
 
@@ -1678,12 +1678,12 @@ msgid "Built %ls"
 msgstr "Сборка от %ls"
 
 #. side_link
-#: launcher.cpp:3001 launcher.cpp:5364 launcher.cpp:5374 launcher.cpp:5397
+#: launcher.cpp:3001 launcher.cpp:5407 launcher.cpp:5417 launcher.cpp:5440
 msgid "Report a problem"
 msgstr "Сообщить о проблеме"
 
 #. side_link
-#: launcher.cpp:3002 launcher.cpp:4839
+#: launcher.cpp:3002 launcher.cpp:4864
 msgid "Clear shaders"
 msgstr "Очистить шейдеры"
 
@@ -1813,7 +1813,7 @@ msgid "Not version 1.12 (System tab)"
 msgstr "Не версия 1.12 (вкладка «Система»)"
 
 #. check_line, toast_bad
-#: launcher.cpp:3204 launcher.cpp:4794
+#: launcher.cpp:3204 launcher.cpp:4819
 msgid "Game not found"
 msgstr "Игра не найдена"
 
@@ -2105,1296 +2105,1332 @@ msgid "Save files"
 msgstr "Файлы сохранений"
 
 #. text
-#: launcher.cpp:3491 launcher.cpp:4429
+#: launcher.cpp:3491 launcher.cpp:4454
 msgid "(none)"
 msgstr "(нет)"
 
-#: launcher.cpp:3590
+#. text
+#: launcher.cpp:3506
+msgid "Game cache"
+msgstr "Кэш игры"
+
+#. w_button
+#: launcher.cpp:3507
+msgid "Clear"
+msgstr "Очистить"
+
+#: launcher.cpp:3510
+msgid "%.1f GB of the disc's files. Clear it if the sound is gone or a loading screen never ends."
+msgstr "Файлы с диска, %.1f ГБ. Очистите, если пропал звук или загрузка не заканчивается."
+
+#: launcher.cpp:3512
+msgid "Empty: the game fills it as you play."
+msgstr "Пусто: игра заполнит его по ходу игры."
+
+#: launcher.cpp:3612
 msgid "Won %ls"
 msgstr "Получен %ls"
 
-#: launcher.cpp:3591
+#: launcher.cpp:3613
 msgid "Won"
 msgstr "Получен"
 
 #. text
-#: launcher.cpp:3600
+#: launcher.cpp:3622
 msgid "The trophies come from the game's own files: once the game is found (System tab), they show here."
 msgstr "Трофеи берутся из файлов самой игры: когда игра будет найдена (вкладка «Система»), они появятся здесь."
 
-#: launcher.cpp:3604
+#: launcher.cpp:3626
 msgid "Platinum"
 msgstr "Платиновый"
 
-#: launcher.cpp:3604
+#: launcher.cpp:3626
 msgid "Gold"
 msgstr "Золотой"
 
-#: launcher.cpp:3604
+#: launcher.cpp:3626
 msgid "Silver"
 msgstr "Серебряный"
 
-#: launcher.cpp:3604
+#: launcher.cpp:3626
 msgid "Bronze"
 msgstr "Бронзовый"
 
-#: launcher.cpp:3618
+#: launcher.cpp:3640
 msgid "%d of %d won  ·  %d%%"
 msgstr "Получено %d из %d  ·  %d%%"
 
 #. text
-#: launcher.cpp:3646
+#: launcher.cpp:3668
 msgid "Hidden trophy"
 msgstr "Скрытый трофей"
 
 #. text
-#: launcher.cpp:3647
+#: launcher.cpp:3669
 msgid "What it is for shows once it is won."
 msgstr "За что он даётся, станет видно после получения."
 
 #. text
-#: launcher.cpp:3648
+#: launcher.cpp:3670
 msgid "Won in the multiplayer, which this port does not have. The platinum does without it."
 msgstr "Получается в мультиплеере, которого в этом порте нет. Для платины он не нужен."
 
-#: launcher.cpp:3654
+#: launcher.cpp:3676
 msgid "Not in this port"
 msgstr "Нет в этом порте"
 
-#: launcher.cpp:3654
+#: launcher.cpp:3676
 msgid "Not won yet"
 msgstr "Ещё не получен"
 
 #. w_label
-#: launcher.cpp:3676 launcher.cpp:3762 launcher.cpp:6096 launcher.cpp:6124
+#: launcher.cpp:3698 launcher.cpp:3784 launcher.cpp:6139 launcher.cpp:6167
 msgid "HD textures"
 msgstr "HD-текстуры"
 
-#: launcher.cpp:3736
+#: launcher.cpp:3758
 msgid "about %d minutes"
 msgstr "примерно %d мин"
 
-#: launcher.cpp:3736
+#: launcher.cpp:3758
 msgid "about %.1f hours"
 msgstr "примерно %.1f ч"
 
-#: launcher.cpp:3748
+#: launcher.cpp:3770
 msgid "The game's own textures, made twice as big by your graphics card, as a mod for you alone. Clearest at 1440p and up, on what the camera sees close: cloth, leather, metal, the ground."
 msgstr "Текстуры самой игры, увеличенные вдвое вашей видеокартой, — мод только для вас. Заметнее всего при 1440p и выше на том, что близко к камере: ткань, кожа, металл, земля."
 
-#: launcher.cpp:3763
+#: launcher.cpp:3785
 msgid "Quick"
 msgstr "Быстро"
 
-#: launcher.cpp:3764
+#: launcher.cpp:3786
 msgid "Kratos, his weapons and chains"
 msgstr "Кратос, его оружие и цепи"
 
-#: launcher.cpp:3765
+#: launcher.cpp:3787
 msgid "Every texture up to 512 a side: mostly the levels' small things, little to see in play"
 msgstr "Все текстуры со стороной до 512: в основном мелкие предметы уровней, в игре почти незаметно"
 
-#: launcher.cpp:3766
+#: launcher.cpp:3788
 msgid "Every texture up to 1024 a side"
 msgstr "Все текстуры со стороной до 1024"
 
 #. text
-#: launcher.cpp:3780
+#: launcher.cpp:3802
 msgid "Play, or closing this window, stops it: it goes on from there next time."
 msgstr "Кнопка «Играть» или закрытие этого окна остановит работу: в следующий раз она продолжится."
 
-#: launcher.cpp:3790
+#: launcher.cpp:3812
 msgid "Set up…"
 msgstr "Подготовить…"
 
-#: launcher.cpp:3790
+#: launcher.cpp:3812
 msgid "Go on"
 msgstr "Продолжить"
 
-#: launcher.cpp:3790
+#: launcher.cpp:3812
 msgid "Make"
 msgstr "Создать"
 
 #. w_button
-#: launcher.cpp:3792
+#: launcher.cpp:3814
 msgid "Delete…"
 msgstr "Удалить…"
 
 #. toast_bad
-#: launcher.cpp:3795 launcher.cpp:5240
+#: launcher.cpp:3817 launcher.cpp:5283
 msgid "The HD textures could not be made"
 msgstr "Не удалось создать HD-текстуры"
 
-#: launcher.cpp:3796
+#: launcher.cpp:3818
 msgid "Made: it is in the list below"
 msgstr "Созданы: они в списке ниже"
 
-#: launcher.cpp:3797
+#: launcher.cpp:3819
 msgid "Needs a download of %d MB first, once"
 msgstr "Сначала нужно один раз скачать %d МБ"
 
-#: launcher.cpp:3799
+#: launcher.cpp:3821
 msgid "Partly made: it goes on where it stopped"
 msgstr "Созданы частично: работа продолжится с места остановки"
 
-#: launcher.cpp:3800
+#: launcher.cpp:3822
 msgid "Takes %ls on this PC, and %.1f GB of disk"
 msgstr "Займёт на этом ПК %ls и %.1f ГБ на диске"
 
 #. text
-#: launcher.cpp:3807
+#: launcher.cpp:3829
 msgid "This graphics card's memory may be too small for it: a smaller choice is safer."
 msgstr "Памяти этой видеокарты может не хватить: вариант поменьше надёжнее."
 
 #. toast_bad
-#: launcher.cpp:3873
+#: launcher.cpp:3895
 msgid "The mods folder could not be made"
 msgstr "Не удалось создать папку модов"
 
 #. text
-#: launcher.cpp:3920
+#: launcher.cpp:3942
 msgid "Mods folder"
 msgstr "Папка модов"
 
 #. w_button
-#: launcher.cpp:3922
+#: launcher.cpp:3944
 msgid "Open folder…"
 msgstr "Открыть папку…"
 
 #. text
-#: launcher.cpp:3930
+#: launcher.cpp:3952
 msgid "No mods yet. Put a mod's folder or its .zip into the mods folder: it shows here, switched on."
 msgstr "Модов пока нет. Поместите папку мода или его .zip в папку модов: он появится здесь уже включённым."
 
-#: launcher.cpp:3946
+#: launcher.cpp:3968
 msgid "by "
 msgstr "автор: "
 
-#: launcher.cpp:3946
+#: launcher.cpp:3968
 msgid "  ·  by "
 msgstr "  ·  автор: "
 
-#: launcher.cpp:3962
+#: launcher.cpp:3984
 msgid "Not read: %ls"
 msgstr "Не прочитан: %ls"
 
-#: launcher.cpp:3965
+#: launcher.cpp:3987
 msgid "%d file"
 msgstr "%d файл"
 
-#: launcher.cpp:3965
+#: launcher.cpp:3987
 msgid "%d files"
 msgstr "Файлов: %d"
 
-#: launcher.cpp:3969
+#: launcher.cpp:3991
 msgid "%d of them from %ls, above"
 msgstr "%d из них берутся из %ls (выше)"
 
-#: launcher.cpp:3980
+#: launcher.cpp:4002
 msgid "archive: %d file"
 msgstr "archive: %d файл"
 
-#: launcher.cpp:3980
+#: launcher.cpp:4002
 msgid "archive: %d files"
 msgstr "archive: файлов — %d"
 
-#: launcher.cpp:3983
+#: launcher.cpp:4005
 msgid "text: %d file"
 msgstr "text: %d файл"
 
-#: launcher.cpp:3983
+#: launcher.cpp:4005
 msgid "text: %d files"
 msgstr "text: файлов — %d"
 
-#: launcher.cpp:3984
+#: launcher.cpp:4006
 msgid ", packed when the game starts"
 msgstr ", упаковываются при запуске игры"
 
-#: launcher.cpp:3988
+#: launcher.cpp:4010
 msgid "textures: %d picture"
 msgstr "textures: %d картинка"
 
-#: launcher.cpp:3988
+#: launcher.cpp:4010
 msgid "textures: %d pictures"
 msgstr "textures: картинок — %d"
 
-#: launcher.cpp:3989
+#: launcher.cpp:4011
 msgid ", %d more by aliases.txt"
 msgstr ", ещё %d через aliases.txt"
 
-#: launcher.cpp:3991
+#: launcher.cpp:4013
 msgid "not read by this build yet:"
 msgstr "эта версия пока не читает:"
 
-#: launcher.cpp:4012
+#: launcher.cpp:4034
 msgid "At the last start the mods' archive and text were not packed: %ls"
 msgstr "При последнем запуске archive и text модов не были упакованы: %ls"
 
 #. text
-#: launcher.cpp:4018
+#: launcher.cpp:4040
 msgid "The first one in the list wins where two mods have the same file. Mods are files alone: the game's folder is never changed."
 msgstr "Если у двух модов есть один и тот же файл, берётся файл из мода, что выше в списке. Моды — это только файлы: папка игры никогда не меняется."
 
 #. text
-#: launcher.cpp:4020
+#: launcher.cpp:4042
 msgid "Use mods is off: the game starts without any of them."
 msgstr "Параметр «Включить моды» выключен: игра запустится без модов."
 
-#: launcher.cpp:4041
+#: launcher.cpp:4063
 msgid "other players can reach it"
 msgstr "доступен для других игроков"
 
-#: launcher.cpp:4042
+#: launcher.cpp:4064
 msgid "others reach it once introduced"
 msgstr "доступен для других после знакомства"
 
-#: launcher.cpp:4043
+#: launcher.cpp:4065
 msgid "others reach it only through another node"
 msgstr "доступен для других только через другой узел"
 
-#: launcher.cpp:4044
+#: launcher.cpp:4066
 msgid "how others reach it is not known yet"
 msgstr "доступность для других пока неизвестна"
 
-#: launcher.cpp:4045
+#: launcher.cpp:4067
 msgid "Your node is on: %ls."
 msgstr "Ваш узел работает: %ls."
 
-#: launcher.cpp:4046
+#: launcher.cpp:4068
 msgid "Your node is starting…"
 msgstr "Ваш узел запускается…"
 
-#: launcher.cpp:4047
+#: launcher.cpp:4069
 msgid "Your node did not start: %ls"
 msgstr "Ваш узел не запустился: %ls"
 
-#: launcher.cpp:4048
+#: launcher.cpp:4070
 msgid "Your node starts once your online ID is set."
 msgstr "Ваш узел запустится, когда будет задан ваш сетевой ID."
 
-#: launcher.cpp:4052
+#: launcher.cpp:4074
 msgid "Another player online has the same online ID as you. The game tells players apart by it, so the two of you never meet in a match: change yours."
 msgstr "У другого игрока в сети такой же сетевой ID, как у вас. Игра различает игроков по нему, поэтому вы никогда не встретитесь в матче: измените свой."
 
-#: launcher.cpp:4059
+#: launcher.cpp:4081
 msgid "Your community node is on. Players on it: %d. Pairs that play through it now: %d."
 msgstr "Ваш узел сообщества работает. Игроков на нём: %d. Пар, играющих через него сейчас: %d."
 
-#: launcher.cpp:4062
+#: launcher.cpp:4084
 msgid "Your PC is not a community node yet: nothing from the internet reaches it. Allow Python in Windows' firewall, and forward UDP port %d on your router to this PC. It is checked again every few minutes."
 msgstr "Ваш ПК ещё не стал узлом сообщества: из интернета до него ничего не доходит. Разрешите Python в брандмауэре Windows и перенаправьте на роутере UDP-порт %d на этот ПК. Проверка повторяется каждые несколько минут."
 
-#: launcher.cpp:4066
+#: launcher.cpp:4088
 msgid "Your PC cannot be a community node on this connection: another router, or the address your provider shares between its customers (CGNAT), is in front of your router, and lets nothing in."
 msgstr "При этом подключении ваш ПК не может быть узлом сообщества: перед вашим роутером стоит другой роутер или общий адрес провайдера (CGNAT), и снаружи ничего не проходит."
 
-#: launcher.cpp:4069
+#: launcher.cpp:4091
 msgid "Your PC is not a community node: another program uses UDP port %d."
 msgstr "Ваш ПК не является узлом сообщества: UDP-порт %d занят другой программой."
 
-#: launcher.cpp:4071
+#: launcher.cpp:4093
 msgid "Your PC is not a community node yet: no server answered the check whether the internet reaches it. It is tried again every few minutes."
 msgstr "Ваш ПК ещё не стал узлом сообщества: ни один сервер не ответил на проверку доступности из интернета. Попытка повторяется каждые несколько минут."
 
-#: launcher.cpp:4073
+#: launcher.cpp:4095
 msgid "Your community node: checking whether the internet reaches it…"
 msgstr "Ваш узел сообщества: проверяется, доступен ли он из интернета…"
 
-#: launcher.cpp:4077
+#: launcher.cpp:4099
 msgid "Auto finds the other players through the BitTorrent DHT and on this PC's network: anyone who looks for Ascension-R players there can see this PC's address while this window or the game is open on Auto. Windows may ask to let Python through: allow it."
 msgstr "«Авто» находит других игроков через BitTorrent DHT и в сети этого ПК: любой, кто ищет там игроков Ascension-R, может увидеть адрес этого ПК, пока это окно или игра открыты в режиме «Авто». Windows может спросить, пропустить ли Python: разрешите."
 
-#: launcher.cpp:4087
+#: launcher.cpp:4109
 msgid "Players on this PC's network join at %ls. From the internet: forward TCP 10070 and 10012 and TCP and UDP 36101 to this PC on its router and give them its internet address, or have everyone join one virtual network (Tailscale, ZeroTier, Radmin VPN) and give its address. Windows may ask to let Python through: allow it."
 msgstr "Игроки из сети этого ПК подключаются по адресу %ls. Из интернета: пробросьте на роутере TCP 10070 и 10012, а также TCP и UDP 36101 на этот ПК и дайте игрокам его интернет-адрес, или пусть все подключатся к одной виртуальной сети (Tailscale, ZeroTier, Radmin VPN), и дайте адрес ПК в ней. Windows может спросить, пропустить ли Python: разрешите."
 
-#: launcher.cpp:4090
+#: launcher.cpp:4112
 msgid "this PC's address"
 msgstr "адрес этого ПК"
 
-#: launcher.cpp:4094
+#: launcher.cpp:4116
 msgid "The players you play with see your PC's address. Nothing goes to Sony's servers."
 msgstr "Игроки, с которыми вы играете, видят адрес вашего ПК. На серверы Sony ничего не отправляется."
 
-#: launcher.cpp:4099
+#: launcher.cpp:4121
 msgid "Your PC keeps in touch with every node here, and players who cannot reach each other go through the quickest by itself. Each name is the one its owner gave it."
 msgstr "Ваш ПК поддерживает связь со всеми этими узлами, а игроки, которые не могут соединиться напрямую, автоматически идут через самый быстрый. Имя каждому узлу дал его владелец."
 
-#: launcher.cpp:4122
+#: launcher.cpp:4144
 msgid "COMMUNITY NODES: %d"
 msgstr "УЗЛЫ СООБЩЕСТВА: %d"
 
 #. text
-#: launcher.cpp:4126
+#: launcher.cpp:4148
 msgid "None found yet. Players who reach each other themselves need none."
 msgstr "Пока не найдено. Игрокам, которые соединяются напрямую, они не нужны."
 
-#: launcher.cpp:4132
+#: launcher.cpp:4154
 msgid "Node without a name"
 msgstr "Узел без имени"
 
-#: launcher.cpp:4133
+#: launcher.cpp:4155
 msgid "%d ms · "
 msgstr "%d мс · "
 
-#: launcher.cpp:4134
+#: launcher.cpp:4156
 msgid "players: %d"
 msgstr "игроков: %d"
 
-#: launcher.cpp:4135
+#: launcher.cpp:4157
 msgid " · in use"
 msgstr " · используется"
 
-#: launcher.cpp:4140
+#: launcher.cpp:4162
 msgid "and %d more nodes"
 msgstr "и ещё узлов: %d"
 
-#: launcher.cpp:4164
+#: launcher.cpp:4186
 msgid "ONLINE NOW: %d"
 msgstr "СЕЙЧАС В СЕТИ: %d"
 
 #. text
-#: launcher.cpp:4168
+#: launcher.cpp:4190
 msgid "No other player yet. Players show up here while their launcher or game runs on Auto."
 msgstr "Других игроков пока нет. Игроки появляются здесь, пока их лаунчер или игра работают в режиме «Авто»."
 
-#: launcher.cpp:4179
+#: launcher.cpp:4201
 msgid " · through %ls"
 msgstr " · через %ls"
 
-#: launcher.cpp:4179
+#: launcher.cpp:4201
 msgid " · through another node"
 msgstr " · через другой узел"
 
-#: launcher.cpp:4181
+#: launcher.cpp:4203
 msgid " · another region's game, no match together"
 msgstr " · версия другого региона, общий матч невозможен"
 
-#: launcher.cpp:4182
+#: launcher.cpp:4204
 msgid " · heard of from another node"
 msgstr " · известен от другого узла"
 
-#: launcher.cpp:4187
+#: launcher.cpp:4209
 msgid "and %d more"
 msgstr "и ещё %d"
 
-#: launcher.cpp:4213
+#: launcher.cpp:4235
 msgid "Which key or mouse button plays each PS3 button."
 msgstr "Какая клавиша или кнопка мыши отвечает за каждую кнопку PS3."
 
 #. w_label
-#: launcher.cpp:4263
+#: launcher.cpp:4288
 msgid "Keyboard keys"
 msgstr "Назначение клавиш"
 
 #. w_button
-#: launcher.cpp:4264
+#: launcher.cpp:4289
 msgid "Edit keys…"
 msgstr "Изменить клавиши…"
 
 #. text
-#: launcher.cpp:4272
+#: launcher.cpp:4297
 msgid "Off: drawn as on the PS3. The game reads these when it starts."
 msgstr "«Выкл.»: отрисовка как на PS3. Игра читает их при запуске."
 
-#: launcher.cpp:4315
+#: launcher.cpp:4340
 msgid "no AA"
 msgstr "без AA"
 
-#: launcher.cpp:4317
+#: launcher.cpp:4342
 msgid "frame generation"
 msgstr "генерация кадров"
 
-#: launcher.cpp:4317
+#: launcher.cpp:4342
 msgid "ANR FG"
 msgstr "ANR FG"
 
-#: launcher.cpp:4318
+#: launcher.cpp:4343
 msgid "no cap"
 msgstr "без лимита"
 
 #. w_button
-#: launcher.cpp:4328
+#: launcher.cpp:4353
 msgid "PLAY"
 msgstr "ИГРАТЬ"
 
-#: launcher.cpp:4329
+#: launcher.cpp:4354
 msgid "QUIT"
 msgstr "ВЫХОД"
 
-#: launcher.cpp:4329
+#: launcher.cpp:4354
 msgid "SAVE"
 msgstr "СОХРАНИТЬ"
 
 #. text_w, w_button
-#: launcher.cpp:4329 launcher.cpp:4435 launcher.cpp:4436
+#: launcher.cpp:4354 launcher.cpp:4460 launcher.cpp:4461
 msgid "DEFAULTS"
 msgstr "СБРОС"
 
-#: launcher.cpp:4354
+#: launcher.cpp:4379
 msgid "%ls preset"
 msgstr "Пресет «%ls»"
 
-#: launcher.cpp:4355
+#: launcher.cpp:4380
 msgid "Custom setup"
 msgstr "Свои настройки"
 
 #. text, glow_text
-#: launcher.cpp:4408 launcher.cpp:4409
+#: launcher.cpp:4433 launcher.cpp:4434
 msgid "KEYBOARD KEYS"
 msgstr "НАЗНАЧЕНИЕ КЛАВИШ"
 
 #. text
-#: launcher.cpp:4410
+#: launcher.cpp:4435
 msgid "Click an action, then press a key or a mouse button. Backspace clears it, Esc gives up. Edit ascension-r.ini to give an action more than one key."
 msgstr "Щёлкните по действию, затем нажмите клавишу или кнопку мыши. Backspace очищает назначение, Esc отменяет. Чтобы назначить действию несколько клавиш, отредактируйте ascension-r.ini."
 
 #. text
-#: launcher.cpp:4429
+#: launcher.cpp:4454
 msgid "Press a key or button"
 msgstr "Нажмите клавишу или кнопку"
 
 #. text_w, w_button
-#: launcher.cpp:4435 launcher.cpp:4438
+#: launcher.cpp:4460 launcher.cpp:4463
 msgid "CANCEL"
 msgstr "ОТМЕНА"
 
 #. w_button
-#: launcher.cpp:4437
+#: launcher.cpp:4462
 msgid "OK"
 msgstr "OK"
 
 #. toast
-#: launcher.cpp:4708
+#: launcher.cpp:4733
 msgid "Game ready"
 msgstr "Игра готова"
 
 #. toast_bad, toast
-#: launcher.cpp:4717 launcher.cpp:5235
+#: launcher.cpp:4742 launcher.cpp:5278
 msgid "Stopped"
 msgstr "Остановлено"
 
 #. toast_bad
-#: launcher.cpp:4717 launcher.cpp:4739
+#: launcher.cpp:4742 launcher.cpp:4764
 msgid "The game could not be prepared"
 msgstr "Не удалось подготовить игру"
 
 #. pick_file
-#: launcher.cpp:4727
+#: launcher.cpp:4752
 msgid "Choose GOWA.elf"
 msgstr "Выберите GOWA.elf"
 
-#: launcher.cpp:4729
+#: launcher.cpp:4754
 msgid "Not GOWA.elf 1.12: decrypt GOWA.SELF of the update, not EBOOT.BIN"
 msgstr "Это не GOWA.elf 1.12: расшифруйте GOWA.SELF обновления, а не EBOOT.BIN"
 
 #. toast_bad
-#: launcher.cpp:4730
+#: launcher.cpp:4755
 msgid "Not the game's GOWA.elf"
 msgstr "Это не GOWA.elf игры"
 
-#: launcher.cpp:4738
+#: launcher.cpp:4763
 msgid "Could not keep GOWA.elf"
 msgstr "Не удалось сохранить GOWA.elf"
 
-#: launcher.cpp:4755
+#: launcher.cpp:4780
 msgid "another release"
 msgstr "другой выпуск"
 
-#: launcher.cpp:4755
+#: launcher.cpp:4780
 msgid "not decrypted"
 msgstr "не расшифрована"
 
-#: launcher.cpp:4755
+#: launcher.cpp:4780
 msgid "another build"
 msgstr "другая сборка"
 
 #. toast
-#: launcher.cpp:4764 launcher.cpp:4791
+#: launcher.cpp:4789 launcher.cpp:4816
 msgid "No better copy found"
 msgstr "Лучшей копии не найдено"
 
 #. toast
-#: launcher.cpp:4768
+#: launcher.cpp:4793
 msgid "Game found"
 msgstr "Игра найдена"
 
 #. toast
-#: launcher.cpp:4768
+#: launcher.cpp:4793
 msgid "Game folder set"
 msgstr "Папка игры задана"
 
 #. toast_bad
-#: launcher.cpp:4771 launcher.cpp:4786 launcher.cpp:6279
+#: launcher.cpp:4796 launcher.cpp:4811 launcher.cpp:6322
 msgid "The game's folder could not be set"
 msgstr "Не удалось задать папку игры"
 
-#: launcher.cpp:4773
+#: launcher.cpp:4798
 msgid "Found %ls in %ls. This port runs %ls 1.12"
 msgstr "Найдено %ls в %ls. Этот порт работает с %ls 1.12"
 
 #. toast_bad
-#: launcher.cpp:4774
+#: launcher.cpp:4799
 msgid "Another release of the game"
 msgstr "Другой выпуск игры"
 
 #. toast_bad
-#: launcher.cpp:4779
+#: launcher.cpp:4804
 msgid "The disc is an ISO"
 msgstr "Диск в виде ISO"
 
 #. toast_bad
-#: launcher.cpp:4779
+#: launcher.cpp:4804
 msgid "Found the update, not the disc"
 msgstr "Найдено обновление, но не диск"
 
 #. toast_bad
-#: launcher.cpp:4783
+#: launcher.cpp:4808
 msgid "Found the disc, not its update"
 msgstr "Найден диск, но не его обновление"
 
 #. toast_bad
-#: launcher.cpp:4784
+#: launcher.cpp:4809
 msgid "The disc's files are encrypted"
 msgstr "Файлы диска зашифрованы"
 
 #. toast_bad
-#: launcher.cpp:4785
+#: launcher.cpp:4810
 msgid "Found the game, but not all of it"
 msgstr "Игра найдена, но не целиком"
 
 #. toast_bad
-#: launcher.cpp:4785
+#: launcher.cpp:4810
 msgid "Found the game, but not 1.12's files"
 msgstr "Игра найдена, но без файлов версии 1.12"
 
-#: launcher.cpp:4788
+#: launcher.cpp:4813
 msgid "No game in %ls"
 msgstr "Нет игры в %ls"
 
 #. toast_bad
-#: launcher.cpp:4789
+#: launcher.cpp:4814
 msgid "No game in that folder"
 msgstr "В этой папке нет игры"
 
-#: launcher.cpp:4793
+#: launcher.cpp:4818
 msgid "Not found on this PC. Browse to its folder (%ls)"
 msgstr "На этом ПК не найдена. Укажите её папку через «Обзор» (%ls)"
 
 #. toast_bad
-#: launcher.cpp:4804 launcher.cpp:4916
+#: launcher.cpp:4829 launcher.cpp:4959
 msgid "No shader cache in the settings"
 msgstr "В настройках нет кэша шейдеров"
 
 #. toast
-#: launcher.cpp:4832
+#: launcher.cpp:4857
 msgid "No compiled shaders to clear"
 msgstr "Нет скомпилированных шейдеров для очистки"
 
-#: launcher.cpp:4836
+#: launcher.cpp:4861
 msgid "Move %.0f MB of compiled shaders to the Recycle Bin?\n\nThe next start builds the vertex shaders first; the rest come as the game reaches them."
 msgstr "Переместить %.0f MB скомпилированных шейдеров в корзину?\n\nПри следующем запуске сначала соберутся вершинные шейдеры, остальные — по мере того, как игра до них дойдёт."
 
 #. toast_bad
-#: launcher.cpp:4845
+#: launcher.cpp:4870 launcher.cpp:4887
 msgid "Not cleared: is the game running?"
 msgstr "Не очищено: игра запущена?"
 
 #. toast
-#: launcher.cpp:4846
+#: launcher.cpp:4871
 msgid "Shaders cleared"
 msgstr "Шейдеры очищены"
 
-#: launcher.cpp:4897
+#. toast
+#: launcher.cpp:4879
+msgid "The game cache is empty"
+msgstr "Кэш игры пуст"
+
+#: launcher.cpp:4883
+msgid "Delete the game cache (%.1f GB)?\n\nYour saves and settings are not in it. The game makes it again as you play."
+msgstr "Удалить кэш игры (%.1f ГБ)?\n\nСохранений и настроек в нём нет. Игра создаст его заново по ходу игры."
+
+#: launcher.cpp:4886
+msgid "Clear the game cache"
+msgstr "Очистка кэша игры"
+
+#. toast
+#: launcher.cpp:4888
+msgid "Game cache cleared"
+msgstr "Кэш игры очищен"
+
+#: launcher.cpp:4940
 msgid "Pixel shaders built: %u new, %u kept from before%s"
 msgstr "Пиксельные шейдеры собраны: новых — %u, сохранено с прошлого раза — %u%s"
 
-#: launcher.cpp:4897
+#: launcher.cpp:4940
 msgid ", some failed"
 msgstr ", часть не удалась"
 
-#: launcher.cpp:4901
+#: launcher.cpp:4944
 msgid "Shaders not built: %s"
 msgstr "Шейдеры не собраны: %s"
 
 #. toast
-#: launcher.cpp:4904
+#: launcher.cpp:4947
 msgid "Building shaders stopped"
 msgstr "Сборка шейдеров остановлена"
 
 #. toast_bad
-#: launcher.cpp:4945 launcher.cpp:4968
+#: launcher.cpp:4988 launcher.cpp:5011
 msgid "Could not start building shaders"
 msgstr "Не удалось начать сборку шейдеров"
 
-#: launcher.cpp:5047
+#: launcher.cpp:5090
 msgid "it stopped (%lu)%ls"
 msgstr "процесс остановился (%lu)%ls"
 
 #. toast
-#: launcher.cpp:5164 launcher.cpp:6157
+#: launcher.cpp:5207 launcher.cpp:6200
 msgid "Wait for the HD textures to finish, or stop them first (Mods tab)"
 msgstr "Дождитесь окончания работы над HD-текстурами или остановите её (вкладка «Моды»)"
 
 #. toast_bad
-#: launcher.cpp:5170
+#: launcher.cpp:5213
 msgid "No Kit folder beside the program"
 msgstr "Рядом с программой нет папки Kit"
 
 #. toast_bad
-#: launcher.cpp:5188
+#: launcher.cpp:5231
 msgid "Could not start the build"
 msgstr "Не удалось начать сборку"
 
 #. toast
-#: launcher.cpp:5191
+#: launcher.cpp:5234
 msgid "Building the game's code: about 25 minutes"
 msgstr "Сборка кода игры: около 25 минут"
 
 #. toast
-#: launcher.cpp:5191
+#: launcher.cpp:5234
 msgid "Building the game's code: about 10 minutes"
 msgstr "Сборка кода игры: около 10 минут"
 
 #. toast
-#: launcher.cpp:5199 launcher.cpp:6156
+#: launcher.cpp:5242 launcher.cpp:6199
 msgid "Wait for the game's code build to finish first"
 msgstr "Сначала дождитесь завершения сборки кода игры"
 
 #. toast_bad
-#: launcher.cpp:5217
+#: launcher.cpp:5260
 msgid "The HD textures could not be started"
 msgstr "Не удалось запустить создание HD-текстур"
 
 #. toast
-#: launcher.cpp:5234
+#: launcher.cpp:5277
 msgid "HD textures: ready to make"
 msgstr "HD-текстуры: можно создавать"
 
 #. toast
-#: launcher.cpp:5234
+#: launcher.cpp:5277
 msgid "The HD textures are made"
 msgstr "HD-текстуры созданы"
 
 #. toast
-#: launcher.cpp:5235
+#: launcher.cpp:5278
 msgid "Stopped: Go on makes the rest"
 msgstr "Остановлено: «Продолжить» создаст остальное"
 
 #. toast_bad
-#: launcher.cpp:5239
+#: launcher.cpp:5282
 msgid "HD textures: something they need is missing, set them up again"
 msgstr "HD-текстуры: чего-то не хватает, подготовьте их заново"
 
 #. toast
-#: launcher.cpp:5291
+#: launcher.cpp:5334
 msgid "The game's code is built"
 msgstr "Код игры собран"
 
 #. toast
-#: launcher.cpp:5292
+#: launcher.cpp:5335
 msgid "Stopped: Build goes on from there"
 msgstr "Остановлено: «Собрать» продолжит с этого места"
 
 #. toast_bad
-#: launcher.cpp:5293
+#: launcher.cpp:5336
 msgid "The game's code could not be built"
 msgstr "Не удалось собрать код игры"
 
 #. toast_bad
-#: launcher.cpp:5306
+#: launcher.cpp:5349
 msgid "The game's code was damaged: building it again"
 msgstr "Код игры был повреждён: он собирается заново"
 
 #. toast_bad
-#: launcher.cpp:5308
+#: launcher.cpp:5351
 msgid "The game's code could not be loaded"
 msgstr "Не удалось загрузить код игры"
 
 #. toast_bad
-#: launcher.cpp:5317
+#: launcher.cpp:5360
 msgid "No build log yet"
 msgstr "Журнала сборки пока нет"
 
-#: launcher.cpp:5343
+#: launcher.cpp:5386
 msgid "The report is a zip file for you to attach to an issue on GitHub. The game sends nothing by itself.\n\nIt holds the logs of your last sessions, your button presses and the files the game opened in them, your settings, the log of building the game's code, this PC's hardware and driver versions, and Windows' records of crashes of this game.\n\nFolder paths and your Windows name are hidden. No game files are in it."
 msgstr "Отчёт — это zip-файл, который вы прикладываете к issue на GitHub. Игра сама ничего не отправляет.\n\nВ нём журналы ваших последних сессий, нажатия кнопок и файлы, которые игра в них открывала, ваши настройки, журнал сборки кода игры, оборудование этого ПК и версии драйверов, а также записи Windows о сбоях этой игры.\n\nПути к папкам и ваше имя в Windows скрыты. Файлов игры в нём нет."
 
-#: launcher.cpp:5350
+#: launcher.cpp:5393
 msgid "The report is a zip file for you to attach to an issue on GitHub. The game sends nothing by itself.\n\nIt holds the logs of your last sessions, your button presses and the files the game opened in them, your settings, this PC's hardware and driver versions, and Windows' records of crashes of this game.\n\nFolder paths and your Windows name are hidden. No game files are in it."
 msgstr "Отчёт — это zip-файл, который вы прикладываете к issue на GitHub. Игра сама ничего не отправляет.\n\nВ нём журналы ваших последних сессий, нажатия кнопок и файлы, которые игра в них открывала, ваши настройки, оборудование этого ПК и версии драйверов, а также записи Windows о сбоях этой игры.\n\nПути к папкам и ваше имя в Windows скрыты. Файлов игры в нём нет."
 
-#: launcher.cpp:5358
+#: launcher.cpp:5401
 msgid "Make the report"
 msgstr "Создать отчёт"
 
-#: launcher.cpp:5366
+#: launcher.cpp:5409
 msgid "Make a problem report?"
 msgstr "Создать отчёт о проблеме?"
 
-#: launcher.cpp:5368
+#: launcher.cpp:5411
 msgid "Include my saves, so the problem can be loaded where it happened"
 msgstr "Добавить мои сохранения, чтобы проблему можно было загрузить там, где она возникла"
 
 #. toast_bad
-#: launcher.cpp:5382
+#: launcher.cpp:5425
 msgid "Could not make the report"
 msgstr "Не удалось создать отчёт"
 
-#: launcher.cpp:5388
+#: launcher.cpp:5431
 msgid "%ls\n\nAttach it to a new issue and say what happened and where you were in the game."
 msgstr "%ls\n\nПрикрепите его к новому issue и опишите, что случилось и где вы были в игре."
 
-#: launcher.cpp:5391
+#: launcher.cpp:5434
 msgid "Open GitHub"
 msgstr "Открыть GitHub"
 
-#: launcher.cpp:5391
+#: launcher.cpp:5434
 msgid "Show the file"
 msgstr "Показать файл"
 
-#: launcher.cpp:5399
+#: launcher.cpp:5442
 msgid "The report is ready"
 msgstr "Отчёт готов"
 
-#: launcher.cpp:5426
+#: launcher.cpp:5469
 msgid "The GPU stopped behind frame generation's swap chain (AMD FSR), which has happened at the start of the game on some PCs. Turning it off keeps everything else, FSR's scaling too. You can turn it on again in the Graphics tab."
 msgstr "GPU остановился за цепочкой обмена (swap chain) генерации кадров (AMD FSR) — такое бывало при запуске игры на некоторых ПК. Если её выключить, всё остальное сохранится, включая масштабирование FSR. Снова включить её можно на вкладке «Графика»."
 
-#: launcher.cpp:5432
+#: launcher.cpp:5475
 msgid "Turn frame generation off"
 msgstr "Выключить генерацию кадров"
 
-#: launcher.cpp:5432
+#: launcher.cpp:5475
 msgid "Keep it on"
 msgstr "Не выключать"
 
-#: launcher.cpp:5439
+#: launcher.cpp:5482
 msgid "The game froze in the last session, with frame generation on"
 msgstr "В прошлой сессии игра зависла с включённой генерацией кадров"
 
-#: launcher.cpp:5446
+#: launcher.cpp:5489
 msgid "The game froze with frame generation on"
 msgstr "Игра зависла с включённой генерацией кадров"
 
 #. toast
-#: launcher.cpp:5452
+#: launcher.cpp:5495
 msgid "Frame generation is off"
 msgstr "Генерация кадров выключена"
 
 #. toast_bad
-#: launcher.cpp:5453
+#: launcher.cpp:5496
 msgid "Could not save the settings"
 msgstr "Не удалось сохранить настройки"
 
-#: launcher.cpp:5465
+#: launcher.cpp:5508
 msgid "The last session crashed. Make a report of it?"
 msgstr "Прошлая сессия завершилась сбоем. Создать отчёт?"
 
-#: launcher.cpp:5466
+#: launcher.cpp:5509
 msgid "The last session lost the graphics device. Make a report of it?"
 msgstr "В прошлой сессии было потеряно графическое устройство. Создать отчёт?"
 
-#: launcher.cpp:5467
+#: launcher.cpp:5510
 msgid "The game froze in the last session. Make a report of it?"
 msgstr "В прошлой сессии игра зависла. Создать отчёт?"
 
-#: launcher.cpp:5468
+#: launcher.cpp:5511
 msgid "The game did not start in the last session. Make a report of it?"
 msgstr "В прошлой сессии игра не запустилась. Создать отчёт?"
 
-#: launcher.cpp:5469
+#: launcher.cpp:5512
 msgid "The last session stopped without saying why. Make a report of it?"
 msgstr "Прошлая сессия прервалась без объяснения причин. Создать отчёт?"
 
-#: launcher.cpp:5488
+#: launcher.cpp:5531
 msgid "The game's folder: %ls, or a folder it is under"
 msgstr "Папка игры: %ls или папка, в которой она лежит"
 
 #. snprintf
-#: launcher.cpp:5692
+#: launcher.cpp:5735
 msgid "no save files to export"
 msgstr "нет файлов сохранений для экспорта"
 
 #. snprintf
-#: launcher.cpp:5696
+#: launcher.cpp:5739
 msgid "export failed"
 msgstr "ошибка экспорта"
 
 #. snprintf
-#: launcher.cpp:5701
+#: launcher.cpp:5744
 msgid "could not save destination zip file"
 msgstr "не удалось сохранить целевой zip-файл"
 
 #. snprintf
-#: launcher.cpp:5717 launcher.cpp:5775
+#: launcher.cpp:5760 launcher.cpp:5818
 msgid "could not create backup folder"
 msgstr "не удалось создать папку резервной копии"
 
 #. snprintf
-#: launcher.cpp:5730
+#: launcher.cpp:5773
 msgid "no save folders found (missing PARAM.SFO)"
 msgstr "папки сохранений не найдены (нет PARAM.SFO)"
 
 #. snprintf
-#: launcher.cpp:5733
+#: launcher.cpp:5776
 msgid "the zip holds duplicate save folders"
 msgstr "в zip есть повторяющиеся папки сохранений"
 
 #. snprintf
-#: launcher.cpp:5747
+#: launcher.cpp:5790
 msgid "could not back up existing saves"
 msgstr "не удалось создать резервную копию сохранений"
 
 #. snprintf
-#: launcher.cpp:5753
+#: launcher.cpp:5796
 msgid "could not create saves folder"
 msgstr "не удалось создать папку сохранений"
 
-#: launcher.cpp:5761
+#: launcher.cpp:5804
 msgid "could not replace save folder"
 msgstr "не удалось заменить папку сохранения"
 
-#: launcher.cpp:5770
+#: launcher.cpp:5813
 msgid "save target is not a folder"
 msgstr "целевой объект сохранения не является папкой"
 
-#: launcher.cpp:5780
+#: launcher.cpp:5823
 msgid "could not replace existing save folder"
 msgstr "не удалось заменить существующую папку сохранения"
 
-#: launcher.cpp:5788
+#: launcher.cpp:5831
 msgid "could not move imported save folder"
 msgstr "не удалось переместить импортированную папку сохранения"
 
 #. toast
-#: launcher.cpp:5826
+#: launcher.cpp:5869
 msgid "Saves exported to zip"
 msgstr "Сохранения экспортированы в zip"
 
 #. toast
-#: launcher.cpp:5826
+#: launcher.cpp:5869
 msgid "Saves imported"
 msgstr "Сохранения импортированы"
 
-#: launcher.cpp:5830
+#: launcher.cpp:5873
 msgid "Save export: %s"
 msgstr "Экспорт сохранений: %s"
 
-#: launcher.cpp:5830
+#: launcher.cpp:5873
 msgid "Save import: %s"
 msgstr "Импорт сохранений: %s"
 
-#: launcher.cpp:5836
+#: launcher.cpp:5879
 msgid "%ls\n\nA backup of your previous saves was kept at:\n%ls"
 msgstr "%ls\n\nРезервная копия прежних сохранений сохранена в:\n%ls"
 
 #. pick_file
-#: launcher.cpp:5838 launcher.cpp:5893 launcher.cpp:5904 launcher.cpp:5914
+#: launcher.cpp:5881 launcher.cpp:5936 launcher.cpp:5947 launcher.cpp:5957
 msgid "Import save backup"
 msgstr "Импорт резервной копии сохранений"
 
 #. toast
-#: launcher.cpp:5846 launcher.cpp:5910 launcher.cpp:6268
+#: launcher.cpp:5889 launcher.cpp:5953 launcher.cpp:6311
 msgid "Save operation in progress"
 msgstr "Операция с сохранениями уже выполняется"
 
 #. toast_bad
-#: launcher.cpp:5848 launcher.cpp:5912
+#: launcher.cpp:5891 launcher.cpp:5955
 msgid "No saves folder configured"
 msgstr "Папка сохранений не настроена"
 
 #. toast_bad
-#: launcher.cpp:5850
+#: launcher.cpp:5893
 msgid "No save files to export"
 msgstr "Нет файлов сохранений для экспорта"
 
 #. pick_save_file
-#: launcher.cpp:5857
+#: launcher.cpp:5900
 msgid "Export save backup"
 msgstr "Экспорт резервной копии сохранений"
 
 #. pick_save_file, pick_file
-#: launcher.cpp:5857 launcher.cpp:5914 launcher.cpp:5982
+#: launcher.cpp:5900 launcher.cpp:5957 launcher.cpp:6025
 msgid "Zip files"
 msgstr "Файлы zip"
 
 #. toast_bad
-#: launcher.cpp:5860
+#: launcher.cpp:5903
 msgid "Cannot export into the saves folder"
 msgstr "Нельзя экспортировать в папку сохранений"
 
 #. toast_bad
-#: launcher.cpp:5875
+#: launcher.cpp:5918
 msgid "Could not start export"
 msgstr "Не удалось начать экспорт"
 
 #. toast
-#: launcher.cpp:5878
+#: launcher.cpp:5921
 msgid "Exporting saves…"
 msgstr "Экспорт сохранений…"
 
-#: launcher.cpp:5884
+#: launcher.cpp:5927
 msgid "Importing replaces each matching save folder with the version from this backup. A safety copy of your current saves will be saved first in save-backups\\."
 msgstr "Импорт заменит каждую совпадающую папку сохранения версией из этой резервной копии. Сначала будет создана резервная копия текущих сохранений в save-backups\\."
 
-#: launcher.cpp:5888
+#: launcher.cpp:5931
 msgid "Import saves"
 msgstr "Импортировать сохранения"
 
-#: launcher.cpp:5888
+#: launcher.cpp:5931
 msgid "Cancel"
 msgstr "Отмена"
 
-#: launcher.cpp:5895
+#: launcher.cpp:5938
 msgid "Import saves from this zip?"
 msgstr "Импортировать сохранения из этого zip?"
 
 #. toast_bad
-#: launcher.cpp:5933
+#: launcher.cpp:5976
 msgid "Could not start import"
 msgstr "Не удалось начать импорт"
 
 #. toast
-#: launcher.cpp:5936
+#: launcher.cpp:5979
 msgid "Importing saves…"
 msgstr "Импорт сохранений…"
 
 #. snprintf
-#: launcher.cpp:5968
+#: launcher.cpp:6011
 msgid "no zip named"
 msgstr "zip не указан"
 
 #. pick_file
-#: launcher.cpp:5982
+#: launcher.cpp:6025
 msgid "ANR FG's zip (anr-fg-...-addon.zip, or -full.zip)"
 msgstr "zip ANR FG (anr-fg-...-addon.zip или -full.zip)"
 
 #. toast
-#: launcher.cpp:5984
+#: launcher.cpp:6027
 msgid "ANR FG is in place: the game uses it from the next start"
 msgstr "ANR FG на месте: игра будет использовать его со следующего запуска"
 
-#: launcher.cpp:5985
+#: launcher.cpp:6028
 msgid "ANR FG: "
 msgstr "ANR FG: "
 
-#: launcher.cpp:5995
+#: launcher.cpp:6038
 msgid "ANR FG is Apex Neural Rendering's frame generation, by Apex Compute, in beta. It is not part of Ascension-R and has no licence of its own, so it is not in the download.\n\nAscension-R can download the newest release's addon zip (about 4 MB) from Apex Compute's own releases on GitHub (github.com/apex-compute/ANR), check it against the SHA-256 GitHub lists and Apex Compute's signature, and set it up in the anr folder beside the program. Nothing else is sent or installed."
 msgstr "ANR FG — генерация кадров Apex Neural Rendering от Apex Compute, в бета-версии. Она не входит в Ascension-R и не имеет собственной лицензии, поэтому её нет в загрузке.\n\nAscension-R может скачать addon zip последнего релиза (около 4 MB) из релизов самой Apex Compute на GitHub (github.com/apex-compute/ANR), сверить его с SHA-256 из списка GitHub и подписью Apex Compute и установить в папку anr рядом с программой. Больше ничего не отправляется и не устанавливается."
 
-#: launcher.cpp:6003 launcher.cpp:6055 launcher.cpp:6091
+#: launcher.cpp:6046 launcher.cpp:6098 launcher.cpp:6134
 msgid "Download and set up"
 msgstr "Скачать и установить"
 
-#: launcher.cpp:6003
+#: launcher.cpp:6046
 msgid "Choose a zip I have"
 msgstr "Выбрать свой zip"
 
-#: launcher.cpp:6003 launcher.cpp:6055 launcher.cpp:6091 launcher.cpp:6185
+#: launcher.cpp:6046 launcher.cpp:6098 launcher.cpp:6134 launcher.cpp:6228
 msgid "Not now"
 msgstr "Не сейчас"
 
-#: launcher.cpp:6010 launcher.cpp:6017
+#: launcher.cpp:6053 launcher.cpp:6060
 msgid "Download ANR FG?"
 msgstr "Скачать ANR FG?"
 
-#: launcher.cpp:6039
+#: launcher.cpp:6082
 msgid "%ls%ls%ls %hs (%d MB)"
 msgstr "%ls%ls%ls %hs (%d MB)"
 
-#: launcher.cpp:6040
+#: launcher.cpp:6083
 msgid " and "
 msgstr " и "
 
-#: launcher.cpp:6043
+#: launcher.cpp:6086
 msgid "%ls Its DLL is NVIDIA's, under NVIDIA's RTX SDK license, so it is not in the download.\n\nAscension-R can download %ls from NVIDIA's own DLSS repository on GitHub (github.com/NVIDIA/DLSS), check it against the SHA-256 Ascension-R keeps and NVIDIA's signature, and put it in the dlss folder beside the program. Nothing else is sent or installed."
 msgstr "%ls Эта DLL принадлежит NVIDIA и распространяется по лицензии NVIDIA RTX SDK, поэтому её нет в загрузке.\n\nAscension-R может скачать %ls из собственного репозитория DLSS от NVIDIA на GitHub (github.com/NVIDIA/DLSS), сверить с SHA-256, который хранит Ascension-R, и подписью NVIDIA и положить в папку dlss рядом с программой. Больше ничего не отправляется и не устанавливается."
 
-#: launcher.cpp:6047
+#: launcher.cpp:6090
 msgid "NVIDIA DLSS frame generation makes a frame between each two with NVIDIA's own model, on GeForce RTX 40 and newer cards."
 msgstr "Генерация кадров NVIDIA DLSS создаёт кадр между каждыми двумя с помощью собственной модели NVIDIA на видеокартах GeForce RTX 40 и новее."
 
-#: launcher.cpp:6049
+#: launcher.cpp:6092
 msgid "NVIDIA DLSS builds the picture with NVIDIA's own model on GeForce RTX and other NVIDIA RTX cards."
 msgstr "NVIDIA DLSS строит картинку с помощью собственной модели NVIDIA на видеокартах GeForce RTX и других NVIDIA RTX."
 
-#: launcher.cpp:6060
+#: launcher.cpp:6103
 msgid "NVIDIA DLSS (beta)"
 msgstr "NVIDIA DLSS (бета)"
 
-#: launcher.cpp:6062 launcher.cpp:6069
+#: launcher.cpp:6105 launcher.cpp:6112
 msgid "Download NVIDIA DLSS?"
 msgstr "Скачать NVIDIA DLSS?"
 
-#: launcher.cpp:6081
+#: launcher.cpp:6124
 msgid "Making HD textures needs three things that are not in the release (%d MB):\n\n• Pillow and NumPy, from the Python Package Index (pypi.org)\n• Real-ESRGAN, the upscaler with its model, from GitHub (github.com/xinntao/Real-ESRGAN)\n\nAscension-R downloads them, checks each against the SHA-256 it keeps, and puts them in the hd-tools folder beside your settings. Then it times your graphics card for a few seconds, to say how long each choice takes. Nothing is installed in Windows, and nothing of your game is sent."
 msgstr "Для создания HD-текстур нужны три вещи, которых нет в выпуске (%d МБ):\n\n• Pillow и NumPy из Python Package Index (pypi.org)\n• Real-ESRGAN, программа увеличения с моделью, с GitHub (github.com/xinntao/Real-ESRGAN)\n\nAscension-R скачает их, сверит каждую с сохранённым SHA-256 и положит в папку hd-tools рядом с вашими настройками. Затем несколько секунд он будет замерять видеокарту, чтобы сказать, сколько займёт каждый вариант. В Windows ничего не устанавливается, и ничего из вашей игры не отправляется."
 
-#: launcher.cpp:6098 launcher.cpp:6105
+#: launcher.cpp:6141 launcher.cpp:6148
 msgid "Download what HD textures need?"
 msgstr "Скачать то, что нужно для HD-текстур?"
 
-#: launcher.cpp:6113
+#: launcher.cpp:6156
 msgid "The textures made on this PC are deleted, and what a stopped run left. The game's own are not touched. To have them again they have to be made again."
 msgstr "Будут удалены текстуры, созданные на этом ПК, и то, что осталось от остановленной работы. Текстуры самой игры не затрагиваются. Чтобы вернуть их, придётся создать их заново."
 
-#: launcher.cpp:6119
+#: launcher.cpp:6162
 msgid "Delete"
 msgstr "Удалить"
 
-#: launcher.cpp:6119
+#: launcher.cpp:6162
 msgid "Keep them"
 msgstr "Оставить"
 
-#: launcher.cpp:6126 launcher.cpp:6134
+#: launcher.cpp:6169 launcher.cpp:6177
 msgid "Delete the HD textures?"
 msgstr "Удалить HD-текстуры?"
 
-#: launcher.cpp:6128
+#: launcher.cpp:6171
 msgid "Also delete the tools that were downloaded for them"
 msgstr "Удалить и скачанные для них инструменты"
 
 #. toast
-#: launcher.cpp:6141
+#: launcher.cpp:6184
 msgid "The HD textures are deleted"
 msgstr "HD-текстуры удалены"
 
 #. toast_bad
-#: launcher.cpp:6142
+#: launcher.cpp:6185
 msgid "Some files in the HD textures folder were left there"
 msgstr "Некоторые файлы в папке HD-текстур оставлены"
 
 #. toast
-#: launcher.cpp:6159
+#: launcher.cpp:6202
 msgid "Wait for the game setup to finish first"
 msgstr "Сначала дождитесь завершения настройки игры"
 
 #. toast
-#: launcher.cpp:6160
+#: launcher.cpp:6203
 msgid "Wait for the shader build to finish first"
 msgstr "Сначала дождитесь завершения сборки шейдеров"
 
 #. toast
-#: launcher.cpp:6161
+#: launcher.cpp:6204
 msgid "Wait for the save export or import to finish first"
 msgstr "Сначала дождитесь завершения экспорта или импорта сохранений"
 
 #. toast
-#: launcher.cpp:6162
+#: launcher.cpp:6205
 msgid "Wait for the current download to finish first"
 msgstr "Сначала дождитесь завершения текущей загрузки"
 
-#: launcher.cpp:6165
+#: launcher.cpp:6208
 msgid "Update to %ls?"
 msgstr "Обновить до %ls?"
 
-#: launcher.cpp:6168
+#: launcher.cpp:6211
 msgid "Ascension-R will download version %ls (%llu MB) from GitHub, check its SHA-256 against the release, and restart to install it.\n\nAfterwards the launcher rebuilds the game's code (about 10 minutes, or about 25 with Optimise for this PC). Your settings, saves, and mods are kept."
 msgstr "Ascension-R загрузит версию %ls (%llu МБ) с GitHub, сверит её SHA-256 с релизом и перезапустится для установки.\n\nПосле этого лаунчер пересоберёт код игры (около 10 минут или около 25 с «Оптимизация под этот ПК»). Ваши настройки, сохранения и моды сохранятся."
 
-#: launcher.cpp:6175
+#: launcher.cpp:6218
 msgid "Ascension-R will download version %ls from GitHub, check its SHA-256 against the release, and restart to install it.\n\nAfterwards the launcher rebuilds the game's code (about 10 minutes, or about 25 with Optimise for this PC). Your settings, saves, and mods are kept."
 msgstr "Ascension-R загрузит версию %ls с GitHub, сверит её SHA-256 с релизом и перезапустится для установки.\n\nПосле этого лаунчер пересоберёт код игры (около 10 минут или около 25 с «Оптимизация под этот ПК»). Ваши настройки, сохранения и моды сохранятся."
 
-#: launcher.cpp:6183
+#: launcher.cpp:6226
 msgid "Update now"
 msgstr "Обновить сейчас"
 
-#: launcher.cpp:6184
+#: launcher.cpp:6227
 msgid "Open release page"
 msgstr "Открыть страницу релиза"
 
 #. toast_bad
-#: launcher.cpp:6209
+#: launcher.cpp:6252
 msgid "Could not start the update"
 msgstr "Не удалось начать обновление"
 
-#: launcher.cpp:6213
+#: launcher.cpp:6256
 msgid "Downloading update %s"
 msgstr "Загрузка обновления %s"
 
 #. toast
-#: launcher.cpp:6263
+#: launcher.cpp:6306
 msgid "The game's code is still being built"
 msgstr "Код игры ещё собирается"
 
 #. toast_bad
-#: launcher.cpp:6295
+#: launcher.cpp:6338
 msgid "Multiplayer could not start"
 msgstr "Не удалось запустить мультиплеер"
 
 #. toast
-#: launcher.cpp:6301 launcher.cpp:6727
+#: launcher.cpp:6344 launcher.cpp:6771
 msgid "Saved"
 msgstr "Сохранено"
 
 #. pick_file
-#: launcher.cpp:6328
+#: launcher.cpp:6372
 msgid "Choose rpcs3.exe"
 msgstr "Выберите rpcs3.exe"
 
 #. toast
-#: launcher.cpp:6333
+#: launcher.cpp:6377
 msgid "Now choose the game's license file (.rap)"
 msgstr "Теперь выберите файл лицензии игры (.rap)"
 
 #. pick_file
-#: launcher.cpp:6336
+#: launcher.cpp:6380
 msgid "The game's license file"
 msgstr "Файл лицензии игры"
 
 #. pick_file
-#: launcher.cpp:6336
+#: launcher.cpp:6380
 msgid "License file (*.rap)"
 msgstr "Файл лицензии (*.rap)"
 
 #. toast
-#: launcher.cpp:6361
+#: launcher.cpp:6405
 msgid "Defaults back: Save or Play keeps them"
 msgstr "Возвращены значения по умолчанию: «Сохранить» или «Играть» оставит их"
 
-#: launcher.cpp:6791
+#: launcher.cpp:6835
 msgid "Multiplayer: cannot find gowa-host: is the address right?"
 msgstr "Мультиплеер: не удаётся найти gowa-host: адрес верный?"
 
-#: launcher.cpp:6810
+#: launcher.cpp:6854
 msgid "Compiling the game's code"
 msgstr "Компиляция кода игры"
 
 #. swprintf
-#: launcher.cpp:6827
+#: launcher.cpp:6871
 msgid "Making the textures"
 msgstr "Создание текстур"
 
-#: launcher.cpp:7055
+#: launcher.cpp:7099
 msgid "Could not start the updater: %ls"
 msgstr "Не удалось запустить обновление: %ls"
 
 #. snprintf
-#: launcher.cpp:7064 launcher.cpp:7065
+#: launcher.cpp:7108 launcher.cpp:7109
 msgid "ANR FG is Windows only"
 msgstr "ANR FG только для Windows"
 
-#: game_find.cpp:502
+#: game_find.cpp:509
 msgid "%.1f GB"
 msgstr "%.1f GB"
 
-#: game_find.cpp:503
+#: game_find.cpp:510
 msgid "%.0f MB"
 msgstr "%.0f MB"
 
-#: game_find.cpp:504
+#: game_find.cpp:511
 msgid "%llu bytes"
 msgstr "%llu байт"
 
-#: game_find.cpp:513
+#: game_find.cpp:520
 msgid "Playable, but no behind-the-scenes films: %hs is missing"
 msgstr "Играть можно, но без роликов о съёмках: нет файла %hs"
 
-#: game_find.cpp:515
+#: game_find.cpp:522
 msgid "Playable, but no behind-the-scenes films: %hs has %llu bytes, not %llu"
 msgstr "Играть можно, но без роликов о съёмках: в %hs %llu байт, а не %llu"
 
-#: game_find.cpp:518
+#: game_find.cpp:525
 msgid "Playable, but no behind-the-scenes films: %hs is broken (%llu bytes)"
 msgstr "Играть можно, но без роликов о съёмках: %hs повреждён (%llu байт)"
 
-#: game_find.cpp:525
+#: game_find.cpp:532
 msgid "%hs is not the game's own (a mod or a repack): if something is wrong in the game, put the original back"
 msgstr "%hs — не оригинальный файл игры (мод или перепаковка): если в игре что-то не так, верните оригинал"
 
-#: game_find.cpp:621
+#: game_find.cpp:646
 msgid "The disc (%hs) without its update to 1.12: install the updates 1.04 to 1.12 in RPCS3 (File, Install Packages, in that order), then Auto detect"
 msgstr "Диск (%hs) без обновления до 1.12: установите обновления с 1.04 по 1.12 в RPCS3 (File, Install Packages, по порядку), затем нажмите «Автопоиск»"
 
-#: game_find.cpp:625
+#: game_find.cpp:650
 msgid "The update of %hs is in %ls, but not its disc: Browse to the disc's folder (the one holding PS3_GAME)"
 msgstr "Обновление %hs есть в %ls, но не его диск: укажите через «Обзор» папку диска (ту, где лежит PS3_GAME)"
 
-#: game_find.cpp:629
+#: game_find.cpp:654
 msgid "RPCS3 has the disc as an ISO, %ls: open it (Mount), copy all of it into a folder, and Browse to that folder"
 msgstr "В RPCS3 диск в виде ISO, %ls: откройте его («Подключить»), скопируйте всё в папку и укажите её через «Обзор»"
 
-#: game_find.cpp:633
+#: game_find.cpp:658
 msgid "The disc's files in %ls are encrypted: a dump never decrypted. A decrypted copy is needed"
 msgstr "Файлы диска в %ls зашифрованы: это дамп, который так и не расшифровали. Нужна расшифрованная копия"
 
-#: game_find.cpp:641
+#: game_find.cpp:666
 msgid "Not every update is installed: %d file missing, %hs first. Install 1.04 to 1.12, in order"
 msgstr "Установлены не все обновления: не хватает %d файла, первый — %hs. Установите с 1.04 по 1.12 по порядку"
 
-#: game_find.cpp:642
+#: game_find.cpp:667
 msgid "Not every update is installed: %d files missing, %hs first. Install 1.04 to 1.12, in order"
 msgstr "Установлены не все обновления: недостающих файлов — %d, первый — %hs. Установите с 1.04 по 1.12 по порядку"
 
-#: game_find.cpp:645
+#: game_find.cpp:670
 msgid "Not every update is installed: %d file differs, %hs first. Install 1.04 to 1.12, in order"
 msgstr "Установлены не все обновления: отличается %d файл, первый — %hs. Установите с 1.04 по 1.12 по порядку"
 
-#: game_find.cpp:646
+#: game_find.cpp:671
 msgid "Not every update is installed: %d files differ, %hs first. Install 1.04 to 1.12, in order"
 msgstr "Установлены не все обновления: отличающихся файлов — %d, первый — %hs. Установите с 1.04 по 1.12 по порядку"
 
-#: game_find.cpp:651
+#: game_find.cpp:676
 msgid "Not the whole disc: %d of the game's %d files missing (%ls), %hs first. Copy all of the disc again"
 msgstr "Диск неполный: нет файлов игры — %d из %d (%ls), первый — %hs. Скопируйте весь диск заново"
 
-#: game_find.cpp:656
+#: game_find.cpp:681
 msgid "Not the whole game: %d of its %d files missing (%ls), %hs first. Install the game again"
 msgstr "Игра неполная: нет её файлов — %d из %d (%ls), первый — %hs. Установите игру заново"
 
-#: game_find.cpp:659
+#: game_find.cpp:684
 msgid "Files not as the disc has them: %d, %hs first (%llu bytes, not %llu). Copy the disc again"
 msgstr "Файлы не как на диске: %d, первый — %hs (%llu байт, а не %llu). Скопируйте диск заново"
 
-#: game_find.cpp:660
+#: game_find.cpp:685
 msgid "Files not as 1.12 has them: %d, %hs first (%llu bytes, not %llu). Install the game again"
 msgstr "Файлы не как в 1.12: %d, первый — %hs (%llu байт, а не %llu). Установите игру заново"
 
-#: game_find.cpp:663
+#: game_find.cpp:688
 msgid "%d of the disc's files is not as the disc has it, %hs first. Copy all of the disc again"
 msgstr "%d файл не совпадает с тем, что на диске, первый — %hs. Скопируйте весь диск заново"
 
-#: game_find.cpp:664
+#: game_find.cpp:689
 msgid "%d of the disc's files are not as the disc has them, %hs first. Copy all of the disc again"
 msgstr "Файлов, не совпадающих с диском: %d, первый — %hs. Скопируйте весь диск заново"
 
-#: game_find.cpp:667
+#: game_find.cpp:692
 msgid "%d of the game's files is not as version 1.12 has it, %hs first. Install the game again"
 msgstr "%d файл игры не совпадает с версией 1.12, первый — %hs. Установите игру заново"
 
-#: game_find.cpp:668
+#: game_find.cpp:693
 msgid "%d of the game's files are not as version 1.12 has them, %hs first. Install the game again"
 msgstr "Файлов игры, не совпадающих с версией 1.12: %d, первый — %hs. Установите игру заново"
 
 #. say
-#: game_find.cpp:1338
+#: game_find.cpp:1363
 msgid "A file is in the way"
 msgstr "Мешает файл"
 
 #. say
-#: game_find.cpp:1348
+#: game_find.cpp:1373
 msgid "A real folder with files is in the way"
 msgstr "Мешает настоящая папка с файлами"
 
 #. say
-#: game_find.cpp:1367
+#: game_find.cpp:1392
 msgid "Not a folder"
 msgstr "Это не папка"
 
 #. say
-#: game_find.cpp:1370
+#: game_find.cpp:1395
 msgid "A link cannot lead to a network folder"
 msgstr "Ссылка не может вести в сетевую папку"
 
 #. say
-#: game_find.cpp:1372 game_find.cpp:1377 game_find.cpp:1399
+#: game_find.cpp:1397 game_find.cpp:1402 game_find.cpp:1424
 msgid "Cannot make the link"
 msgstr "Не удаётся создать ссылку"
 
 #. say
-#: game_find.cpp:1412
+#: game_find.cpp:1437
 msgid "Cannot replace the link"
 msgstr "Не удаётся заменить ссылку"
 

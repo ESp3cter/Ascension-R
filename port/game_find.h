@@ -86,6 +86,11 @@ void game_films_text(const GameInfo* g, wchar_t* out, size_t n);
 /* GameInfo's archives_changed in a line for the player. "" with none. */
 void game_changed_text(const GameInfo* g, wchar_t* out, size_t n);
 
+/* The game's cache of its disc (/dev_hdd1: <vfs>\cache\<id>\fios, up to 2 GB for each title): how many files it is and
+ * their bytes, or, with clear, how many were deleted; -1, one could not be (the game has it open). The game takes what
+ * is in it as it is: with pieces of a sound stream broken there is no sound, and a level's loading never ends (#122). */
+int game_disc_cache(const wchar_t* vfs, int clear, unsigned long long* bytes);
+
 /* The archives in dir's USRDIR, one at a time: for the problem report of a title with no list. */
 struct GameArchive {
     const wchar_t* name;

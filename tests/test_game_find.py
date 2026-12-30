@@ -76,6 +76,11 @@ int wmain(int argc, wchar_t** argv)
                    g.first_missing[0] ? g.first_missing : g.first_wrong[0] ? g.first_wrong : "-", text);
         }
     }
+    else if (!wcscmp(argv[1], L"cache")) {   /* cache <vfs> [clear] */
+        unsigned long long bytes;
+        const int n = game_disc_cache(argv[2], argc > 3, &bytes);
+        printf("%d %llu\n", n, bytes);
+    }
     else if (!wcscmp(argv[1], L"archives")) {
         game_archives_each(argv[2], [](const GameArchive* a, void*) {
             printf("%ls %llu %llu %llu %s\n", a->name, a->size, a->whole, a->table, a->ends); }, NULL);
@@ -408,19 +413,20 @@ class GameFind(unittest.TestCase):
         lines = self.run_t("pair", emu, "files")[5].split("\n")
         self.assertEqual(lines[1].split(), ["5", "1", "0", "USRDIR/TPPS.PSARC"])
 
-    def _us_disc(self):
-        """The US disc (a title with no list of files) and its update, every archive beginning as one does."""
-        disc = make_disc(self.p("dumps", "BCUS98232"), title_id="BCUS98232")
-        emu = make_rpcs3(self.p("emu"), title_id="BCUS98232", disc=self.p("dumps", "BCUS98232"))
-        for d in (os.path.join(disc, "USRDIR"), os.path.join(emu, "dev_hdd0", "game", "BCUS98232", "USRDIR")):
+    def _us_disc(self, tid="BCUS98232"):
+        """The US disc, or the Asian one (titles with no list of files), and its update, every archive beginning as one does."""
+        us = tid == "BCUS98232"
+        disc = make_disc(self.p("dumps", tid), title_id=tid)
+        emu = make_rpcs3(self.p("emu"), title_id=tid, disc=self.p("dumps", tid))
+        for d in (os.path.join(disc, "USRDIR"), os.path.join(emu, "dev_hdd0", "game", tid, "USRDIR")):
             for n in os.listdir(d):
                 if n.upper().endswith(".PSARC"):
                     Path(d, n).write_bytes(psarc([("/A.TXT", n.encode())]))
-        # Two with the table's bytes the US disc's have, by the number of their files: 30 a file, 2 a block.
-        Path(disc, "USRDIR", "GAME.PSARC").write_bytes(self._table(7032))
+        # Two with the table's bytes that disc's have, by the number of their files: 30 a file, 2 a block.
+        Path(disc, "USRDIR", "GAME.PSARC").write_bytes(self._table(7032 if us else 7064))
         Path(disc, "USRDIR", "SHELL.PSARC").write_bytes(self._table(4026))
-        Path(emu, "dev_hdd0", "game", "BCUS98232", "USRDIR", "TPPS.PSARC").write_bytes(self._table(23346))
-        Path(emu, "dev_hdd0", "game", "BCUS98232", "USRDIR", "TPPS1.PSARC").write_bytes(self._table(44180))
+        Path(emu, "dev_hdd0", "game", tid, "USRDIR", "TPPS.PSARC").write_bytes(self._table(23346 if us else 23378))
+        Path(emu, "dev_hdd0", "game", tid, "USRDIR", "TPPS1.PSARC").write_bytes(self._table(44180 if us else 44178))
         for k in "12":
             Path(disc, "USRDIR", "EXTRASCIN%s.PSARC" % k).write_bytes(FILMS)
         return disc, emu
@@ -454,6 +460,39 @@ class GameFind(unittest.TestCase):
         size = res.stat().st_size
         self.assertIn("RESOURCES.PSARC %d %d 141932 %s\n" % (size, size, self.gowa.ends_sha256(str(res))),
                       " ".join(self.run_t("archives", disc)))
+
+    def test_an_asian_disc_of_either_pressing(self):
+        # issue #122: the sound of the films is in the language archive or in the film's, and both are the game's own
+        disc, emu = self._us_disc("BCAS25016")
+        for name, tables in (("CRTN", (86086, 87084)), ("INTROCIN", (10790, 11668)), ("STAT", (160418, 160582))):
+            p = Path(disc, "USRDIR", name + ".PSARC")
+            for size, says in ((tables[1] - 24, name + ".PSARC is not"), (tables[0], "-"), (tables[1], "-")):
+                p.write_bytes(self._table(size))
+                self.assertTrue(self.run_t("pair", emu, "files")[5].split("\n")[2].startswith(says), (name, size))
+
+    def test_the_other_pressings_tables_are_not_the_us_discs(self):
+        disc, emu = self._us_disc()
+        Path(disc, "USRDIR", "CRTN.PSARC").write_bytes(self._table(87084))
+        self.assertTrue(self.run_t("pair", emu, "files")[5].split("\n")[2].startswith("CRTN.PSARC is not the game's own"))
+
+    def test_the_games_cache_is_measured_and_cleared(self):
+        # issue #122: only the cache's own two files, of the titles there are, and nothing beside them
+        vfs = self.p("vfs")
+        fios = Path(vfs, "cache", "BCAS25016", "fios")
+        self.assertEqual(self.run_t("cache", vfs), ["0", "0"])
+        fios.mkdir(parents=True)
+        for name, size in (("cache.idx", 100), ("cache.dat", 5000), ("other.bin", 7)):
+            (fios / name).write_bytes(bytes(size))
+        mine = Path(vfs, "cache", "mine", "fios")
+        mine.mkdir(parents=True)
+        (mine / "cache.dat").write_bytes(b"keep")
+        self.assertEqual(self.run_t("cache", vfs), ["2", "5100"])
+        with open(fios / "cache.idx", "rb"):     # as the game has it: the index is held, and the data stays with it
+            self.assertEqual(self.run_t("cache", vfs, "clear")[0], "-1")
+            self.assertTrue((fios / "cache.dat").exists())
+        self.assertEqual(self.run_t("cache", vfs, "clear"), ["2", "5100"])
+        self.assertEqual(sorted(os.listdir(fios)), ["other.bin"])
+        self.assertTrue((mine / "cache.dat").exists())
 
     def test_the_files_multiplayer_plays_from(self):
         # issue #80: the report of a US disc lists them, to tell what its data has that the EU disc's has not

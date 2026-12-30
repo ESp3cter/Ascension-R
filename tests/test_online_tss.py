@@ -42,6 +42,10 @@ class OnlineTss(unittest.TestCase):
         doc = json.loads((TSS / "ProtocolConfig.json").read_text(encoding="utf-8"))
         self.assertEqual(doc, {"Interface": {"HostCutoffRTT": 1000.0}})
 
+    def test_a_search_goes_on_for_ten_minutes(self):
+        """The game's own 120 s end in "An error occurred while searching for a match" (#122)."""
+        self.assertEqual(json.loads((TSS / "MatchConfig.json").read_text(encoding="utf-8"))["MatchConfig"]["SAMTotalSearchTime"], 600)
+
     def test_playlist_levels_for_every_multiplayer_mode(self):
         doc = json.loads((TSS / "Playlist.json").read_text(encoding="utf-8"))
         modes = {m["GameMode"]: m["Levels"] for m in doc["GameModes"]}
