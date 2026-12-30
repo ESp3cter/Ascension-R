@@ -524,8 +524,8 @@ Play.
   patches that Sony's server once left in the game's data folder (`DCDS`) are not used, or that game would meet nobody
   ([note](notes/2026-12-30-old-multiplayer-patches.md)).
   While the game looks for a match, a note at the left of its picture says how many players are online and how many look
-  for a match, you included, what you and the others look for (Quick Play, or a mode and its number of players), and how
-  many have other multiplayer data. Players in Quick Play also meet those who chose a mode, when more of them get a match
+  for a match, you included, and what up to four others look for (Quick Play, or a mode and its number of players). With
+  nobody else online it says how many have other multiplayer data. Players in Quick Play also meet those who chose a mode, when more of them get a match
   that way ([note](notes/2026-12-30-who-searches-for-what.md)).
 - **Host** (`host`) and **Join** (`join`): one PC runs the matchmaking for its own game and the players who join it at
   its address (**Host's address**, `server`): on one network, over the internet with the ports the tab names forwarded
