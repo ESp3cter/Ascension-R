@@ -215,12 +215,156 @@ static void counts_say(char* out, size_t n, const PoolCounts& d)
  * Unlock FPS section below says why). */
 extern "C" { volatile LONG g_gowa_level_loading = 0; }
 
+/* The pool packed when it runs short (issue #123: at CYN450 80 KB of room, 65.6 MB in 90 holes, a texture of 87 KB,
+ * and the game stopped). Three things kept those holes from being closed; docs/notes/2026-12-30-pool-holes.md.
+ *
+ * The first is the loader's. While it works ([0x9DDEA0] not 0) the manager leaves the pool as it is, so that no block
+ * moves under what it reads. Before each texture it makes, func_0039D858 reads [0x9B26A4], "the pool has holes": if
+ * set, it asks for the packing ([0x9E02E8] = 1), leaves the texture, and comes back to it each frame until the holes are
+ * gone. But only the packer (func_0039F3C4) clears or sets that flag as it goes, and the loader keeps it from running:
+ * holes made since are not in it, and the loader goes on.
+ *
+ * At 0x0039DAB8 r3 is the flag as read. With it 0, room short and PACK_HOLES of holes, it is set, as the packer would
+ * have: the loader's own way does the rest, and the packer clears it. Blocks it cannot move leave holes: a request is
+ * made again only with PACK_HOLES more than the last packing left. A load the game waits for with no frame made never
+ * has the packer run: after PACK_WAIT ms the flag is taken back.
+ *
+ * In state 3 the loader has put together an item that ran over the end of its ring buffer (func_003F7CA4). It does not
+ * come back to one left there, its count of bytes to come being 0 by then, and the load never ends: the game's own
+ * mistake, whenever the flag is set at such an item. So there the texture is made with the flag read as 0.
+ *
+ * GOWA_VRAM_PACK=0 leaves all of it as the game has it. GOWA_VRAM_PACK_ROOM=<MB> is the room under which it is short
+ * (32), larger for a test. */
+static const uint32_t HAS_HOLES = 0x009B26A4, LOADER = 0x009DDEA0, LOADER_ASKS = 0x009E02E8;
+static const uint32_t LOADER_IN_PARTS = 3;
+static const uint32_t PACK_HOLES = 8u << 20, PACK_WAIT = 2000;
+
+static struct {
+    int waiting;                /* asked, and the packer has not cleared the flag yet */
+    ULONGLONG since;            /* when it was asked */
+    uint32_t left;              /* the holes the last packing left */
+    uint32_t asked, frames;     /* requests, and the frames they took, all session */
+    uint32_t small;             /* small holes packed as large ones (gowa_vram_hole) */
+    uint32_t in_parts;          /* textures in state 3 with the flag set */
+    uint32_t given_up;          /* requests the packer never came to */
+    uint32_t more;              /* runs packed past the first of a frame (gowa_vram_pack) */
+} s_pack;
+
+static int pack_on(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("GOWA_VRAM_PACK");
+        on = !(e && *e == '0');
+    }
+    return on;
+}
+
+static uint32_t pack_room(void)
+{
+    static uint32_t room;
+    if (!room) {
+        const char* e = getenv("GOWA_VRAM_PACK_ROOM");
+        const int mb = e ? atoi(e) : 0;
+        room = (uint32_t)(mb > 0 && mb <= 256 ? mb : 32) << 20;
+    }
+    return room;
+}
+
+static uint32_t pool_holes(void)
+{
+    const uint32_t count = vm_read32(BLOCK_COUNT), used = vm_read32(POOL_SIZE) - vm_read32(POOL_TOP);
+    uint32_t live = 0;
+    for (uint32_t i = 0; i < count && i < 4096; i++) {
+        const uint32_t d = vm_read32(BLOCKS + 4 * i);
+        if (d) live += (vm_read32(d + 0xC) + 0x7Fu) & ~0x7Fu;
+    }
+    return used > live ? used - live : 0;
+}
+
+extern "C" void gowa_vram_loader(ppu_context* ctx, uint32_t)
+{
+    if (pack_on() && vm_read32(LOADER) == LOADER_IN_PARTS) {
+        if ((uint32_t)ctx->gpr[3]) s_pack.in_parts++;
+        ctx->gpr[3] = 0;
+        return;
+    }
+    if (s_pack.waiting && (uint32_t)ctx->gpr[3] && GetTickCount64() - s_pack.since > PACK_WAIT) {
+        vm_write32(HAS_HOLES, 0);
+        ctx->gpr[3] = 0;
+        s_pack.waiting = 0;
+            s_pack.left = pool_holes();
+        s_pack.given_up++;
+        return;
+    }
+    if (!pack_on() || (uint32_t)ctx->gpr[3] || !pool_there() || vm_read32(POOL_TOP) >= pack_room()) return;
+    const uint32_t holes = pool_holes();
+    if (holes < PACK_HOLES || holes < s_pack.left + PACK_HOLES) return;
+    vm_write32(HAS_HOLES, 1);
+    ctx->gpr[3] = 1;
+    s_pack.waiting = 1;
+    s_pack.since = GetTickCount64();
+    s_pack.asked++;
+}
+
+/* The packer, func_0039F3C4 at 0x0039F550: r8 the hole it found, r4 the size of the block below it, r9 1 MB. A hole of
+ * 1 MB and up has the run of blocks below it moved up into it. A smaller one has those blocks moved down into the
+ * pool's room instead, and is passed over if the first does not fit there; past the last one the packer clears the
+ * "has holes" flag. So with no room left and every hole under 1 MB it does nothing, and says there are none. While
+ * room is short a hole of SMALL_HOLE and up is taken as a large one. Under that the move, which goes in pieces of the
+ * hole's size, would take too many. */
+static const uint32_t SMALL_HOLE = 64u << 10;
+
+extern "C" void gowa_vram_hole(ppu_context* ctx, uint32_t)
+{
+    const uint32_t hole = (uint32_t)ctx->gpr[8], block = (uint32_t)ctx->gpr[4], top = vm_read32(POOL_TOP);
+    if (!pack_on() || hole >= (uint32_t)ctx->gpr[9] || hole < SMALL_HOLE) return;
+    if (top >= pack_room() && top > block) return;
+    ctx->gpr[9] = 0;
+    s_pack.small++;
+}
+
+/* func_003A0780 at 0x003A0A04, past its call of the packer, which moves one run of blocks a frame: while room is short,
+ * more runs in the same pass, until it finds no hole, the frame's budget (16 MB) is used, or the moves queued near the
+ * end of their table. They go out in the order they were queued, as the game's own of a frame do. The point is also
+ * where the pass comes past the packer when the loader keeps it from running: then nothing. */
+static const uint32_t PACKER = 0x0039F3C4, MOVES_MOST = 96;
+extern "C" void ps3_indirect_call_to(ppu_context* ctx, uint32_t target);
+
+extern "C" void gowa_vram_pack(ppu_context* ctx, uint32_t)
+{
+    if (!pack_on() || !pool_there()) return;
+    if (vm_read32(LOADER) && vm_read32(LOADER_ASKS) != 1) return;
+    for (int n = 0; n < 32; n++) {
+        if (!vm_read32(HAS_HOLES) || vm_read32(POOL_TOP) >= pack_room()) return;
+        if (vm_read32(MOVED) >= vm_read32(BUDGET) || vm_read32(MOVES) >= MOVES_MOST) return;
+        ctx->gpr[3] = 0;
+        ctx->lr = 0x003A0A04;
+        ps3_indirect_call_to(ctx, PACKER);
+        s_pack.more++;
+    }
+}
+
+/* Once a frame, at the manager's call. */
+static void pack_frame(void)
+{
+    if (!s_pack.waiting) {
+        if (s_pack.left && vm_read32(POOL_TOP) >= 2 * pack_room()) s_pack.left = 0;
+        return;
+    }
+    s_pack.frames++;
+    if (vm_read32(HAS_HOLES)) return;
+    s_pack.left = pool_holes();
+    s_pack.waiting = 0;
+}
+
 static struct {
     int on, has_level, files, at_budget, low_frame;
     char name[40];
     ULONGLONG t0, last_file;
     PoolState before, low, after;
     PoolCounts at0;                  /* s_tot as it opened */
+    uint32_t asked0, pack0;          /* and s_pack's requests and frames */
     int64_t low_left, walked_left;   /* the least room an allocation left (below 0: one that did not fit) */
     uint32_t moved_max;
 } s_load;
@@ -233,16 +377,20 @@ static void load_say(void)
         snprintf(part[i], sizeof part[i], "%s %.1f MB, %.1f MB in %u blocks, %.1f MB of holes",
                  i == 1 ? "room left" : "room", (i == 1 ? (double)s_load.low_left : (double)st[i]->top) / 1048576.0,
                  st[i]->live / 1048576.0, st[i]->blocks, st[i]->holes / 1048576.0);
-    char more[32] = "", counts[256];
+    char more[32] = "", counts[256], packed[160] = "";
+    if (s_pack.asked != s_load.asked0)
+        snprintf(packed, sizeof packed, "; packed for the loader %u times, %u frames, %u given up and %u kept "
+                 "from a wait without end so far",
+                 s_pack.asked - s_load.asked0, s_pack.frames - s_load.pack0, s_pack.given_up, s_pack.in_parts);
     if (s_load.files > 1) snprintf(more, sizeof more, " and %d more", s_load.files - 1);
     const PoolCounts d = counts_since(s_load.at0);
     counts_say(counts, sizeof counts, d);
     fprintf(stderr, "[vram] load of %s.WAD%s, %.1f s, %llu frames: the pool before it %s; at its lowest (frame %d) %s; "
                     "after it %s; %s; at most %.1f MB moved in a frame, %d at its %.0f MB budget; textures old after %u "
-                    "frames; textures %.1f MB of their %.1f MB, the level's own %.1f MB\n", s_load.name, more,
+                    "frames; textures %.1f MB of their %.1f MB, the level's own %.1f MB%s\n", s_load.name, more,
             (GetTickCount64() - s_load.t0) / 1000.0, (unsigned long long)d.frames, part[0], s_load.low_frame, part[1],
             part[2], counts, s_load.moved_max / 1048576.0, s_load.at_budget, vm_read32(BUDGET) / 1048576.0, s_old_age,
-            vm_read32(TEX_IN_USE) / 1048576.0, vm_read32(TEX_BUDGET) / 1048576.0, vm_read32(LEVEL_OWN) / 1048576.0);
+            vm_read32(TEX_IN_USE) / 1048576.0, vm_read32(TEX_BUDGET) / 1048576.0, vm_read32(LEVEL_OWN) / 1048576.0, packed);
     fflush(stderr);
 }
 
@@ -306,6 +454,8 @@ static void load_frame(void)
             s_load.low = s_load.before;
             s_load.low_left = s_load.walked_left = (int32_t)s_load.before.top;
             s_load.at0 = s_tot;
+            s_load.asked0 = s_pack.asked;
+            s_load.pack0 = s_pack.frames;
         }
         if (level[0] && !s_load.has_level) {
             snprintf(s_load.name, sizeof s_load.name, "%s", level);
@@ -458,6 +608,7 @@ extern "C" void gowa_vram_manager(ppu_context*, uint32_t)
 {
     if (pool_there()) {
         old_age_frame();
+        pack_frame();
         load_frame();
     }
     s_mgr_passed = 0;
@@ -623,9 +774,11 @@ static void vram_alloc_short(ppu_context* ctx, uint32_t size)
     pool_state(&s);
     fprintf(stderr, "[vram] the pool is short: 0x%X bytes asked for from 0x%08X, its top at 0x%X (all the room below it); "
                     "%u live blocks of %u in the table, %.1f MB, the largest %.1f MB, from 0x%X to 0x%X with %.1f MB of holes "
-                    "between them; %u moves queued (%ld so far); the manager's pass in %d of its last %d frames\n", size,
+                    "between them; %u moves queued (%ld so far); the manager's pass in %d of its last %d frames; the "
+                    "loader's state %u, packing asked for %u, holes known %u\n", size,
             (uint32_t)ctx->lr, top, s.blocks, s.count, s.live / 1048576.0, s.largest / 1048576.0, s.lo, s.hi,
-            s.holes / 1048576.0, vm_read32(MOVES), (long)n, s_mgr_last_works, s_mgr_last_calls);
+            s.holes / 1048576.0, vm_read32(MOVES), (long)n, s_mgr_last_works, s_mgr_last_calls,
+            vm_read32(LOADER), vm_read32(LOADER_ASKS), vm_read32(HAS_HOLES));
     if (n == 1) pool_profile();
     fflush(stderr);
 }
