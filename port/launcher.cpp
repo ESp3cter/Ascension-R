@@ -60,6 +60,7 @@ extern "C" int  rsx_d3d12_prebuilt_current(const char* cache);   /* rsx_d3d12_ba
 #include <math.h>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -109,6 +110,10 @@ extern "C" void gowa_online_lan(char* out, size_t n);
 extern "C" void gowa_online_begin(void* notify, unsigned msg);   /* Auto: the node, on a thread of its own */
 extern "C" int  gowa_online_status(char* why, size_t n);         /* 0 none, 1 running, 2 starting, -1 failed */
 extern "C" void gowa_online_players(char* out, size_t n);       /* the node's players.txt */
+extern "C" size_t gowa_online_chat(char* out, size_t n);        /* and its chat.txt */
+extern "C" int  gowa_online_chat_send(const char* text);
+extern "C" void gowa_online_chat_blocked(char* out, size_t n);
+extern "C" int  gowa_online_chat_block(const char* key, const char* name, int on);
 extern "C" void gowa_online_pick(char* out, size_t n);          /* the community node chosen, address:port or "" */
 extern "C" int  gowa_online_pick_set(const char* s);
 
@@ -455,6 +460,8 @@ static Opt s_opt[] = {
     { T_ONLINE, "online", "skip_tutorial", "off", "Skip the multiplayer tutorial", 1, SW,
       "A new player goes straight to the multiplayer menu instead of playing the tutorial first. The game then keeps "
       "the tutorial as done." },
+    { T_ONLINE, "online", "chat", "on", "Chat with other players", 1, SW,
+      "Auto: messages between all the players online, at the top of this tab. Off: you get none and send none." },
     { T_ONLINE, "online", "relay", "off", "Always relayed", 1, SW,
       "Your game's traffic goes by the host's PC (Host, Join) or the players' nodes (Auto) instead of straight to the "
       "other players: for a network where joining works and playing does not." },
@@ -782,6 +789,95 @@ static int mp_refresh(void)
     mp_parse();
     gowa_online_pick(s_mp_pick, sizeof s_mp_pick);
     return 1;
+}
+
+/* The chat (scripts/mp_chat.py): what was said lately, read on the window's timer, and the sheet over the window that
+ * shows it (chat_draw). */
+struct ChatRow {
+    int n, mine, other, got;     /* other: its name had another key before; got: how many have ours */
+    long long at;
+    char key[36], name[20];
+    std::wstring text;
+};
+static std::vector<ChatRow> s_chat;
+static std::string s_chat_text;      /* chat.txt as last read */
+static int s_chat_readers;           /* the players who can read it now */
+static int s_chat_open;              /* the sheet is over the window */
+static int s_chat_seen = -1;         /* the last message the user has seen; -1: none was read in yet */
+static std::vector<std::pair<std::string, std::string>> s_chat_blocked;     /* key, name */
+static std::string s_chat_ask, s_chat_ask_name;      /* whom the sheet asks about blocking */
+static float s_chat_up, s_chat_h, s_chat_view;       /* how far up from the newest it is scrolled; what there is; its box */
+
+static void chat_parse(void)
+{
+    s_chat.clear();
+    s_chat_readers = 0;
+    size_t at = 0;
+    while (at < s_chat_text.size()) {
+        size_t e = s_chat_text.find('\n', at);
+        if (e == std::string::npos) break;     /* a line without its end: cut */
+        std::string f[8];
+        int k = 0;
+        for (size_t p = at; k < 8 && p <= e; k++) {
+            size_t t = k < 7 ? s_chat_text.find('\t', p) : e;
+            if (t == std::string::npos || t > e) t = e;
+            f[k] = s_chat_text.substr(p, t - p);
+            p = t + 1;
+        }
+        at = e + 1;
+        if (f[0] == "on") s_chat_readers = atoi(f[1].c_str());
+        if (f[0] != "msg" || k < 8) continue;
+        ChatRow r;
+        r.n = atoi(f[1].c_str());
+        r.at = atoll(f[2].c_str());
+        r.mine = f[3] == "me";
+        r.other = f[4] == "other";
+        r.got = atoi(f[5].c_str());
+        snprintf(r.key, sizeof r.key, "%s", f[3].c_str());
+        snprintf(r.name, sizeof r.name, "%s", f[6].c_str());
+        wchar_t w[400];
+        if (!MultiByteToWideChar(CP_UTF8, 0, f[7].c_str(), -1, w, 400)) continue;
+        r.text = w;
+        s_chat.push_back(r);
+    }
+}
+static int chat_new(void)      /* others' messages not seen yet */
+{
+    int n = 0;
+    for (const ChatRow& r : s_chat) n += !r.mine && r.n > s_chat_seen;
+    return n;
+}
+static void chat_blocked_read(void)
+{
+    static char b[16384];
+    gowa_online_chat_blocked(b, sizeof b);
+    s_chat_blocked.clear();
+    for (char* p = b; *p;) {
+        char* e = strchr(p, '\n');
+        if (e) *e = 0;
+        if (char* t = strchr(p, '\t')) s_chat_blocked.emplace_back(std::string(p, t), t + 1);
+        if (!e) break;
+        p = e + 1;
+    }
+}
+/* chat.txt read again: 1 when it changed. */
+static int chat_refresh(void)
+{
+    if (s_mp_fake) return 0;
+    static char b[1 << 17];
+    const size_t n = gowa_online_chat(b, sizeof b);
+    const int same = s_chat_text.size() == n && !memcmp(s_chat_text.data(), b, n);
+    if (!same) {
+        s_chat_text.assign(b, n);
+        chat_parse();
+    }
+    const int last = s_chat.empty() ? 0 : s_chat.back().n;
+    if (n && (s_chat_seen < 0 || s_chat_seen > last)) s_chat_seen = last;       /* what was there before is not news */
+    if (s_chat_open && s_chat_seen >= 0 && s_chat_seen < last && GetForegroundWindow() == s_main) {
+        s_chat_seen = last;
+        return 1;
+    }
+    return !same;
 }
 
 static const wchar_t* mp_state_name(const char* st)
@@ -1823,7 +1919,8 @@ static IDWriteInMemoryFontFileLoader* s_font_mem;
 static IDWriteFontCollection1* s_fonts;             /* Silkscreen; NULL: none */
 static IDWriteTextFormat *s_tf_ui, *s_tf_ui_b, *s_tf_small, *s_tf_cap, *s_tf_head, *s_tf_btn, *s_tf_title, *s_tf_play;
 static IDWriteTextFormat* s_tf_desc;   /* s_tf_small from the top of its box: the lines under labels */
-static IDWriteTextFormat* s_tf_path;   /* s_tf_small on one line, cut before its last two folders */
+static IDWriteTextFormat* s_tf_path,
+    *s_tf_say;   /* what players write: it wraps */   /* s_tf_small on one line, cut before its last two folders */
 
 /* What the render target owns; made again with it. */
 static ID2D1RenderTarget* s_rt;                     /* the window's, or the shots' */
@@ -1965,7 +2062,7 @@ static int fonts_make(void)
 {
     layouts_drop();   /* they are known by their format's address */
     IDWriteTextFormat** old[] = { &s_tf_ui, &s_tf_ui_b, &s_tf_small, &s_tf_cap, &s_tf_head, &s_tf_btn, &s_tf_title,
-                                  &s_tf_play, &s_tf_desc, &s_tf_path };
+                                  &s_tf_play, &s_tf_desc, &s_tf_path, &s_tf_say };
     for (size_t i = 0; i < sizeof old / sizeof old[0]; i++)
         if (*old[i]) { (*old[i])->Release(); *old[i] = NULL; }
     s_font_style = clean();
@@ -1976,6 +2073,9 @@ static int fonts_make(void)
     s_tf_small = tf(body, 14.0f, DWRITE_FONT_WEIGHT_NORMAL);
     s_tf_desc = tf(body, 14.0f, DWRITE_FONT_WEIGHT_NORMAL);
     s_tf_path = tf(body, 14.0f, DWRITE_FONT_WEIGHT_NORMAL);
+    s_tf_say = tf(body, 15.0f, DWRITE_FONT_WEIGHT_NORMAL);
+    if (s_tf_say && FAILED(s_tf_say->SetWordWrapping(DWRITE_WORD_WRAPPING_EMERGENCY_BREAK)))   /* a word longer than the line too */
+        s_tf_say->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
     if (clean()) {   /* the headings in the body's font, heavier: no pixel font */
         s_tf_cap = tf(body, 11.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
         s_tf_head = tf(body, 19.0f, DWRITE_FONT_WEIGHT_BOLD);
@@ -2269,10 +2369,11 @@ static void layouts_drop(void)
     s_layouts.clear();
 }
 static IDWriteTextLayout* layout_make(const wchar_t* s, IDWriteTextFormat* f, float w, float h);
+static int s_as_is;     /* what is drawn is a player's own words: "Play" stays that */
 /* A layout of s in f, in a box w x h; the caller releases it. */
 static IDWriteTextLayout* layout(const wchar_t* s, IDWriteTextFormat* f, float w, float h)
 {
-    s = TW(s);   /* the language shown: its translation of the English, or the English (i18n.cpp) */
+    if (!s_as_is) s = TW(s);   /* the language shown: its translation of the English, or the English (i18n.cpp) */
     struct { IDWriteTextFormat* f; float w, h; int al; char lang[8]; } k;
     memset(&k, 0, sizeof k);
     k.f = f;
@@ -2482,6 +2583,12 @@ static const char k_ic_up[16][17] = {   /* a newer release */
     ".......##.......", "................", "..############..", "..############..", "................",
     "................" };
 
+static const char k_ic_chat[16][17] = {   /* what someone says */
+    "................", "..############..", ".##############.", ".##..........##.", ".##.########.##.",
+    ".##..........##.", ".##.######...##.", ".##..........##.", ".##############.", "..############..",
+    "....###.........", "...###..........", "...##...........", "................", "................",
+    "................" };
+
 /* Each pixel icon's counterpart in Windows' icon font (Segoe Fluent Icons, Segoe MDL2 Assets), for the clean style. */
 static const wchar_t* icon_glyph(Icon rows)
 {
@@ -2491,7 +2598,7 @@ static const wchar_t* icon_glyph(Icon rows)
         { k_ic_cup, L"\xE734" }, { k_ic_flag, L"\xE7C1" }, { k_ic_trash, L"\xE74D" }, { k_ic_mods, L"\xEA86" },
         { k_ic_raise, L"\xE70E" }, { k_ic_folder, L"\xE8B7" }, { k_ic_check, L"\xE73E" }, { k_ic_warn, L"\xE7BA" },
         { k_ic_info, L"\xE946" }, { k_ic_cross, L"\xE711" }, { k_ic_down, L"\xE70D" }, { k_ic_keys, L"\xE765" },
-        { k_ic_search, L"\xE721" }, { k_ic_up, L"\xE898" },
+        { k_ic_search, L"\xE721" }, { k_ic_up, L"\xE898" }, { k_ic_chat, L"\xE8BD" },
     };
     for (size_t i = 0; i < sizeof k / sizeof k[0]; i++)
         if (k[i].ic == rows) return k[i].g;
@@ -2553,6 +2660,9 @@ enum {
     H_KIT_BUILD, H_KIT_STOP, H_KIT_LOG, H_HD_START, H_HD_STOP, H_HD_DELETE, H_HD_SCOPE, H_HD_SCOPE_END = H_HD_SCOPE + 3,
 #endif
     H_KBIND = 8500,   /* the keyboard keys' bindings */
+    H_CHAT_WHO = 8600,        /* the chat: the name of each message, */
+    H_CHAT_BLOCKED = 8720,    /* the players blocked, */
+    H_CHAT_OPEN = 8740, H_CHAT_SEND, H_CHAT_CLOSE, H_CHAT_BLOCK, H_CHAT_KEEP,   /* and its buttons */
     H_NODE = 8800,    /* the community nodes: the quickest by itself, then each one shown */
     H_DDITEM = 9000,
     H_MOD = 10000,    /* the Mods tab: a mod's switch, up and down (H_MOD + 3 * its place + 0, 1, 2) */
@@ -3035,6 +3145,13 @@ static void update_apply_done(unsigned long long wparam)
  * nowhere in the program). A link, nothing more: it asks for nothing and nothing depends on it. */
 #define SUPPORT_PAGE L"https://rigaz29.github.io/Ascension-R/#support"
 
+/* Whether there is a chat to open: on Auto, and not turned off. */
+static int chat_there(void)
+{
+    const Opt *m = opt_find("online", "mode"), *c = opt_find("online", "chat");
+    return m && c && ps3_settings_ieq(m->cur, "auto") && opt_on(*c);
+}
+
 static void draw_sidebar(void)
 {
     fill(R(0, 0, SIDE_W, WIN_H), C_SIDE);
@@ -3091,6 +3208,14 @@ static void draw_sidebar(void)
         }
         icon(k_tab_icon[t], 28, y + 12, on ? C_GOLD : C_TEXT2);
         text(k_tab_name[t], on ? s_tf_ui_b : s_tf_ui, R(54, y, SIDE_W - 72, 40), on ? 0xFFFFFF : C_TEXT2);
+        if (const int n = t == T_ONLINE && chat_there() ? chat_new() : 0) {   /* messages not seen yet */
+            wchar_t b[8];
+            swprintf(b, 8, n > 99 ? L"99+" : L"%d", n);
+            const float bw = snap(text_w(b, s_tf_ui_b) + 14.0f);
+            const D2D1_RECT_F p = R(r.right - bw - 8, y + 9, bw, 22);
+            fill(p, C_GOLD);
+            text(b, s_tf_ui_b, p, C_INK, 1.0f, DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
         hit(r, id);
         y += 46.0f;
     }
@@ -4231,6 +4356,23 @@ static void online_pick(int i)
     snprintf(s_mp_pick, sizeof s_mp_pick, "%s", a);
     redraw();
 }
+/* The chat's row, the first of the tab on Auto. */
+static const wchar_t* k_chat_desc = L"Write with everyone who is online on Auto: to find a match, or a time to play.";
+static float chat_row_h(float w)
+{
+    float dh;
+    return row_h(label_h(k_chat_desc, w - 252, &dh));
+}
+static void chat_row(float x, float y, float w)
+{
+    float dh;
+    const float lh = label_h(k_chat_desc, w - 252, &dh), rh = row_h(lh);
+    wchar_t b[80];
+    const int n = chat_new();
+    if (n) swprintf(b, 80, TW(L"Open the chat (%d new)"), n);
+    w_label(L"Chat", k_chat_desc, x, y, w - 252, rh, lh, dh);
+    w_button(n ? b : L"Open the chat", R(x + w - 220, y + (rh - SEG_H) * 0.5f, 220, SEG_H), H_CHAT_OPEN, B_PLAIN);
+}
 static float online_h(float w)
 {
     const wchar_t* t[6];
@@ -4370,7 +4512,7 @@ static void draw_settings(int tab)
         mods_refresh();
         ch += mods_h(rw);
     }
-    if (tab == T_ONLINE) ch += online_h(rw);
+    if (tab == T_ONLINE) ch += online_h(rw) + (chat_there() ? chat_row_h(rw) : 0.0f);
     ch += 16.0f;
     const float view = WIN_H - FOOT_H - 12.0f - cy;
     s_scroll_max[tab] = ch > view ? ch - view : 0.0f;
@@ -4397,6 +4539,11 @@ static void draw_settings(int tab)
         w_rule(rx, y, rw);
         draw_cache_row(rx, y, rw);
         y += CACHE_ROW_H;
+        w_rule(rx, y, rw);
+    }
+    if (tab == T_ONLINE && chat_there()) {
+        chat_row(rx, y, rw);
+        y += chat_row_h(rw);
         w_rule(rx, y, rw);
     }
     for (int r = 0; r < nr; r++) {
@@ -4590,6 +4737,128 @@ static void kb_draw(void)
     w_button(L"CANCEL", R(px + pw - 24 - 96 - 10 - cw, by, cw, 40), H_KB_CANCEL, B_BAR);
 }
 
+/* The chat, over the window: what was said, the newest at the bottom, and a box to write in. The box is Windows' own
+ * (s_chat_edit, put where s_chat_box is): every language's keyboard, its suggestions and the clipboard work in it. */
+static HWND s_chat_edit;
+static D2D1_RECT_F s_chat_box;
+static void chat_draw(void)
+{
+    const float pw = 860.0f, ph = 620.0f, px = snap((WIN_W - pw) * 0.5f), py = snap((WIN_H - ph) * 0.5f), w = pw - 48.0f;
+    const D2D1_RECT_F panel = R(px, py, pw, ph);
+    fill(R(px + 6, py + 6, pw, ph), 0x000000, 0.5f);   /* a hard shadow */
+    fill(panel, C_CARD);
+    frame(panel, C_NEON, 1.0f, 2.0f);
+    glow_rect(panel, C_NEON, 0.8f, 2.0f);
+    icon(k_ic_chat, px + 24, py + 22, C_GOLD);
+    const D2D1_RECT_F t = R(px + 50, py + 21, 300, 18);
+    text(L"CHAT", s_tf_head, t, C_GOLD);
+    glow_text(L"CHAT", s_tf_head, t, C_GOLD, 0.5f);
+    wchar_t b[300];
+    swprintf(b, 300, TW(L"Players who can read it now: %d"), s_chat_readers);
+    text(s_mp_status == 1 ? b : L"Your node is not on", s_tf_ui, R(px + pw - 24 - 400, py + 18, 400, 22),
+         s_mp_status == 1 && s_chat_readers ? C_TEXT2 : C_WARN_T, 1.0f, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    static const wchar_t* const note =
+        L"Everyone online on Auto can read this, and so can the owner of a community node it goes through: write nothing "
+        L"private. Nobody checks what is written. Click a player's name to block them.";
+    const float nh = text_h(note, s_tf_desc, w);
+    text(note, s_tf_desc, R(px + 24, py + 48, w, nh + 2), C_MUTED);
+
+    /* What was said: time, name, text. Laid out from the newest up. */
+    const float top = snap(py + 48 + nh + 12), strip = 34.0f, by = py + ph - 24.0f - 40.0f;
+    const D2D1_RECT_F box = R(px + 24, top, w, by - 12.0f - strip - top);
+    bevel(box, C_BG, C_LO, C_EDGE, 2.0f, 1.0f, 1.0f, 0);
+    const float view = box.bottom - box.top - 16.0f, nx = box.left + 62.0f, tx = nx + 146.0f, tw = box.right - 22.0f - tx;
+    static const wchar_t* const was_other = L"This name was another player's before.";
+    static const wchar_t* const nobody = L"Nobody got this message.";
+    const auto extra = [&](size_t i) -> const wchar_t* {
+        const ChatRow& r = s_chat[i];
+        if (r.other && (!i || strcmp(s_chat[i - 1].key, r.key))) return was_other;
+        return r.mine && !r.got && (long long)time(NULL) - r.at > 12 ? nobody : NULL;
+    };
+    s_as_is = 1;
+    std::vector<float> hs(s_chat.size());
+    float all = 0.0f;
+    for (size_t i = 0; i < s_chat.size(); i++) {
+        hs[i] = snap(text_h(s_chat[i].text.c_str(), s_tf_say, tw)) + 6.0f;
+        if (hs[i] < 24.0f) hs[i] = 24.0f;
+        if (extra(i)) hs[i] += 18.0f;
+        all += hs[i];
+    }
+    s_as_is = 0;
+    if (s_chat_up > 0.0f && all > s_chat_h) s_chat_up += all - s_chat_h;     /* read further up: it stays there */
+    s_chat_h = all;
+    s_chat_view = view;
+    if (s_chat_up > all - view) s_chat_up = all - view;
+    if (s_chat_up < 0.0f) s_chat_up = 0.0f;
+    if (s_chat.empty())
+        text(L"Nothing was written yet. Say hello!", s_tf_ui, R(box.left, (box.top + box.bottom) * 0.5f - 12, w, 24), C_MUTED,
+             1.0f, DWRITE_TEXT_ALIGNMENT_CENTER);
+    s_clip = SR(D2D1::RectF(box.left + 2, box.top + 8, box.right - 2, box.bottom - 8));
+    s_d->PushAxisAlignedClip(s_clip, D2D1_ANTIALIAS_MODE_ALIASED);
+    float y = snap(all < view ? box.top + 8.0f + all : box.bottom - 8.0f + s_chat_up);
+    for (size_t i = s_chat.size(); i-- > 0;) {
+        const ChatRow& r = s_chat[i];
+        y -= hs[i];
+        if (y > s_clip.bottom) continue;
+        if (y + hs[i] < s_clip.top) break;
+        const time_t at = (time_t)r.at;
+        struct tm lt = {};
+        localtime_s(&lt, &at);
+        swprintf(b, 300, L"%02d:%02d", lt.tm_hour, lt.tm_min);
+        text(b, s_tf_desc, R(box.left + 14, y + 2, 46, 20), C_DIM);
+        const int id = H_CHAT_WHO + (int)i, ask = !r.mine && s_chat_ask == r.key;
+        s_as_is = 1;
+        text(W(r.name), s_tf_ui_b, R(nx, y + 1, 140, 22), r.mine ? C_GOLD : r.other ? C_WARN_T :
+             ask || hovered(id) ? C_TEXT : C_CYAN);
+        const float th = text_h(r.text.c_str(), s_tf_say, tw);
+        text(r.text.c_str(), s_tf_say, R(tx, y + 1, tw, th + 2), C_TEXT);
+        s_as_is = 0;
+        if (const wchar_t* e = extra(i)) text(e, s_tf_desc, R(tx, y + hs[i] - 21, tw, 18), r.mine ? C_MUTED : C_WARN_T);
+        if (!r.mine) hit(R(nx, y, 140, 22), id);
+    }
+    s_d->PopAxisAlignedClip();
+    s_clip = NO_CLIP;
+    if (all > view) {   /* where in it the box is */
+        const float th = view * view / all < 30.0f ? 30.0f : view * view / all;
+        fill(R(box.right - 10, box.top + 8 + (view - th) * (1.0f - s_chat_up / (all - view)), 4, th), C_DIM);
+    }
+
+    /* Between the two: whether to block someone, else who is blocked. */
+    const float sy = box.bottom + 6.0f;
+    if (s_toast[0]) {       /* what the bar under the sheet says */
+        text(W(s_toast), s_tf_ui, R(px + 24, sy + 3, w, 22), s_toast_bad ? C_BAD : C_OK);
+    } else if (!s_chat_ask.empty()) {
+        const float bw = snap(text_w(L"Block", s_tf_ui) + 36.0f), kw = snap(text_w(L"Cancel", s_tf_ui) + 36.0f);
+        swprintf(b, 300, TW(L"Block %ls? You will not see what they write."), W(s_chat_ask_name.c_str()));
+        w_button(L"Cancel", R(px + pw - 24 - kw, sy, kw, 28), H_CHAT_KEEP, B_PLAIN);
+        w_button(L"Block", R(px + pw - 24 - kw - 8 - bw, sy, bw, 28), H_CHAT_BLOCK, B_PLAIN);
+        text(b, s_tf_ui, R(px + 24, sy + 3, w - kw - bw - 20, 22), C_TEXT);
+    } else if (!s_chat_blocked.empty()) {
+        const wchar_t* l = L"Blocked, click to undo:";
+        float x = px + 24.0f;
+        text(l, s_tf_desc, R(x, sy + 4, 400, 20), C_MUTED);
+        x += snap(text_w(l, s_tf_desc)) + 12.0f;
+        s_as_is = 1;
+        for (size_t i = 0; i < s_chat_blocked.size() && i < 16; i++) {
+            const wchar_t* n = W(s_chat_blocked[i].second.c_str());
+            const float nw = snap(text_w(n, s_tf_ui) + 2.0f);
+            if (x + nw > px + pw - 24.0f) break;
+            text(n, s_tf_ui, R(x, sy + 3, nw, 22), hovered(H_CHAT_BLOCKED + (int)i) ? C_TEXT : C_TEXT2);
+            hit(R(x - 4, sy, nw + 8, 26), H_CHAT_BLOCKED + (int)i);
+            x += nw + 16.0f;
+        }
+        s_as_is = 0;
+    }
+
+    const float sw = snap(text_w(L"SEND", s_tf_btn) + 40.0f), cw = snap(text_w(L"CLOSE", s_tf_btn) + 32.0f);
+    w_button(L"CLOSE", R(px + pw - 24 - cw, by, cw, 40), H_CHAT_CLOSE, B_BAR);
+    w_button(L"SEND", R(px + pw - 24 - cw - 10 - sw, by, sw, 40), H_CHAT_SEND, B_GOLD);
+    s_chat_box = R(px + 24, by, w - cw - sw - 22, 40);
+    bevel(s_chat_box, C_BG, C_LO, C_EDGE, 2.0f, 1.0f, 1.0f, 0);
+    frame(s_chat_box, C_GOLD, 1.0f, 2.0f);
+    if (!s_chat_edit) text(L"Write a message", s_tf_ui, R(s_chat_box.left + 12, by + 9, 300, 22), C_DIM);
+}
+
 /* All but the scene, on s_d. */
 static void ui_draw(void)
 {
@@ -4614,6 +4883,12 @@ static void ui_draw(void)
         for (int i = 0; i < s_nglow; i++) s_glows[i].a *= 0.25f;
         fill(R(0, 0, WIN_W, WIN_H), 0x000000, 0.6f);
         kb_draw();
+    }
+    if (s_chat_open) {
+        s_nhit = 0;
+        for (int i = 0; i < s_nglow; i++) s_glows[i].a *= 0.25f;
+        fill(R(0, 0, WIN_W, WIN_H), 0x000000, 0.6f);
+        chat_draw();
     }
 }
 
@@ -4660,7 +4935,7 @@ static ULONGLONG s_fade_t0;       /* QueryPerformanceCounter's */
 static int s_fade_ms;             /* 0: none goes on */
 static int ui_state(void)
 {
-    return s_tab | (s_dd + 1) << 5 | (s_kb_open != 0) << 16 | (s_toast[0] != 0) << 17 | clean() << 18;
+    return s_tab | (s_dd + 1) << 5 | (s_kb_open != 0) << 16 | (s_toast[0] != 0) << 17 | clean() << 18 | s_chat_open << 19;
 }
 static ULONGLONG qpc(void) { LARGE_INTEGER t; QueryPerformanceCounter(&t); return (ULONGLONG)t.QuadPart; }
 static float qpc_ms(ULONGLONG from, ULONGLONG to)
@@ -6555,8 +6830,125 @@ static void opt_changed(const Opt& o)
         dlss_offer(DLSS_FG);
 }
 
+/* The chat's box, over the frame drawn for it, in the window's size as it is now. */
+static WNDPROC s_chat_edit_was;
+static HFONT s_chat_font;
+static HBRUSH s_chat_brush;
+static void chat_close(void)
+{
+    s_chat_open = 0;
+    s_chat_ask.clear();
+    KillTimer(s_main, 4);
+    if (s_chat_edit) DestroyWindow(s_chat_edit);
+    s_chat_edit = NULL;
+    if (s_chat_font) DeleteObject(s_chat_font);
+    s_chat_font = NULL;
+    SetFocus(s_main);
+    redraw();
+}
+static void chat_send(void)
+{
+    wchar_t w[260];
+    char u[900];
+    if (!s_chat_edit || !GetWindowTextW(s_chat_edit, w, 260)) return;
+    size_t k = wcslen(w);
+    while (k && w[k - 1] == L' ') w[--k] = 0;
+    if (!k) return;
+    if (s_mp_status != 1) { toast_bad("Your node is not on: the message was not sent"); return; }
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, u, sizeof u, NULL, NULL) || !gowa_online_chat_send(u)) {
+        toast_bad("The message could not be sent");
+        return;
+    }
+    SetWindowTextW(s_chat_edit, L"");
+    s_chat_up = 0.0f;
+}
+static LRESULT CALLBACK chat_edit_proc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_KEYDOWN && w == VK_RETURN) { chat_send(); return 0; }
+    if (m == WM_KEYDOWN && w == VK_ESCAPE) { PostMessageA(s_main, WM_KEYDOWN, VK_ESCAPE, 0); return 0; }
+    if (m == WM_KEYDOWN && (w == VK_PRIOR || w == VK_NEXT || w == VK_UP || w == VK_DOWN)) {
+        s_chat_up += (w == VK_PRIOR ? 1.0f : w == VK_NEXT ? -1.0f : 0.0f) * s_chat_view * 0.8f +
+                     (w == VK_UP ? 40.0f : w == VK_DOWN ? -40.0f : 0.0f);
+        redraw();
+        return 0;
+    }
+    if (m == WM_MOUSEWHEEL) return SendMessageA(s_main, m, w, l);
+    if (m == WM_CHAR && (w == VK_RETURN || w == VK_ESCAPE || w == VK_TAB)) return 0;   /* no beep */
+    if (m == WM_CHAR && w == 1) { SendMessageW(h, EM_SETSEL, 0, -1); return 0; }       /* Ctrl+A */
+    return CallWindowProcW(s_chat_edit_was, h, m, w, l);
+}
+static void chat_place(void)      /* after a frame: the box may have moved, or the scale changed */
+{
+    if (!s_chat_open || !s_main) return;
+    static float ui;
+    static RECT at;
+    const float k = s_ui / 96.0f;
+    const int th = (int)(20.0f * k + 0.5f), y = (int)((s_chat_box.top + s_chat_box.bottom) * 0.5f * k) - th / 2;
+    const RECT r = { (int)((s_chat_box.left + 12) * k), y, (int)((s_chat_box.right - 12) * k), y + th };
+    if (!s_chat_edit) {
+        s_chat_edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | ES_AUTOHSCROLL, r.left, r.top, r.right - r.left, th,
+                                      s_main, NULL, GetModuleHandleW(NULL), NULL);
+        if (!s_chat_edit) return;
+        s_chat_edit_was = (WNDPROC)SetWindowLongPtrW(s_chat_edit, GWLP_WNDPROC, (LONG_PTR)chat_edit_proc);
+        SendMessageW(s_chat_edit, EM_SETLIMITTEXT, 200, 0);
+        ui = 0.0f;
+    }
+    if (ui != s_ui) {
+        HFONT f = CreateFontW(-(int)(15.0f * k + 0.5f), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                              OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Bahnschrift");
+        SendMessageW(s_chat_edit, WM_SETFONT, (WPARAM)f, TRUE);
+        if (s_chat_font) DeleteObject(s_chat_font);
+        s_chat_font = f;
+    }
+    if (ui != s_ui || memcmp(&at, &r, sizeof r)) {
+        SetWindowPos(s_chat_edit, HWND_TOP, r.left, r.top, r.right - r.left, th, SWP_SHOWWINDOW);
+        SetFocus(s_chat_edit);
+        ui = s_ui;
+        at = r;
+    }
+}
+/* A click in the chat, or on what opens it. 0: it was not for it. */
+static int chat_act(int id)
+{
+    if (id == H_CHAT_OPEN) {
+        if (s_mp_status != 1) { toast_bad("The chat opens once your node is on"); return 1; }
+        s_chat_open = 1;
+        s_chat_up = 0.0f;
+        s_dd = -1;
+        chat_blocked_read();
+        chat_refresh();
+        SetTimer(s_main, 4, 200, NULL);     /* it is read more often while it is open */
+    } else if (id == H_CHAT_SEND) {
+        chat_send();
+    } else if (id == H_CHAT_CLOSE) {
+        chat_close();
+    } else if (id == H_CHAT_KEEP) {
+        s_chat_ask.clear();
+    } else if (id == H_CHAT_BLOCK) {
+        if (!gowa_online_chat_block(s_chat_ask.c_str(), s_chat_ask_name.c_str(), 1)) toast_bad("The choice could not be saved");
+        s_chat_ask.clear();
+        chat_blocked_read();
+    } else if (id >= H_CHAT_BLOCKED && id < H_CHAT_BLOCKED + 16) {
+        const size_t i = (size_t)(id - H_CHAT_BLOCKED);
+        if (i < s_chat_blocked.size() && !gowa_online_chat_block(s_chat_blocked[i].first.c_str(), "", 0))
+            toast_bad("The choice could not be saved");
+        chat_blocked_read();
+    } else if (id >= H_CHAT_WHO && id < H_CHAT_WHO + 100) {
+        const size_t i = (size_t)(id - H_CHAT_WHO);
+        if (i < s_chat.size() && !s_chat[i].mine) {
+            s_chat_ask = s_chat[i].key;
+            s_chat_ask_name = s_chat[i].name;
+        }
+    } else {
+        return 0;
+    }
+    redraw();
+    return 1;
+}
+
 static void act(int id)
 {
+    if (chat_act(id)) return;
     if (id >= H_MOD) { mods_act(id - H_MOD); return; }
     if (id >= H_NODE && id <= H_NODE + s_mp_nn) { online_pick(id - H_NODE - 1); return; }
     if (id >= H_DDITEM) {
@@ -6801,6 +7193,7 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         if (s_rt) {
             frame_draw();
+            chat_place();
             /* What is under the mouse now that the window has changed under it. */
             const int now = s_mx >= 0 ? hit_at(s_mx, s_my) : -1;
             if (now != s_hover) { s_hover = now; redraw_fade(90); }
@@ -6815,6 +7208,14 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             if (s_tab == T_MODS) redraw();
         }
         break;
+    case WM_SETFOCUS:
+        if (s_chat_edit) SetFocus(s_chat_edit);
+        return 0;
+    case WM_CTLCOLOREDIT:
+        if (!s_chat_brush) s_chat_brush = CreateSolidBrush(RGB(C_BG >> 16 & 255, C_BG >> 8 & 255, C_BG & 255));
+        SetTextColor((HDC)w, RGB(C_TEXT >> 16 & 255, C_TEXT >> 8 & 255, C_TEXT & 255));
+        SetBkColor((HDC)w, RGB(C_BG >> 16 & 255, C_BG >> 8 & 255, C_BG & 255));
+        return (LRESULT)s_chat_brush;
     case WM_DPICHANGED:
         place(h, HIWORD(w), (const RECT*)l, 0);
         rt_release();
@@ -6888,6 +7289,11 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     case WM_MOUSEWHEEL:
         if (s_kb_open) return 0;
+        if (s_chat_open) {
+            s_chat_up += (float)GET_WHEEL_DELTA_WPARAM(w) / WHEEL_DELTA * 60.0f;
+            redraw();
+            return 0;
+        }
         if (s_dd >= 0) {
             s_dd_top += GET_WHEEL_DELTA_WPARAM(w) > 0 ? -2 : 2;
             redraw();
@@ -6907,6 +7313,10 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
                 kb_close(w == VK_RETURN);
                 redraw();
             }
+            return 0;
+        }
+        if (s_chat_open) {   /* its box has the keys; what comes here is its Esc */
+            if (w == VK_ESCAPE) chat_close();
             return 0;
         }
         if (s_edit >= 0) {   /* typing into a box: Enter, Esc and Tab end it; the characters come as WM_CHAR */
@@ -6993,8 +7403,9 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             return 0;
         }
         if (w == 2) { redraw(); return 0; }
+        if (w == 4) { if (chat_refresh()) redraw(); return 0; }
         if (s_toast[0] && GetTickCount64() >= s_toast_until) { s_toast[0] = 0; redraw(); }   /* the toast goes */
-        if (mp_refresh()) redraw();   /* the node's players, as it knows them now */
+        if (mp_refresh() + chat_refresh()) redraw();   /* the node's players, as it knows them now, and the chat */
         if (s_find.thread) redraw();   /* the folder it is in */
         { UpdateInstallInfo ui; update_install_status(&ui); if (ui.running) redraw(); }
 #ifdef PORT_GAME_MODULE
@@ -7035,7 +7446,7 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
  * or at GOWA_LAUNCHER_SHOT_DPI. The scene stands still in them, and nothing
  * runs: each state is only set while its shot is drawn, then put back. */
 enum { S_TAB, S_LIST, S_SEARCH, S_END, S_TOAST, S_DECRYPT, S_KEYS, S_KEYS_WAIT, S_KIT_RUN, S_KIT_NEED, S_KIT_ROW,
-       S_UPDATE, S_PREBUILD, S_ONLINE_JOIN, S_ONLINE_LIST, S_ONLINE_TWIN, S_SCALING,
+       S_UPDATE, S_PREBUILD, S_ONLINE_JOIN, S_ONLINE_LIST, S_ONLINE_TWIN, S_SCALING, S_CHAT, S_CHAT_ROW, S_CHAT_EMPTY,
        S_HD_NEW, S_HD_READY, S_HD_RUN, S_HD_FAILED, S_HD_MADE };
 static const int k_shots[][2] = {
     { T_PLAY, S_TAB }, { T_GRAPHICS, S_TAB }, { T_DISPLAY, S_TAB }, { T_CONTROLS, S_TAB }, { T_PATCHES, S_TAB },
@@ -7052,6 +7463,7 @@ static const int k_shots[][2] = {
     { T_PLAY, S_UPDATE }, { T_PLAY, S_PREBUILD }, { T_MODS, S_END },
     { T_ONLINE, S_TAB }, { T_ONLINE, S_ONLINE_JOIN }, { T_ONLINE, S_END }, { T_ONLINE, S_ONLINE_LIST },
     { T_PLAY, S_ONLINE_LIST }, { T_GRAPHICS, S_SCALING }, { T_ONLINE, S_ONLINE_TWIN }, { T_PLAY, S_ONLINE_TWIN },
+    { T_ONLINE, S_CHAT }, { T_ONLINE, S_CHAT_ROW }, { T_ONLINE, S_CHAT_EMPTY },
 };
 
 static void shot_state(int what, int on)
@@ -7094,7 +7506,8 @@ static void shot_state(int what, int on)
             s_upd = was;
         }
     }
-    if (what == S_ONLINE_LIST || what == S_ONLINE_TWIN) {   /* Auto, the node on, and the players it knows of */
+    const int chat = what == S_CHAT || what == S_CHAT_ROW || what == S_CHAT_EMPTY;
+    if (what == S_ONLINE_LIST || what == S_ONLINE_TWIN || chat) {   /* Auto, the node on, and the players it knows of */
         static char mode[64];
         Opt* m = opt_find("online", "mode");
         if (on) {
@@ -7113,11 +7526,32 @@ static void shot_state(int what, int on)
             mp_parse();
         } else {
             opt_set(*m, mode);
+            s_chat_text.clear();
+            chat_parse();
+            s_chat_open = 0;
+            s_chat_ask.clear();
+            s_chat_blocked.clear();
             s_mp_fake = 0;
             s_mp_status = 0;
             s_mp_text[0] = s_mp_pick[0] = 0;
             mp_parse();
         }
+    }
+    if (chat && on) {   /* the chat, one of its players being blocked; its row with news; with nobody there */
+        const long long now = (long long)time(NULL);
+        char t[1600];
+        snprintf(t, sizeof t, "on\t%d\nmsg\t1\t%lld\taa\t\t0\tKratosFan\tAnyone for Favor of the Gods tonight, around 20:00 UTC?\n"
+                 "msg\t2\t%lld\tbb\t\t0\tDeimos_77\tSí, yo. ¿Cuántos somos?\nmsg\t3\t%lld\tme\t\t3\tSpartanX\tI am in. "
+                 "Three so far, we need one more. If nobody else comes we can start with Trial of the Gods and wait for the fourth "
+                 "player there.\nmsg\t4\t%lld\tcc\t\t0\tCallisto\t我也来，等我十分钟\nmsg\t5\t%lld\tdd\tother\t0\tKratosFan\tPlay\n"
+                 "msg\t6\t%lld\tme\t\t0\tSpartanX\tПривет!\n", what == S_CHAT_EMPTY ? 0 : 3, now - 700, now - 640, now - 600,
+                 now - 480, now - 120, now - 60);
+        s_chat_text = what == S_CHAT_EMPTY ? "on\t0\n" : t;
+        chat_parse();
+        s_chat_seen = 2;
+        s_chat_open = what != S_CHAT_ROW;
+        if (what == S_CHAT) { s_chat_ask = "bb"; s_chat_ask_name = s_chat[1].name; }
+        if (what == S_CHAT_EMPTY) s_chat_blocked = { { "ee", "spam_4_all" }, { "ff", "another_one" } };
     }
     if (what == S_ONLINE_JOIN) {   /* Join, the host's address being typed, and why the last Play did not start it */
         static char mode[64], server[64];
@@ -7238,7 +7672,7 @@ static void ui_release(void)
     layouts_drop();
     rt_release();
     IDWriteTextFormat** f[] = { &s_tf_ui, &s_tf_ui_b, &s_tf_small, &s_tf_cap, &s_tf_head, &s_tf_btn, &s_tf_title,
-                                &s_tf_play, &s_tf_desc, &s_tf_path };
+                                &s_tf_play, &s_tf_desc, &s_tf_path, &s_tf_say };
     for (size_t i = 0; i < sizeof f / sizeof f[0]; i++) drop(*f[i]);
     for (int i = 0; i < 4; i++) drop(s_tf_icon[i]);
     drop(s_tf_name);
@@ -7313,7 +7747,7 @@ extern "C" int gowa_launcher(void)
     RegisterClassExA(&wc);
 
     s_main = CreateWindowExA(0, "gowa_launcher", "Ascension-R",
-                             WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, CW_USEDEFAULT, CW_USEDEFAULT,
+                             WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
                              S((int)WIN_W), S((int)WIN_H), NULL, NULL, GetModuleHandleA(NULL), NULL);
     if (!s_main) {
         ui_release();
@@ -7343,7 +7777,7 @@ extern "C" int gowa_launcher(void)
     redraw();   /* what the offer's answer did (a toast) */
 
     MSG msg;
-    while (!s_done && GetMessageA(&msg, NULL, 0U, 0U) > 0) {
+    while (!s_done && GetMessageW(&msg, NULL, 0U, 0U) > 0) {   /* W: the chat's box takes every language's letters */
         /* While a binding waits for a key, every key goes to it: Tab, the
          * arrows, Enter and Space would otherwise move the focus or click. */
         if (s_capture >= 0 && (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN)) {
@@ -7354,8 +7788,9 @@ extern "C" int gowa_launcher(void)
                                msg.message == WM_KEYUP || msg.message == WM_SYSKEYUP))
             continue;
         TranslateMessage(&msg);
-        DispatchMessageA(&msg);
+        DispatchMessageW(&msg);
     }
+    if (s_chat_open) chat_close();
     KillTimer(s_main, 1);
     KillTimer(s_main, 2);
     anim(0);

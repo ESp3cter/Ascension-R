@@ -179,6 +179,7 @@ struct Args {
     int mode = 0;
     std::string name, server, nodes, elf, game, title, sig;
     bool relay = false, upnp = true, relay_others = true, lan = true, dht = true, community = false;
+    bool chat = true;
     std::wstring port, game_mode, players, dir;
 };
 
@@ -313,6 +314,7 @@ Args args_now(void)
     a.relay_others = ps3_settings_bool("online", "relay_others", NULL, 1) != 0;
     a.lan = ps3_settings_bool("online", "lan", NULL, 1) != 0;
     a.dht = ps3_settings_bool("online", "dht", NULL, 1) != 0;
+    a.chat = ps3_settings_bool("online", "chat", NULL, 1) != 0;
     a.community = a.mode == 3 && ps3_settings_bool("online", "community", NULL, 0) != 0;
     if (a.community && title_ok(setting("community_name"))) a.title = setting("community_name");
     a.port = number("port", 1024, 65535);
@@ -320,8 +322,8 @@ Args args_now(void)
     a.players = number("players", 1, 16);
     a.dir = settings_dir() + L"\\online";
     char sig[1200];
-    snprintf(sig, sizeof sig, "%d|%s|%s|%s|%s|%s|%d%d%d%d%d%d|%ls|%ls|%ls|%s", a.mode, a.name.c_str(), a.server.c_str(),
-             a.nodes.c_str(), a.elf.c_str(), a.game.c_str(), a.relay, a.upnp, a.relay_others, a.lan, a.dht, a.community,
+    snprintf(sig, sizeof sig, "%d|%s|%s|%s|%s|%s|%d%d%d%d%d%d%d|%ls|%ls|%ls|%s", a.mode, a.name.c_str(), a.server.c_str(),
+             a.nodes.c_str(), a.elf.c_str(), a.game.c_str(), a.relay, a.upnp, a.relay_others, a.lan, a.dht, a.community, a.chat,
              a.port.c_str(), a.game_mode.c_str(), a.players.c_str(), a.title.c_str());
     a.sig = sig;
     return a;
@@ -403,6 +405,7 @@ int start_with(const Args& a, char* why, size_t n)
         if (!a.relay_others) cmd += L" --no-relay-others";
         if (!a.lan) cmd += L" --no-lan";
         if (!a.dht) cmd += L" --no-dht";
+        if (!a.chat) cmd += L" --no-chat";
         if (a.community) {
             cmd += L" --community";
             if (!a.title.empty()) cmd += L" --community-name=\"" + wide(a.title.c_str()) + L"\"";
@@ -627,6 +630,70 @@ extern "C" int gowa_online_pick_set(const char* s)
     const int ok = WriteFile(h, s, (DWORD)strlen(s), &put, NULL) && put == strlen(s);
     CloseHandle(h);
     return ok;
+}
+
+/* The chat with the other players on Auto (scripts/mp_chat.py, whose files these are): its chat.txt, "" while no node
+ * runs or online.chat is off: "on\t<how many can read>", then "msg\t<n>\t<time>\t<key, or me>\t<other>\t<reached>\t
+ * <name>\t<text>" for each message, the oldest first. */
+extern "C" size_t gowa_online_chat(char* out, size_t n)
+{
+    if (!out || !n) return 0;
+    out[0] = 0;
+    AcquireSRWLockShared(&s_lock);
+    const bool running = s_state == 1;
+    ReleaseSRWLockShared(&s_lock);
+    if (!running || !ps3_settings_bool("online", "chat", NULL, 1)) return 0;
+    const std::string text = read_small(settings_dir() + L"\\online\\chat.txt", n - 1);
+    const size_t k = text.size() < n - 1 ? text.size() : n - 1;
+    memcpy(out, text.data(), k);
+    out[k] = 0;
+    return k;
+}
+
+static int write_whole(const std::wstring& path, const std::string& s)
+{
+    const std::wstring part = path + L".new";
+    HANDLE h = CreateFileW(part.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    DWORD put = 0;
+    const int ok = WriteFile(h, s.data(), (DWORD)s.size(), &put, NULL) && put == s.size();
+    CloseHandle(h);
+    if (ok && MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return 1;
+    DeleteFileW(part.c_str());
+    return 0;
+}
+
+/* A message for all of them, UTF-8: the node takes it within a quarter of a second. */
+extern "C" int gowa_online_chat_send(const char* text)
+{
+    static LONG count;
+    if (!text || !*text) return 0;
+    const std::wstring dir = settings_dir() + L"\\online\\chat-out";
+    CreateDirectoryW(dir.c_str(), NULL);
+    wchar_t name[60];
+    swprintf(name, 60, L"\\%016llx-%08lx.txt", (unsigned long long)GetTickCount64(), (unsigned long)InterlockedIncrement(&count));
+    return write_whole(dir + name, text);
+}
+
+/* The players blocked in it: "<key>\t<name>\n" of each. */
+extern "C" void gowa_online_chat_blocked(char* out, size_t n)
+{
+    if (out && n) snprintf(out, n, "%s", read_small(settings_dir() + L"\\online\\chat-blocked.txt", n - 1).c_str());
+}
+extern "C" int gowa_online_chat_block(const char* key, const char* name, int on)
+{
+    const std::wstring path = settings_dir() + L"\\online\\chat-blocked.txt";
+    const std::string was = read_small(path, 1 << 16);
+    std::string s;
+    for (size_t at = 0; at < was.size();) {
+        size_t e = was.find('\n', at);
+        if (e == std::string::npos) e = was.size();
+        const std::string line = was.substr(at, e - at);
+        if (!line.empty() && line.substr(0, line.find('\t')) != key) s += line + "\n";
+        at = e + 1;
+    }
+    if (on) s += std::string(key) + "\t" + name + "\n";
+    return write_whole(path, s);
 }
 
 /* Multiplayer as the settings say: the node started and its variables in this environment. 1 when that is done (or

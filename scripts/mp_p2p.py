@@ -30,6 +30,8 @@ when it changes) and in what other nodes tell of it; the node writes the players
 launcher shows (status_file). A node that is asked to stop (stop_file appears) says goodbye first, so the others
 take it off their lists at once instead of after a minute of silence.
 
+Chat (chat_dir): messages of the players to all others on Auto, mp_chat.py.
+
 Signaling: in a world, each other player is a RemotePlayer of the node's signaling server. Its messages
 (ACTIVATED, DEACTIVATED, GONE, MOVED) go to the node it plays behind, which hands them to its game with the address
 it sees our node at; datagrams the runtime relays (two games that cannot reach each other) go the same way.
@@ -58,6 +60,7 @@ import types
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ps3recomp", "tools"))
+import mp_chat  # noqa: E402
 import mp_dht  # noqa: E402
 import mp_reach  # noqa: E402
 import mp_sam  # noqa: E402
@@ -242,6 +245,7 @@ class Peer:
         self.ways = False           # it understands "way" messages (0.7.2)
         self.way_at = -1e9          # when a way to it was last taken in a match
         self.pick = None            # the community node its player chose, by its id
+        self.chat = False           # it takes chat messages (since 0.7.6)
         self.title = ""             # a community node's name, and how many players it says are on it (since 0.7.4)
         self.guests = None
         self.build = None           # its game's multiplayer data (BUILDS), once it said so or searched
@@ -424,7 +428,7 @@ class Node:
     def __init__(self, name, log=lambda text: None, p2p_port=3658, node_port=NODE_PORT, lan=True, dht=True,
                  dht_cache=None, quick_wait=5.0, boot=None, private=False, nodes=(), relays=True, upnp=False,
                  community=False, direct=True, status_file=None, stop_file=None, game=None, build_file=None,
-                 pairs=None, title="", home=False, stun=None, nodes_file=None, pick_file=None):
+                 pairs=None, title="", home=False, stun=None, nodes_file=None, pick_file=None, chat_dir=None):
         self.title = title_of(title)    # a community node's name
         self.id = os.urandom(8).hex()
         self.name, self.log, self.p2p_port = name, log, p2p_port
@@ -497,6 +501,7 @@ class Node:
         self.servers = []
         self.tasks = []
         self.ports = (0, 0, 0, 0)
+        self.chat = mp_chat.Chat(self, chat_dir, Buckets) if chat_dir and not community else None
 
     # -- start ------------------------------------------------------------------------------------------------------
 
@@ -615,6 +620,8 @@ class Node:
 
     # -- messages ---------------------------------------------------------------------------------------------------
 
+    b64, unb64 = staticmethod(b64), staticmethod(unb64)
+
     def send_json(self, addr, /, **m):
         m["id"] = self.id
         try:
@@ -640,7 +647,7 @@ class Node:
         return {"t": "hello", "name": self.name, "v": PROTOCOL, "re": re, "nat": self.nat, "lan": self.lan_addrs,
                 "relays": self.relays, "state": self.state(), "fwd": list(self.forwarded) if self.forwarded else None,
                 "pub": list(self.outside) if self.outside else None, "ways": True, "build": self.build,
-                "pick": self.pick_said, **self.about()}
+                "pick": self.pick_said, "chat": self.chat is not None, **self.about()}
 
     def about(self):
         """What a community node tells players of itself, for their list of nodes."""
@@ -1192,6 +1199,7 @@ class Node:
         p.relays = bool(m.get("relays"))
         p.ways = bool(m.get("ways"))
         p.pick = id_of(m.get("pick"))
+        p.chat = m.get("chat") is True
         p.build = told_build(m.get("build")) or p.build    # none said: an older node, known by its search
         p.spoke = True
         self.about_in(p, m)
@@ -1246,6 +1254,14 @@ class Node:
             self.ways_looked = 0.0
         self.about_in(p, m)
         self.send_to(p, t="pong", n=m.get("n"))
+
+    def on_chat(self, p, m):
+        if self.chat is not None:
+            self.chat.hear(p, m)
+
+    def on_chatok(self, p, m):
+        if self.chat is not None:
+            self.chat.has_it(p, m)
 
     def on_pong(self, p, m):
         """How long it took. A node up to 0.7.3 does not say which ping it answers: the last one, then."""
@@ -1457,6 +1473,8 @@ class Node:
         self.read_pick(now)
         self.say_pick()
         self.keep_nodes()
+        if self.chat is not None:
+            self.chat.tick(now)
         self.better_ways(now)
         if self.community:
             self.community_tick(now)

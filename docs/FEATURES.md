@@ -532,6 +532,11 @@ Play.
   (TCP 10070 and 10012, TCP and UDP 36101), or on a virtual LAN.
 - **Skip the multiplayer tutorial** (`skip_tutorial`, off): a new player goes straight to the multiplayer menu. The game
   then keeps the tutorial as done in that player's profile.
+- **Chat** (`online.chat`, on): **Open the chat** at the top of the Multiplayer tab, on Auto. A message goes to every player
+  online whose version has the chat, and a number beside **Multiplayer** counts the new ones. It is public, not checked by
+  anybody and not encrypted: the owner of a community node can read what goes through it. A click on a name blocks that
+  player, on this PC. What was written before you came is not shown, and the game itself has no chat yet
+  ([note](notes/2026-12-30-chat.md)).
 - **Marks** (tattoos): Champion, Appearance has the game's own Marks and Mark Tints rows, which its server used to switch
   on. Every god has three marks and the plain skin, all free; the six add-on marks are among the add-on items below
   ([note](notes/2026-12-30-marks.md)).

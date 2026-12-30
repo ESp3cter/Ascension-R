@@ -96,7 +96,8 @@ no open proxy. Once an hour it logs how many players it had and how much it carr
   else, and sends nothing to us.
 - Your machine's address is on the BitTorrent DHT, under the multiplayer's key, and any player's PC can see it. If that
   is your home address, think about it first.
-- The game's data goes through it unencrypted, as it goes between players.
+- The game's data goes through it unencrypted, as it goes between players, and so does the players' chat between those it
+  carries for. The node keeps and logs none of it.
 - The website's count of players leaves community nodes out.
 
 Players can also name a node in the launcher, Multiplayer, Community nodes: `address:36102`. Auto finds it without that.

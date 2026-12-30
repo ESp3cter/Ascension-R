@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAME = "Ascension-R-node.pyz"
-FILES = ("scripts/mp_p2p.py", "scripts/mp_dht.py", "scripts/mp_reach.py", "scripts/mp_sam.py", "scripts/mp_upnp.py",
+FILES = ("scripts/mp_p2p.py", "scripts/mp_chat.py", "scripts/mp_dht.py", "scripts/mp_reach.py", "scripts/mp_sam.py", "scripts/mp_upnp.py",
          "ps3recomp/tools/np_signaling_server.py")
 LICENSES = (("LICENSE", "LICENSE-Ascension-R.txt"), ("ps3recomp/LICENSE", "LICENSE-ps3recomp.txt"))
 MAIN = '''import sys

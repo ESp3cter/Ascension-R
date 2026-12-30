@@ -124,6 +124,7 @@ class Node(unittest.TestCase):
             seen["env"] = env_of(self.dir)
             seen["ports"] = node.ports
             seen["p2p"] = node.p2p_port
+            seen["chat"] = node.chat is not None
 
         a = mp_node.argparse.Namespace(name="PlayerA", elf="x.elf", dir=self.dir, relay=False, p2p_port=None)
         self.assertEqual(mp_node.auto(a, "PlayerA", lambda t: None, wait=wait), 0)
@@ -133,6 +134,10 @@ class Node(unittest.TestCase):
         self.assertEqual(env["PS3_NET_P2P_PORT"], str(seen["p2p"]))
         self.assertGreaterEqual(seen["p2p"], 3658)
         self.assertEqual(env["PS3_NP_ONLINE_ID"], "PlayerA")
+        self.assertTrue(seen["chat"])
+        a.no_chat = True
+        self.assertEqual(mp_node.auto(a, "PlayerA", lambda t: None, wait=wait), 0)
+        self.assertFalse(seen["chat"])
 
     def test_a_community_node_beside_the_players(self):
         """online.community: a node of its own, not up before it is reached; a port that is taken stops nothing."""
