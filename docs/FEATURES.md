@@ -153,7 +153,7 @@ the game** in the launcher's System tab). It has the settings that can change wi
 | Tab | |
 |---|---|
 | Cheats | all of them but Unlock all |
-| Graphics | field of view, photo camera, scaling (bilinear, sharp bilinear, FSR 1), FSR sharpening, CAS, SMAA, anisotropic filtering, vibrance, contrast, debanding |
+| Graphics | field of view, photo camera, camera shake, scaling (bilinear, sharp bilinear, FSR 1), FSR sharpening, CAS, SMAA, anisotropic filtering, vibrance, contrast, debanding |
 | Display | frame rate display, frame rate cap (off, 20, 30), VSync, shader build indicator, trophy notices, mute in the background |
 | Controls | vibration, stick dead zone |
 
@@ -225,6 +225,20 @@ The game's own culling follows, so nothing goes missing at the edges. It applies
 loading, the in-engine cinematics and the cameras of the menus and the HUD keep the game's own, and the change eases in
 and out. It multiplies with Ultrawide. The notes have [the angle](notes/2026-11-25-field-of-view.md) and
 [how play is told apart](notes/2026-12-23-photo-camera.md).
+
+## Camera shake
+
+**Camera shake** in the launcher's Graphics tab (`graphics.camera_shake`) is how much hits, blasts and heavy steps shake
+the camera in play:
+
+| | |
+|---|---|
+| Off (`0`) | none |
+| Surroundings only (`scenery`) | the game's own, but none from the animations of Kratos and his enemies: no shake at each hit, while the level still shakes the camera |
+| 25% to 100% | that much of the game's own; 100% by default |
+
+The pad's vibration, the slow drift of the game's hand-held camera and the in-engine cinematics stay as they are. It
+changes at once from the menu over the game. The [note](notes/2026-12-30-camera-shake.md) has how it works.
 
 ## Photo camera
 

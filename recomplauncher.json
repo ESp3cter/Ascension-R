@@ -350,6 +350,19 @@
       "defaults": { "graphics/anti_lag": "off" }
     },
     {
+      "id": "camera_shake", "label": "Camera shake", "group": "Picture",
+      "help": "How much hits, blasts and heavy steps shake the camera in play, against the game's. Surroundings only leaves out the shakes of Kratos and his enemies. The in-engine cinematics keep the game's own.",
+      "choices": [
+        { "label": "Off", "set": { "graphics/camera_shake": "0" } },
+        { "label": "Surroundings only", "set": { "graphics/camera_shake": "scenery" } },
+        { "label": "25%", "set": { "graphics/camera_shake": "25" } },
+        { "label": "50%", "set": { "graphics/camera_shake": "50" } },
+        { "label": "75%", "set": { "graphics/camera_shake": "75" } },
+        { "label": "100%", "set": { "graphics/camera_shake": "100" } }
+      ],
+      "defaults": { "graphics/camera_shake": "100" }
+    },
+    {
       "id": "photo_camera", "label": "Photo camera", "group": "Picture",
       "help": "Experimental. In play, F8 or R3 held stops the world and flies the camera; Circle goes back and F12 takes the picture.",
       "choices": [

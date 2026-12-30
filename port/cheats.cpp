@@ -56,6 +56,13 @@ static uint32_t controller_class(uint64_t creature)
     return on_heap(controller) ? vm_read32(controller) : 0;
 }
 
+/* Kratos or somebody who fights: not a door, a chest or another thing the levels move, which are creatures too. */
+extern "C" int gowa_fighter(uint32_t creature)
+{
+    const uint32_t cls = controller_class(creature);
+    return cls && cls != GO_PASSIVE_AI && cls != GO_NEO_IO;
+}
+
 static double read_float(uint64_t addr)
 {
     const uint32_t u = vm_read32(addr);

@@ -21,7 +21,9 @@ typedef struct {
 } gowa_option_info;
 int gowa_option(const char* section, const char* key, gowa_option_info* out);
 
-/* display.frame_cap has changed (main.cpp), graphics.fov (ultrawide.cpp), graphics.photo_camera (photo_camera.cpp). */
+/* display.frame_cap has changed (main.cpp), graphics.fov (ultrawide.cpp), graphics.photo_camera (photo_camera.cpp),
+ * graphics.camera_shake (camera_shake.cpp). */
+void gowa_shake_changed(void);
 void gowa_frame_cap_changed(void);
 void gowa_fov_changed(void);
 void gowa_photo_changed(void);

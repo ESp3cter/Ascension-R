@@ -51,6 +51,7 @@ static const Item k_items[] = {
     { M_CHEATS, "cheats", "infinite_jumps" },   { M_CHEATS, "cheats", "auto_qte" },
     { M_CHEATS, "cheats", "orbs_gain" },        { M_CHEATS, "cheats", "max_orbs" },
     { M_GRAPHICS, "graphics", "fov" },          { M_GRAPHICS, "graphics", "photo_camera" },
+    { M_GRAPHICS, "graphics", "camera_shake" },
     { M_GRAPHICS, "graphics", "scaling", 3 },   { M_GRAPHICS, "graphics", "sharpening" },
     { M_GRAPHICS, "graphics", "cas" },          { M_GRAPHICS, "graphics", "antialiasing" },
     { M_GRAPHICS, "graphics", "anisotropy" },   { M_GRAPHICS, "graphics", "vibrance" },
@@ -77,7 +78,7 @@ static int available(const Item& it)
 {
     if (!strcmp(it.section, "display") && !strcmp(it.key, "frame_cap"))
         return !gowa_title_patch_on("unlock_fps") && !rsx_d3d12_backend_generating();
-    if (!strcmp(it.key, "fov") || !strcmp(it.key, "photo_camera")) return 1;
+    if (!strcmp(it.key, "fov") || !strcmp(it.key, "photo_camera") || !strcmp(it.key, "camera_shake")) return 1;
     if (!strcmp(it.section, "graphics") || !strcmp(it.section, "display")) return rsx_d3d12_backend_live(it.section, it.key);
     return 1;
 }
@@ -115,6 +116,7 @@ static void apply(const Item& it)
     else if (!strcmp(it.section, "input")) ps3_pad_settings_changed();
     else if (!strcmp(it.key, "fov")) gowa_fov_changed();
     else if (!strcmp(it.key, "photo_camera")) gowa_photo_changed();
+    else if (!strcmp(it.key, "camera_shake")) gowa_shake_changed();
     else if (!strcmp(it.key, "frame_cap")) gowa_frame_cap_changed();
     else if (strcmp(it.section, "trophies")) rsx_d3d12_backend_settings_changed();
 }
@@ -398,12 +400,13 @@ static void paint(Canvas& c)
     const int n = rows(s_tab, r);
     if (s_row[s_tab] >= n) s_row[s_tab] = n ? n - 1 : 0;
     const Item* on = NULL;
+    const float pitch = n > 10 ? 362.0f / (float)n : 36.0f;   /* down to the line above the option's text */
     for (int i = 0; i < n; i++) {
         const Item& it = k_items[r[i]];
         gowa_option_info o;
         if (!gowa_option(it.section, it.key, &o)) continue;
         const int chosen = i == s_row[s_tab], off = locked(it);
-        const int y0 = U(94 + 36.0f * (float)i), y1 = y0 + U(34);
+        const int y0 = U(94 + pitch * (float)i), y1 = y0 + U(pitch - 2.0f);
         if (chosen) {
             on = &it;
             box(c, { m - U(10), y0, w - m + U(10), y1 }, C_ROW, 6.0f * s_u);
@@ -593,6 +596,7 @@ static DWORD WINAPI painter(LPVOID)
 extern "C" void gowa_menu_start(void)
 {
     gowa_photo_start();
+    gowa_shake_start();
     s_enabled = ps3_settings_bool("system", "game_menu", "GOWA_GAME_MENU", 1);
     ps3_pad_set_filter(pad_filter);
     if (!s_enabled && gowa_online_mode() != 3) return;

@@ -14,8 +14,13 @@ int gowa_in_play(void);
 int gowa_is_play_camera(uint32_t cam);
 /* Kratos, the creature; 0 between levels and in the title's menu (cheats.cpp). */
 uint32_t gowa_hero(void);
+/* Kratos or another who fights, not a thing of the level (cheats.cpp). */
+int gowa_fighter(uint32_t creature);
 /* Where Kratos stands; 0 when there is none (cheats.cpp). */
 int gowa_hero_position(float at[3]);
+
+/* graphics.camera_shake read (camera_shake.cpp). */
+void gowa_shake_start(void);
 
 /* The photo camera (photo_camera.cpp): its settings read, never again until the next start, and its field of view over
  * the title's. */

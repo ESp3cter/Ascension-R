@@ -194,6 +194,8 @@ static const char* const k_fxres[] = { "game", "internal" };
 static const char* const k_fxres_n[] = { "As the game draws them", "The internal resolution" };
 static const char* const k_fxres_s[] = { "Game's", "Internal" };
 /* graphics.fov (ultrawide.cpp): the play camera's view, a factor of the game's. */
+static const char* const k_shake[] = { "0", "scenery", "25", "50", "75", "100" };
+static const char* const k_shake_n[] = { "Off", "Surroundings only", "25%", "50%", "75%", "100%" };
 static const char* const k_fov[] = { "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4" };
 static const char* const k_fov_n[] = { "80%", "90%", "The game's", "110%", "120%", "130%", "140%" };
 /* graphics.ambient_occlusion (ps3recomp's ao_draw). */
@@ -309,6 +311,9 @@ static Opt s_opt[] = {
     { T_GRAPHICS, "graphics", "fov", "1", "Field of view", 0, LIST(k_fov, k_fov_n), NULL,
       "How wide the view is in play, against the game's: wider shows more around Kratos, narrower brings the view in. "
       "The in-engine cinematics keep the game's own." },
+    { T_GRAPHICS, "graphics", "camera_shake", "100", "Camera shake", 0, LIST(k_shake, k_shake_n), NULL,
+      "How much hits, blasts and heavy steps shake the camera in play, against the game's. Surroundings only leaves out "
+      "the shakes of Kratos and his enemies, so fights are easier to follow. The in-engine cinematics keep the game's own." },
     { T_GRAPHICS, "graphics", "photo_camera", "off", "Photo camera", 1, SW,
       "Experimental. In play, F8 or R3 held stops the world and flies the camera: the sticks move and turn it, L2 and R2 "
       "lower and raise it, R1 is faster, the D-pad zooms and rolls. Circle goes back. F12 takes the picture." },
