@@ -58,6 +58,8 @@ extern "C" void rsx_d3d12_backend_open_on(int x, int y);   /* rsx_d3d12_backend.
 extern "C" int  rsx_d3d12_prebuilt_current(const char* cache);   /* rsx_d3d12_backend.h: the pixel shaders' file */
 
 #include <math.h>
+#include <string>
+#include <unordered_map>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -71,6 +73,8 @@ extern "C" int  rsx_d3d12_prebuilt_current(const char* cache);   /* rsx_d3d12_ba
 #include <objbase.h>
 #include <shobjidl.h>   /* IFileOpenDialog: Browse */
 #include <d2d1_1.h>
+#include <d3d11.h>
+#include <dxgi1_3.h>       /* a swap chain that says when it takes the next frame */
 #include <d2d1effects.h>   /* the glow's blur */
 #include <dwrite_3.h>      /* fonts read from memory */
 #include <wincodec.h>
@@ -670,6 +674,7 @@ static int   s_capture = -1;  /* the binding waiting for a key or a mouse button
 
 static int S(int v) { return MulDiv(v, s_dpi, 96); }
 static void redraw(void);
+static void redraw_fade(int ms);   /* redraw, what is new faded in */
 
 /* The node on Auto, as the launcher shows it: its status, and the players it knows of (its players.txt), read on the
  * window's timer. Shots make them up (s_mp_fake). */
@@ -1811,8 +1816,14 @@ static ID2D1DeviceContext* s_dc;                    /* s_rt's, to add the glow; 
 static ID2D1BitmapRenderTarget *s_glow_src, *s_glow;   /* what glows; it blurred */
 static ID2D1Effect *s_blur_near, *s_blur_far;       /* two widths of glow */
 static ID2D1Bitmap *s_bm_scene, *s_bm_fx, *s_bm_icon, *s_bm_word, *s_bm_word_glow;
+static ID3D11Device* s_d3d;                         /* the window's, with its swap chain (rt_flip) */
+static ID3D11DeviceContext* s_d3d_ctx;
+static IDXGISwapChain2* s_swap;                     /* none: s_rt is an ID2D1HwndRenderTarget, which shows by itself */
+static HANDLE s_swap_wait;                          /* set when the swap chain takes the next frame */
+static ID2D1BitmapRenderTarget *s_prev, *s_spare;   /* the frame a fade goes away from; the next one's, made from it */
 static float s_px = 1.0f;                           /* device pixels a DIP */
 static int s_layer_old = 1;                         /* the layer is to be drawn again */
+static int s_layer_tab = -1;                        /* the tab it shows; -1: not drawn yet */
 static ULONGLONG s_t0;                              /* when the window opened: the scene's clock */
 static int s_anim;                                  /* the scene moves */
 
@@ -1931,8 +1942,10 @@ static int ui_init(void)
 
 /* The text formats, for the style shown (s_font_style); made again when it changes. */
 static int s_font_style = -1;
+static void layouts_drop(void);
 static int fonts_make(void)
 {
+    layouts_drop();   /* they are known by their format's address */
     IDWriteTextFormat** old[] = { &s_tf_ui, &s_tf_ui_b, &s_tf_small, &s_tf_cap, &s_tf_head, &s_tf_btn, &s_tf_title,
                                   &s_tf_play, &s_tf_desc, &s_tf_path };
     for (size_t i = 0; i < sizeof old / sizeof old[0]; i++)
@@ -2113,8 +2126,20 @@ static void rt_release(void)
     drop(s_bm_word);
     drop(s_bm_word_glow);
     drop(s_br);
+    drop(s_prev);
+    drop(s_spare);
+    s_layer_tab = -1;
     drop(s_rt);
     s_d = NULL;
+    drop(s_swap);
+    if (s_swap_wait) CloseHandle(s_swap_wait);
+    s_swap_wait = NULL;
+    if (s_d3d_ctx) {   /* the swap chain is gone only once this is done, and a window takes one at a time */
+        s_d3d_ctx->ClearState();
+        s_d3d_ctx->Flush();
+    }
+    drop(s_d3d_ctx);
+    drop(s_d3d);
 }
 
 /* What a new target needs: the layer, the glow's targets and blurs (Windows 8 on), the bitmaps. */
@@ -2217,11 +2242,44 @@ static int sharp(IDWriteTextFormat* f)
     const float dot = f->GetFontSize() * s_px / 8.0f;
     return fabsf(dot - floorf(dot + 0.5f)) < 0.01f;
 }
-/* A layout of s in f, in a box w x h. */
+/* The layouts of the texts drawn lately: a frame of a tab that scrolls has the same hundred or so as the one before,
+ * and making them was most of its time. By the text shown, its format with its alignment, and the box. */
+static std::unordered_map<std::wstring, IDWriteTextLayout*> s_layouts;
+static void layouts_drop(void)
+{
+    for (auto& l : s_layouts) l.second->Release();
+    s_layouts.clear();
+}
+static IDWriteTextLayout* layout_make(const wchar_t* s, IDWriteTextFormat* f, float w, float h);
+/* A layout of s in f, in a box w x h; the caller releases it. */
 static IDWriteTextLayout* layout(const wchar_t* s, IDWriteTextFormat* f, float w, float h)
 {
-    IDWriteTextLayout* l = NULL;
     s = TW(s);   /* the language shown: its translation of the English, or the English (i18n.cpp) */
+    struct { IDWriteTextFormat* f; float w, h; int al; char lang[8]; } k;
+    memset(&k, 0, sizeof k);
+    k.f = f;
+    k.w = w;
+    k.h = h;
+    k.al = (int)f->GetTextAlignment();
+    snprintf(k.lang, sizeof k.lang, "%s", i18n_code());
+    static std::wstring key;
+    key.assign((const wchar_t*)&k, sizeof k / sizeof(wchar_t));
+    key += s;
+    const auto at = s_layouts.find(key);
+    if (at != s_layouts.end()) {
+        at->second->AddRef();
+        return at->second;
+    }
+    IDWriteTextLayout* l = layout_make(s, f, w, h);
+    if (!l) return NULL;
+    if (s_layouts.size() >= 600) layouts_drop();   /* texts that change (times, counts) would pile up */
+    l->AddRef();
+    s_layouts.emplace(key, l);
+    return l;
+}
+static IDWriteTextLayout* layout_make(const wchar_t* s, IDWriteTextFormat* f, float w, float h)
+{
+    IDWriteTextLayout* l = NULL;
     const UINT32 n = (UINT32)wcslen(s);
     if (FAILED(s_dw->CreateTextLayout(s, n, f, w, h, &l))) return NULL;
     /* The font Windows falls back to for Han characters follows the locale: Microsoft YaHei for zh-CN, JhengHei for
@@ -2497,6 +2555,23 @@ static ULONGLONG s_toast_until;
  * click either. */
 static float s_scroll[T_N];       /* how far each tab is scrolled */
 static float s_scroll_max[T_N];   /* how far it can be, from the tab's last drawing */
+/* What is drawn follows it: a wheel's step is gone through in about a fifth of a second, at the screen's pace. */
+static float s_scroll_at[T_N];
+static int s_scroll_moves;        /* it has not got there yet: another frame */
+static int s_scroll_tab = -1;     /* the tab drawn last: another one opens where it is */
+static float s_frame_dt;          /* seconds since the frame before */
+static float scroll_step(int tab)
+{
+    float& at = s_scroll_at[tab];
+    const float to = s_scroll[tab];
+    if (!s_anim || tab != s_scroll_tab) at = to;
+    else at += (to - at) * (1.0f - expf(-s_frame_dt / 0.055f));
+    if (fabsf(to - at) < 0.5f / s_px) at = to;
+    if (at > s_scroll_max[tab]) at = s_scroll_max[tab];
+    s_scroll_moves = at != to;
+    s_scroll_tab = tab;
+    return snap(at);   /* whole pixels: the texts and the boxes round them go together */
+}
 static const D2D1_RECT_F NO_CLIP = { -1e9f, -1e9f, 1e9f, 1e9f };
 static D2D1_RECT_F s_clip = NO_CLIP;
 
@@ -3013,7 +3088,7 @@ static void draw_sidebar(void)
     side_link(k_ic_folder, L"Open save folder", by + 108, H_SAVES);
 }
 
-static D2D1_RECT_F hero_rect(void) { return R(SIDE_W, 0, WIN_W - SIDE_W, s_tab == T_PLAY ? HERO_PLAY : HERO_TAB); }
+static D2D1_RECT_F hero_rect(int tab = s_tab) { return R(SIDE_W, 0, WIN_W - SIDE_W, tab == T_PLAY ? HERO_PLAY : HERO_TAB); }
 
 /* The header. The scene is under the layer (scene_draw), which is clear here: this only fades it into the page at the
  * bottom and, where text goes over it (shade), from the left; and a neon edge under it. */
@@ -4258,7 +4333,7 @@ static void draw_settings(int tab)
     s_scroll_max[tab] = ch > view ? ch - view : 0.0f;
     if (s_scroll[tab] > s_scroll_max[tab]) s_scroll[tab] = s_scroll_max[tab];
     if (s_scroll[tab] < 0.0f) s_scroll[tab] = 0.0f;
-    const float off = s_scroll[tab];
+    const float off = scroll_step(tab);
     const int scrolls = s_scroll_max[tab] > 0.0f;
     if (scrolls) {
         /* Where the card is cut, the rows stop under the edge drawn there; where it is not, its own edge shows, and the
@@ -4283,6 +4358,10 @@ static void draw_settings(int tab)
     }
     for (int r = 0; r < nr; r++) {
         Opt& o = *rows[r];
+        if (scrolls && s_main) {   /* out of sight; the shots draw it all, to name every text that does not fit */
+            const float h = opt_row_h(o, rw);
+            if (y + h < s_clip.top - 2.0f || y > s_clip.bottom + 2.0f) { y += h; continue; }
+        }
         if (r) w_rule(rx, y, rw);
         y += tab == T_PATCHES ? w_row(o, -1, rx, y, rw, H_PSW + (int)(&o - s_popt))
                               : w_row(o, (int)(&o - s_opt), rx, y, rw, H_SW + (int)(&o - s_opt));
@@ -4506,15 +4585,16 @@ static void layer_draw(void)
     s_layer->EndDraw();   /* a lost device shows in the frame's EndDraw too */
     s_d = s_rt;
     s_layer_old = 0;
+    s_layer_tab = s_tab;
     if (effects_on()) glow_draw();
 }
 
 /* The scene in the header, each of its pixels k x k device pixels: the smallest k at which it fills the header's
  * width, its right edge (the temple) at the header's right, about the temple's middle at the header's. */
-static void scene_draw(void)
+static void scene_draw(ID2D1RenderTarget* rt)
 {
     if (!s_bm_scene) return;
-    const D2D1_RECT_F h = SR(hero_rect());
+    const D2D1_RECT_F h = SR(hero_rect(s_layer_tab >= 0 ? s_layer_tab : s_tab));
     const float pw = floorf((h.right - h.left) * s_px + 0.5f), ph = floorf((h.bottom - h.top) * s_px + 0.5f);
     if (pw < 1.0f || ph < 1.0f) return;
     int k = (int)ceilf(pw / (float)GOWA_SCENE_W - 0.001f);
@@ -4525,48 +4605,203 @@ static void scene_draw(void)
     float sy = floorf(110.0f - sh * 0.5f);
     if (sy > (float)GOWA_SCENE_H - sh) sy = floorf((float)GOWA_SCENE_H - sh);
     if (sy < 0.0f) sy = 0.0f;
-    s_rt->DrawBitmap(s_bm_scene, h, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+    rt->DrawBitmap(s_bm_scene, h, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
                      D2D1::RectF(sx, sy, sx + sw, sy + sh));
 }
 
-/* A frame: the scene, the layer (drawn again first if something changed), the glow added and the scanlines. */
-static void frame_draw(void)
+/* A change fades in: the frame before it is kept (s_prev) and drawn over the new ones, less each time. Another tab,
+ * a list, the keyboard keys and the toast by themselves (ui_state), the rest as redraw_fade asks. Not while a tab
+ * scrolls, nor with Windows' animations off. */
+static int s_fade_ask;            /* ms, for the next frame drawn */
+static ULONGLONG s_fade_t0;       /* QueryPerformanceCounter's */
+static int s_fade_ms;             /* 0: none goes on */
+static int ui_state(void)
 {
-    if (s_layer && s_layer_old) layer_draw();
-    s_d = s_rt;
-    s_rt->BeginDraw();
-    s_rt->SetTransform(D2D1::Matrix3x2F::Identity());
-    s_rt->Clear(col(C_BG));
-    scene_draw();
+    return s_tab | (s_dd + 1) << 5 | (s_kb_open != 0) << 16 | (s_toast[0] != 0) << 17 | clean() << 18;
+}
+static ULONGLONG qpc(void) { LARGE_INTEGER t; QueryPerformanceCounter(&t); return (ULONGLONG)t.QuadPart; }
+static float qpc_ms(ULONGLONG from, ULONGLONG to)
+{
+    static LARGE_INTEGER f;
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
+    return (float)((double)(to - from) * 1000.0 / (double)f.QuadPart);
+}
+/* Whether the window has to be drawn again at once: something moves. */
+static int ui_moves(void) { return s_rt && s_anim && (s_scroll_moves || s_fade_ms); }
+
+/* The frame on rt: the scene, the layer, the glow added and the scanlines. */
+static void compose(ID2D1RenderTarget* rt, ID2D1DeviceContext* dc)
+{
+    rt->SetTransform(D2D1::Matrix3x2F::Identity());
+    rt->Clear(col(C_BG));
+    scene_draw(rt);
     ID2D1Bitmap* b = NULL;
     if (s_layer && SUCCEEDED(s_layer->GetBitmap(&b))) {
-        s_rt->DrawBitmap(b, NULL, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+        rt->DrawBitmap(b, NULL, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
         b->Release();
     } else {
+        s_d = rt;
         ui_draw();   /* no layer: all of it every time, without the glow */
+        s_d = s_rt;
     }
     if (effects_on()) {
-        if (s_dc && s_glow && SUCCEEDED(s_glow->GetBitmap(&b))) {
-            s_dc->DrawImage(b, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, D2D1_COMPOSITE_MODE_PLUS);
+        if (dc && s_glow && SUCCEEDED(s_glow->GetBitmap(&b))) {
+            dc->DrawImage(b, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, D2D1_COMPOSITE_MODE_PLUS);
             b->Release();
         }
-        if (s_bm_fx) s_rt->DrawBitmap(s_bm_fx, NULL, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+        if (s_bm_fx) rt->DrawBitmap(s_bm_fx, NULL, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
     }
-    if (s_rt->EndDraw() == D2DERR_RECREATE_TARGET) {   /* the GPU was reset: a new target, drawn again */
-        rt_release();
+}
+
+/* How much of the kept frame shows now: fast, then slower. 0: the fade is over, or there is none. */
+static float fade_left(ULONGLONG now)
+{
+    if (!s_fade_ms) return 0.0f;
+    const float left = 1.0f - qpc_ms(s_fade_t0, now) / (float)s_fade_ms;
+    if (left <= 0.0f) s_fade_ms = 0;
+    return left <= 0.0f ? 0.0f : left * left;
+}
+static void prev_draw(ID2D1RenderTarget* rt, float a)
+{
+    ID2D1Bitmap* b = NULL;
+    if (a <= 0.0f || !s_prev || FAILED(s_prev->GetBitmap(&b))) return;
+    rt->DrawBitmap(b, NULL, a, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+    b->Release();
+}
+/* A fade starts: what the window shows, the end of the fade before it too, into s_prev. The layer is still the old one. */
+static void fade_begin(int ms, ULONGLONG now)
+{
+    const float left = fade_left(now);
+    ID2D1DeviceContext* dc = NULL;
+    s_fade_ms = 0;
+    if (!s_spare && FAILED(s_rt->CreateCompatibleRenderTarget(&s_spare))) { s_spare = NULL; return; }
+    if (effects_on() && FAILED(s_spare->QueryInterface(__uuidof(ID2D1DeviceContext), (void**)&dc))) dc = NULL;
+    s_spare->BeginDraw();
+    compose(s_spare, dc);
+    prev_draw(s_spare, left);
+    if (SUCCEEDED(s_spare->EndDraw())) {
+        ID2D1BitmapRenderTarget* t = s_prev;
+        s_prev = s_spare;
+        s_spare = t;
+        s_fade_t0 = now;
+        s_fade_ms = ms;
+    }
+    if (dc) dc->Release();
+}
+
+/* A frame: the layer drawn again first if something changed, all of it put together, shown. */
+static void frame_draw(void)
+{
+    static ULONGLONG last, scene;
+    static int state = -1;
+    if (s_swap_wait) WaitForSingleObject(s_swap_wait, 100);   /* the screen's pace; 100: it may be off */
+    const ULONGLONG now = qpc();
+    const float ms = qpc_ms(last, now);
+    s_frame_dt = (!s_scroll_moves ? 8.0f : ms > 50.0f ? 50.0f : ms) / 1000.0f;   /* from rest: a first small step */
+    last = now;
+    if (s_anim && qpc_ms(scene, now) > 28.0f) {   /* the scene's 30 a second, whatever else moves */
+        scene_tick();
+        scene = now;
+    }
+    if (s_scroll_moves) s_layer_old = 1;
+    if (s_layer && s_layer_old) {
+        const int was = state;
+        state = ui_state();
+        if (was != state && s_fade_ask < 130) s_fade_ask = 130;
+        if (s_fade_ask && s_anim && s_layer_tab >= 0 && !s_scroll_moves) fade_begin(s_fade_ask, now);
+        s_fade_ask = 0;
+        layer_draw();
+        if (s_scroll_moves) s_fade_ms = 0;   /* what is kept would stand still over what goes */
+    }
+    s_d = s_rt;
+    s_rt->BeginDraw();
+    compose(s_rt, s_dc);
+    prev_draw(s_rt, fade_left(now));
+    HRESULT hr = s_rt->EndDraw();
+    if (SUCCEEDED(hr) && s_swap) hr = s_swap->Present(1, 0);
+    if (hr == D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
+        rt_release();   /* the GPU was reset: a new target, drawn again */
         if (s_main) InvalidateRect(s_main, NULL, FALSE);
     }
 }
 
+/* The window's target: a Direct3D 11 swap chain that flips, one frame ahead at most, drawn on through Direct2D. An
+ * ID2D1HwndRenderTarget kept each frame waiting for 30 ms. 0: not here (before Windows 8.1); on Wine, not tried. */
+static int rt_flip(HWND h, UINT w, UINT hh)
+{
+    ID2D1Factory1* f1 = NULL;
+    IDXGIDevice1* gd = NULL;
+    IDXGIAdapter* ad = NULL;
+    IDXGIFactory2* gf = NULL;
+    IDXGISwapChain1* sc = NULL;
+    IDXGISurface* sf = NULL;
+    ID2D1Device* dev = NULL;
+    ID2D1DeviceContext* dc = NULL;
+    ID2D1Bitmap1* bm = NULL;
+    int ok = 0;
+    if (game_on_wine() || getenv("GOWA_LAUNCHER_OLD_TARGET")) return 0;
+    /* Windows' own, not one a mod put beside the program for the game. */
+    static HMODULE dll = LoadLibraryExW(L"d3d11.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    PFN_D3D11_CREATE_DEVICE make = dll ? (PFN_D3D11_CREATE_DEVICE)(void*)GetProcAddress(dll, "D3D11CreateDevice") : NULL;
+    if (!make) return 0;
+    /* All on this thread: the driver's own threads cost more than these few draws. */
+    const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_SINGLETHREADED |
+                       D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS;
+    if (FAILED(make(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, flags, NULL, 0, D3D11_SDK_VERSION,
+                    &s_d3d, NULL, &s_d3d_ctx)) &&
+        FAILED(make(NULL, D3D_DRIVER_TYPE_WARP, NULL, flags, NULL, 0, D3D11_SDK_VERSION,
+                    &s_d3d, NULL, &s_d3d_ctx)))
+        return 0;
+    DXGI_SWAP_CHAIN_DESC1 d = {};
+    d.Width = w;
+    d.Height = hh;
+    d.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    d.SampleDesc.Count = 1;
+    d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    d.BufferCount = 2;
+    d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+    d.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+    const float dpi = s_ui;
+    const D2D1_BITMAP_PROPERTIES1 bp = D2D1::BitmapProperties1(
+        D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), dpi, dpi);
+    if (SUCCEEDED(s_d2d->QueryInterface(IID_PPV_ARGS(&f1))) && SUCCEEDED(s_d3d->QueryInterface(IID_PPV_ARGS(&gd))) &&
+        SUCCEEDED(gd->GetAdapter(&ad)) && SUCCEEDED(ad->GetParent(IID_PPV_ARGS(&gf))) &&
+        SUCCEEDED(gf->CreateSwapChainForHwnd(s_d3d, h, &d, NULL, NULL, &sc)) &&
+        SUCCEEDED(sc->QueryInterface(IID_PPV_ARGS(&s_swap))) && SUCCEEDED(s_swap->SetMaximumFrameLatency(1)) &&
+        SUCCEEDED(s_swap->GetBuffer(0, IID_PPV_ARGS(&sf))) && SUCCEEDED(f1->CreateDevice(gd, &dev)) &&
+        SUCCEEDED(dev->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &dc)) &&
+        SUCCEEDED(dc->CreateBitmapFromDxgiSurface(sf, &bp, &bm))) {
+        gf->MakeWindowAssociation(h, DXGI_MWA_NO_ALT_ENTER);
+        dc->SetTarget(bm);
+        dc->SetDpi(dpi, dpi);
+        s_swap_wait = s_swap->GetFrameLatencyWaitableObject();
+        s_rt = dc;
+        dc = NULL;
+        ok = 1;
+    }
+    drop(bm);
+    drop(dc);
+    drop(dev);
+    drop(sf);
+    drop(sc);
+    drop(gf);
+    drop(ad);
+    drop(gd);
+    drop(f1);
+    if (!ok) rt_release();
+    return ok;
+}
+
 /* The scene moves at 30 frames a second while the window is up, not while it is minimised or when Windows'
- * "Show animations in Windows" is off. */
+ * "Show animations in Windows" is off. The timer's 30 ms are two of Windows' ticks; 33 were three, 21 frames a second. */
 static void anim(int on)
 {
     BOOL ok = TRUE;
     if (on && SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &ok, 0) && !ok) on = 0;
     if (on == s_anim || !s_main) return;
     s_anim = on;
-    if (on) SetTimer(s_main, 3, 33, NULL);
+    if (on) SetTimer(s_main, 3, 30, NULL);
     else KillTimer(s_main, 3);
 }
 
@@ -6454,6 +6689,11 @@ static void redraw(void)
     s_layer_old = 1;
     if (s_main) InvalidateRect(s_main, NULL, FALSE);   /* NULL would be every window there is */
 }
+static void redraw_fade(int ms)
+{
+    if (s_fade_ask < ms) s_fade_ask = ms;
+    redraw();
+}
 
 #ifndef WM_DPICHANGED
 #define WM_DPICHANGED 0x02E0
@@ -6504,7 +6744,8 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             GetClientRect(h, &rc);
             ID2D1HwndRenderTarget* hrt = NULL;
             const float dpi = s_ui;
-            if (SUCCEEDED(s_d2d->CreateHwndRenderTarget(
+            if (rt_flip(h, (UINT)(rc.right - rc.left), (UINT)(rc.bottom - rc.top))) rt_resources();
+            else if (SUCCEEDED(s_d2d->CreateHwndRenderTarget(
                     D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
                                                  D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
                                                  dpi, dpi),
@@ -6518,9 +6759,10 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             frame_draw();
             /* What is under the mouse now that the window has changed under it. */
             const int now = s_mx >= 0 ? hit_at(s_mx, s_my) : -1;
-            if (now != s_hover) { s_hover = now; redraw(); }
+            if (now != s_hover) { s_hover = now; redraw_fade(90); }
         }
         EndPaint(h, &ps);
+        if (ui_moves()) InvalidateRect(h, NULL, FALSE);   /* the next frame, once the messages are through */
         return 0;
     }
     case WM_ACTIVATE:   /* back to the front: a mod may have been put into the folder meanwhile */
@@ -6537,7 +6779,7 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_SIZE:
         anim(w != SIZE_MINIMIZED);
         if (s_rt && LOWORD(l) && HIWORD(l)) {   /* a new size: a new target, and layers of that size */
-            const D2D1_SIZE_U z = static_cast<ID2D1HwndRenderTarget*>(s_rt)->GetPixelSize();
+            const D2D1_SIZE_U z = s_rt->GetPixelSize();
             if (z.width != LOWORD(l) || z.height != HIWORD(l)) {
                 rt_release();
                 redraw();
@@ -6550,14 +6792,14 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         s_mx = (float)(short)LOWORD(l) * 96.0f / s_ui;
         s_my = (float)(short)HIWORD(l) * 96.0f / s_ui;
         const int now = hit_at(s_mx, s_my);
-        if (now != s_hover) { s_hover = now; redraw(); }
+        if (now != s_hover) { s_hover = now; redraw_fade(90); }
         TRACKMOUSEEVENT tme = { sizeof tme, TME_LEAVE, h, 0 };
         TrackMouseEvent(&tme);
         return 0;
     }
     case WM_MOUSELEAVE:
         s_mx = s_my = -1;
-        if (s_hover != -1) { s_hover = -1; redraw(); }
+        if (s_hover != -1) { s_hover = -1; redraw_fade(90); }
         return 0;
     case WM_SETCURSOR:
         if (LOWORD(l) == HTCLIENT) {
@@ -6597,7 +6839,7 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         const int pressed = s_press;
         s_press = -1;
         if (pressed >= 0 && pressed == at) act(pressed);
-        redraw();
+        redraw_fade(110);
         return 0;
     }
     case WM_MOUSEWHEEL:
@@ -6606,7 +6848,12 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             s_dd_top += GET_WHEEL_DELTA_WPARAM(w) > 0 ? -2 : 2;
             redraw();
         } else if (s_tab != T_PLAY && s_scroll_max[s_tab] > 0.0f) {
-            s_scroll[s_tab] -= (float)GET_WHEEL_DELTA_WPARAM(w) / WHEEL_DELTA * 60.0f;   /* clamped as it is drawn */
+            UINT lines = 3;   /* a step of the wheel, as Windows is set: 3 lines are 90 */
+            if (!SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0) || lines > 20) lines = 20;
+            float& to = s_scroll[s_tab];
+            to -= (float)GET_WHEEL_DELTA_WPARAM(w) / WHEEL_DELTA * 30.0f * (float)lines;
+            if (to > s_scroll_max[s_tab]) to = s_scroll_max[s_tab];
+            if (to < 0.0f) to = 0.0f;
             redraw();
         }
         return 0;
@@ -6698,7 +6945,6 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
     case WM_TIMER: {
         if (w == 3) {   /* the scene's next frame: the layer stays as it is */
-            scene_tick();
             InvalidateRect(h, NULL, FALSE);
             return 0;
         }
@@ -6943,6 +7189,7 @@ static void shots(const char* dir)
 
 static void ui_release(void)
 {
+    layouts_drop();
     rt_release();
     IDWriteTextFormat** f[] = { &s_tf_ui, &s_tf_ui_b, &s_tf_small, &s_tf_cap, &s_tf_head, &s_tf_btn, &s_tf_title,
                                 &s_tf_play, &s_tf_desc, &s_tf_path };
