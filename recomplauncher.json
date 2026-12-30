@@ -742,12 +742,22 @@
     },
     {
       "id": "game_menu", "label": "Menu over the game", "group": "System",
-      "help": "F1, or L3 held for half a second, opens the settings that can change while you play.",
+      "help": "F1, or the controller buttons of the next setting, opens the settings that can change while you play.",
       "choices": [
         { "label": "On", "set": { "system/game_menu": "on" } },
         { "label": "Off", "set": { "system/game_menu": "off" } }
       ],
       "defaults": { "system/game_menu": "on" }
+    },
+    {
+      "id": "menu_buttons", "label": "Controller buttons for that menu", "group": "System",
+      "help": "L3 is held for half a second with the left stick at rest. For L3 + Select, press L3 first.",
+      "choices": [
+        { "label": "L3 held", "set": { "system/menu_buttons": "l3" } },
+        { "label": "L3 + Select", "set": { "system/menu_buttons": "l3_select" } },
+        { "label": "None, only F1", "set": { "system/menu_buttons": "off" } }
+      ],
+      "defaults": { "system/menu_buttons": "l3" }
     },
     {
       "id": "pad_quit", "label": "Select + Start closes the game", "group": "System",

@@ -147,8 +147,10 @@ game's code again with it ([note](notes/2026-11-14-kit-pgo.md)).
 
 ## Menu over the game
 
-**F1**, or **L3** alone held for half a second, opens a menu over the running game (`system.game_menu`, on; **Menu over
-the game** in the launcher's System tab). It has the settings that can change without a restart, on four tabs:
+**F1**, or **L3** alone held for half a second with the left stick at rest, opens a menu over the running game
+(`system.game_menu`, on; **Menu over the game** in the launcher's System tab). A click of L3 is how multiplayer starts a
+run: once the stick has moved, that hold is the game's. **Controller buttons for that menu** (`system.menu_buttons`)
+takes **L3 + Select** (`l3_select`, L3 first) or none (`off`, only F1) instead. The menu has the settings that can change without a restart, on four tabs:
 
 | Tab | |
 |---|---|
@@ -158,7 +160,7 @@ the game** in the launcher's System tab). It has the settings that can change wi
 | Controls | vibration, stick dead zone |
 
 The D-pad, the left stick or the arrow keys choose and change, Cross or Enter takes the next value, L1 and R1 or Page Up
-and Page Down change the tab, and Circle, Esc, F1 or L3 held goes back. A change shows at once and is kept in the settings
+and Page Down change the tab, and Circle, Esc, F1 or the same buttons go back. A change shows at once and is kept in the settings
 file, so the launcher has it too.
 
 In play the world stands still while the menu is up; the sound goes on. In multiplayer the world does not stop, and the

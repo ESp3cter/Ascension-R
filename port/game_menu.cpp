@@ -1,7 +1,7 @@
 /*
  * Ascension-R -- the menu over the running game (system.game_menu, on by default)
  *
- * F1, or L3 alone held for half a second, opens it: the settings of the launcher that can change while the game runs,
+ * F1, or the pad's buttons of system.menu_buttons (menu_buttons.h), opens it: the settings of the launcher that can change while the game runs,
  * on four tabs. A change takes effect at once and is kept in the settings file, so the launcher shows it the next time.
  * What the renderer or the title takes only at its start (the internal resolution, frame generation, Unlock FPS, mods)
  * is not here, nor is a setting this session cannot change (rsx_d3d12_backend_live).
@@ -17,6 +17,7 @@
 #include "ps3emu/ps3_settings.h"
 #include "camera.h"
 #include "game_menu.h"
+#include "menu_buttons.h"
 #include "i18n.h"
 #include <math.h>
 #include <stdint.h>
@@ -33,7 +34,7 @@ extern "C" int gowa_title_patch_on(const char* id);
 extern "C" int gowa_online_mode(void);                       /* multiplayer.cpp: 3, Auto */
 extern "C" void gowa_online_players(char* out, size_t n);
 
-enum { B_L3 = 0x02, B_UP = 0x10, B_RIGHT = 0x20, B_DOWN = 0x40, B_LEFT = 0x80, B_L1 = 0x0400, B_R1 = 0x0800,
+enum { B_UP = 0x10, B_RIGHT = 0x20, B_DOWN = 0x40, B_LEFT = 0x80, B_L1 = 0x0400, B_R1 = 0x0800,
        B_CIRCLE = 0x2000, B_CROSS = 0x4000 };
 enum { A_NONE, A_UP, A_DOWN, A_LEFT, A_RIGHT, A_NEXT, A_BACK, A_TAB_LEFT, A_TAB_RIGHT, A_TOGGLE };
 enum { M_CHEATS, M_GRAPHICS, M_DISPLAY, M_CONTROLS, M_N };
@@ -63,7 +64,7 @@ static const Item k_items[] = {
 };
 enum { N_ITEMS = sizeof k_items / sizeof k_items[0] };
 
-static int s_enabled;
+static int s_enabled, s_buttons;
 static HANDLE s_wake;                /* the panel is to be drawn again */
 static CRITICAL_SECTION s_lock;      /* over the next four */
 static int s_tab, s_row[M_N];
@@ -166,17 +167,15 @@ static void act(int a)
 /* Every report of the pad, on the title's thread. Not 0: the title gets a pad at rest. */
 static int menu_pad(const u16* button)
 {
-    static ULONGLONG l3_since, next;
-    static int l3_done, held, until_released;
+    static MenuButtons buttons;
+    static ULONGLONG next;
+    static int held, until_released;
     static unsigned last;
     const unsigned b = (button[CELL_PAD_BTN_OFFSET_DIGITAL1] & 0xFFu) | ((button[CELL_PAD_BTN_OFFSET_DIGITAL2] & 0xFFu) << 8);
     const ULONGLONG now = GetTickCount64();
-    if (b == B_L3 && s_enabled) {
-        if (!l3_since) { l3_since = now; l3_done = 0; }
-        if (!l3_done && now - l3_since >= 500) { l3_done = 1; act(A_TOGGLE); }
-    } else {
-        l3_since = 0;
-    }
+    const int x = (int)(button[CELL_PAD_BTN_OFFSET_ANALOG_LEFT_X] & 0xFFu) - 128;
+    const int y = (int)(button[CELL_PAD_BTN_OFFSET_ANALOG_LEFT_Y] & 0xFFu) - 128;
+    if (s_enabled && menu_buttons(&buttons, s_buttons, b, x, y, now)) act(A_TOGGLE);
     if (!s_open) {   /* back in the game: what is still held was for the menu */
         last = b;
         held = A_NONE;
@@ -199,8 +198,6 @@ static int menu_pad(const u16* button)
     if (pressed & B_L1) act(A_TAB_LEFT);
     if (pressed & B_R1) act(A_TAB_RIGHT);
 
-    const int x = (int)(button[CELL_PAD_BTN_OFFSET_ANALOG_LEFT_X] & 0xFFu) - 128;
-    const int y = (int)(button[CELL_PAD_BTN_OFFSET_ANALOG_LEFT_Y] & 0xFFu) - 128;
     const int sx = x > 70 ? 1 : x < -70 ? -1 : 0, sy = y > 70 ? 1 : y < -70 ? -1 : 0;
     const int way = b & B_UP ? A_UP : b & B_DOWN ? A_DOWN : b & B_LEFT ? A_LEFT : b & B_RIGHT ? A_RIGHT
                   : sy && abs(y) >= abs(x) ? (sy < 0 ? A_UP : A_DOWN) : sx ? (sx < 0 ? A_LEFT : A_RIGHT) : A_NONE;
@@ -433,7 +430,9 @@ static void paint(Canvas& c)
                                     : o.desc ? T(o.desc) : "";
         text(c, fs, wide(d), { m, U(468), w - m, U(574) }, C_MUTED, DT_WORDBREAK | DT_END_ELLIPSIS | DT_EDITCONTROL);
     }
-    text(c, fs, wide(T("Changes are kept. F1, Esc or L3 held goes back to the game.")), { m, U(580), w - m, U(604) }, C_DIM, one);
+    text(c, fs, wide(s_buttons == MENU_BY_L3 ? T("Changes are kept. F1, Esc or L3 held goes back to the game.")
+                     : s_buttons == MENU_BY_NONE ? T("Changes are kept. F1 or Esc goes back to the game.")
+                                                 : T("Changes are kept. F1, Esc or L3 + Select goes back to the game.")), { m, U(580), w - m, U(604) }, C_DIM, one);
     LeaveCriticalSection(&s_lock);
 
     hand_over(c, 0);
@@ -598,6 +597,8 @@ extern "C" void gowa_menu_start(void)
     gowa_photo_start();
     gowa_shake_start();
     s_enabled = ps3_settings_bool("system", "game_menu", "GOWA_GAME_MENU", 1);
+    const char* by = ps3_settings_str("system", "menu_buttons", "GOWA_MENU_BUTTONS", "l3");
+    s_buttons = ps3_settings_ieq(by, "l3_select") ? MENU_BY_L3_SELECT : ps3_settings_ieq(by, "off") ? MENU_BY_NONE : MENU_BY_L3;
     ps3_pad_set_filter(pad_filter);
     if (!s_enabled && gowa_online_mode() != 3) return;
     i18n_set(ps3_settings_str("launcher", "language", "GOWA_LAUNCHER_LANG", "auto"));
@@ -608,5 +609,6 @@ extern "C" void gowa_menu_start(void)
     CloseHandle(h);
     if (!s_enabled) return;       /* the thread is for who is online alone */
     rsx_d3d12_backend_key_hook(menu_key);
-    fprintf(stderr, "[gowa] menu over the game: F1, or L3 held\n");
+    fprintf(stderr, "[gowa] menu over the game: F1%s\n", s_buttons == MENU_BY_L3 ? ", or L3 held" :
+            s_buttons == MENU_BY_L3_SELECT ? ", or L3 + Select" : "");
 }

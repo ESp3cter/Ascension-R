@@ -244,6 +244,9 @@ static const char* const k_enter_n[] = { "Cross", "Circle" };
 static const char* const k_icons[] = { "auto", "playstation", "xbox", "nintendo", "keyboard" };
 static const char* const k_icons_n[] = { "By what is in use", "PlayStation", "Xbox", "Nintendo", "Keyboard" };
 static const char* const k_icons_s[] = { "Auto", "PlayStation", "Xbox", "Nintendo", "Keyboard" };
+static const char* const k_mbtn[] = { "l3", "l3_select", "off" };
+static const char* const k_mbtn_n[] = { "L3 held", "L3 + Select", "None, only F1" };
+static const char* const k_mbtn_s[] = { "L3", "L3 + Select", "None" };
 static const char* const k_bak[] = { "0", "3", "5", "10" };
 static const char* const k_bak_n[] = { "Off", "Keep 3", "Keep 5", "Keep 10" };
 static const char* const k_bak_s[] = { "Off", "3", "5", "10" };
@@ -478,8 +481,11 @@ static Opt s_opt[] = {
     { T_SYSTEM, "system", "pad_quit", "on", "Select + Start closes the game", 1, SW,
       "Held together for a second, the controller's Select and Start ask whether to close the game." },
     { T_SYSTEM, "system", "game_menu", "on", "Menu over the game", 1, SW,
-      "F1, or L3 held for half a second, opens the settings that can change while you play: cheats, the picture, the "
+      "F1, or the controller buttons below, opens the settings that can change while you play: cheats, the picture, the "
       "display and the controls. The world stands still meanwhile, but not in multiplayer." },
+    { T_SYSTEM, "system", "menu_buttons", "l3", "Controller buttons for that menu", 0, LIST(k_mbtn, k_mbtn_n), k_mbtn_s,
+      "L3 is held for half a second with the left stick at rest, so running in multiplayer does not open the menu. "
+      "For L3 + Select, press L3 first: Select alone is the game's." },
     { T_SYSTEM, "system", "save_backups", "5", "Save backups", 0, LIST(k_bak, k_bak_n), k_bak_s,
       "Copies kept of a save before the game writes over it." },
     { T_SYSTEM, "system", "steady_audio", "on", "Steady audio", 1, SW,
