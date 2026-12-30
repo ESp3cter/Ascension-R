@@ -75,8 +75,8 @@ modtools hd --scope full               every texture up to 1024 a side
 - **It gives the texture its grain back.** The model takes the grain of stone and the weave of cloth for noise and
   smooths them away; what the game's own texture holds is put back over its result (`upscale` does the same with
   `--keep-detail`).
-- It needs a card with Vulkan. For one that runs out of memory, `--tile 128` (or less, down to 32) works in smaller
-  pieces. `--mod` names another folder for the mod, `--game` and `--updates` another copy of the game.
+- It needs a card with Vulkan. When the card runs out of memory it goes on by itself, one picture at a time and then
+  in smaller tiles (100, 64, 32), which is slower. `--tile` sets the size it begins with. `--mod` names another folder for the mod, `--game` and `--updates` another copy of the game.
 - The pack is made from your game and stays yours: do not pass it on.
 
 ## A mod's layout

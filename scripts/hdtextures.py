@@ -55,6 +55,11 @@ MODEL = "realesrgan-x4plus"
 MODEL_SCALE = 4
 BATCH_TEXELS = 12 << 20      # handed to the upscaler at once: about a minute's work on a mid-range card
 BATCH_FILES = 64
+# What it goes down to when the card runs out of memory: one picture at a time instead of two, then smaller tiles too
+# (their edges cost a little quality, so not at once). Its own choice
+# (a tile of 200 with 1.9 GB of video memory free) takes the free memory of a graphics chip in the CPU for its own (#80).
+SMALLER_TILES = (100, 64, 32)
+NO_MEMORY = "The graphics card ran out of memory. Close other programs and try again: what is made is kept."
 NORMAL_COST = 0.06           # a normal map's texel against one for the upscaler, in time
 OVERHEAD = 1.25              # the whole run against the upscaler's own time (the pictures written and read between)
 WORK_MB = 2600               # hd-work at its biggest: the textures as the game has them, and a batch's pictures
@@ -440,19 +445,52 @@ def low_priority():
         k.SetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()), 0x4000)   # BELOW_NORMAL_PRIORITY_CLASS
 
 
-def upscaler_command(tools, src, dst, tile=0):
+class NoCardMemory(mt.ModError):
+    pass
+
+
+def upscaler_command(tools, src, dst, tile=0, single=False):
     cmd = [os.path.join(tools.upscaler, UPSCALER_EXE), "-i", src, "-o", dst, "-s", str(MODEL_SCALE), "-n", MODEL]
-    return cmd + (["-t", str(tile)] if tile else [])
+    return cmd + (["-t", str(tile)] if tile else []) + (["-j", "1:1:2"] if single else [])
+
+
+class Upscaler:
+    """The upscaler, in smaller tiles from where the card first ran out of memory on."""
+
+    def __init__(self, tools, tile, say):
+        self.tools, self.say, self.took = tools, say, 0.0
+        self.steps = [(tile, False), (tile, True)] + [(t, True) for t in SMALLER_TILES if not tile or t < tile]
+
+    def run(self, src, dst, watch=None):
+        while True:
+            t = time.time()
+            try:
+                said = run_upscaler(upscaler_command(self.tools, src, dst, *self.steps[0]), watch)
+                self.took = time.time() - t     # without the tries before it
+                return said
+            except NoCardMemory as e:
+                # Without memory it may also give back pictures that are wrong: none of this try is kept.
+                for f in os.listdir(dst):
+                    os.remove(os.path.join(dst, f))
+                self.say.line(str(e))
+                if len(self.steps) == 1:
+                    raise NoCardMemory(NO_MEMORY) from None
+                del self.steps[0]
+                self.say.line("the graphics card ran out of memory: again, one picture at a time%s" % (
+                    ", in tiles of %d" % self.steps[0][0] if self.steps[0][0] else ""))
 
 
 def run_upscaler(cmd, watch=None):
-    """The upscaler to its end, watch() called now and then. ModError when it fails, with what it said last."""
+    """The upscaler to its end, watch() called now and then. ModError when it fails, with what it said last;
+    NoCardMemory when the card had no memory for it, whatever it ended with."""
     p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    said = []
+    said, short = [], []
 
     def drain():
         for raw in p.stdout:
             t = raw.decode("utf-8", "replace").strip()
+            if re.search(r"\bvk\w+ failed -[12]\b", t):     # VK_ERROR_OUT_OF_HOST_MEMORY, _DEVICE_MEMORY
+                short.append(t)
             if t and not t.endswith("%"):
                 said.append(t)
                 del said[:-8]
@@ -473,6 +511,8 @@ def run_upscaler(cmd, watch=None):
     t.join(5)
     if not t.is_alive():
         p.stdout.close()
+    if short:
+        raise NoCardMemory("the upscaler ended with %d: %s" % (p.returncode, short[0]))
     if p.returncode:
         raise mt.ModError("the upscaler stopped (%d): %s" % (p.returncode, " | ".join(said) or "it said nothing"))
     return " | ".join(said)
@@ -578,7 +618,7 @@ def write_aliases(out_dir, jobs):
     return len(add)
 
 
-def make(jobs, tools, mod, work, pool, say, tile=0):
+def make(jobs, upscaler, mod, work, pool, say):
     """The mod's pictures: the normal maps by Lanczos and the rest through the upscaler, each batch finished by the
     pool while the upscaler has the next."""
     out_dir = os.path.join(mod, "textures")
@@ -635,7 +675,7 @@ def make(jobs, tools, mod, work, pool, say, tile=0):
         def watch(part=part, dst=dst, d=d):
             settle(keep=(d,))
             show(sum(cost(j) for j in part if os.path.isfile(os.path.join(dst, j.id + ".png"))))
-        said = run_upscaler(upscaler_command(tools, src, dst, tile), watch)
+        said = upscaler.run(src, dst, watch)
         for j in part:
             up = os.path.join(dst, j.id + ".png")
             if not os.path.isfile(up):
@@ -654,7 +694,7 @@ def make(jobs, tools, mod, work, pool, say, tile=0):
 # before it starts: how long, how much
 # ---------------------------------------------------------------------------
 
-def measure(tools, work, tile=0):
+def measure(upscaler, work):
     """Seconds a million texels takes the upscaler on this PC: one small picture (its start, the card's shaders) and
     then nine, the difference being the work."""
     np, Image = mt.imaging()
@@ -669,9 +709,8 @@ def measure(tools, work, tile=0):
         os.makedirs(dst)
         for i in range(n):
             pic.save(os.path.join(src, "%d.png" % i))
-        t = time.time()
-        run_upscaler(upscaler_command(tools, src, dst, tile))
-        took.append(time.time() - t)
+        upscaler.run(src, dst)
+        took.append(upscaler.took)
         if len(os.listdir(dst)) != n:
             raise mt.ModError("the upscaler made nothing on this PC's graphics card")
         shutil.rmtree(d, ignore_errors=True)
@@ -755,7 +794,7 @@ def run(args, say):
             f.write("Ascension-R's modtools hd works here; the folder can be deleted.\n%s\n" % args.scope)
     if args.check:
         say.at(40, None, "Timing the graphics card")
-        rate, found = measure(tools, work, args.tile), []
+        rate, found = measure(Upscaler(tools, args.tile, say), work), []
         for s in ("hero", "quick", "full"):
             c = SCOPES[s]
             secs = OVERHEAD * rate * (c["texels"] + NORMAL_COST * c["normals"]) + c["read"]
@@ -787,7 +826,7 @@ def run(args, say):
     with ProcessPoolExecutor(args.jobs, initializer=_worker, initargs=(list(sys.path),)) as pool:
         try:
             jobs = sort_textures(dump, pool, say)
-            n, had, aliases, size, took = make(jobs, tools, mod, work, pool, say, args.tile)
+            n, had, aliases, size, took = make(jobs, Upscaler(tools, args.tile, say), mod, work, pool, say)
         except BaseException:
             pool.shutdown(wait=True, cancel_futures=True)
             raise

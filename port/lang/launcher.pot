@@ -3598,3 +3598,8 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
+#. HD textures error
+#: hdtextures.py
+msgid "The graphics card ran out of memory. Close other programs and try again: what is made is kept."
+msgstr ""
+

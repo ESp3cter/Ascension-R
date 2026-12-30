@@ -3597,3 +3597,8 @@ msgstr "正在測試顯示卡"
 msgid "Done"
 msgstr "完成"
 
+#. HD textures error
+#: hdtextures.py
+msgid "The graphics card ran out of memory. Close other programs and try again: what is made is kept."
+msgstr "顯示卡記憶體不足。請關閉其他程式後重試：已產生的內容會保留。"
+

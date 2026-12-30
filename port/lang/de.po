@@ -3597,3 +3597,8 @@ msgstr "Grafikkarte wird gemessen"
 msgid "Done"
 msgstr "Fertig"
 
+#. HD textures error
+#: hdtextures.py
+msgid "The graphics card ran out of memory. Close other programs and try again: what is made is kept."
+msgstr "Der Grafikkarte ging der Speicher aus. Andere Programme schließen und erneut versuchen: Fertiges bleibt erhalten."
+

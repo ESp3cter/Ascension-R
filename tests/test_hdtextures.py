@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """scripts/hdtextures.py (modtools.py hd): what a scope takes from a made-up game, each texture's biggest copy, the
-tools' download checked, a run stopped and gone on with, the detail put back. No game file and no download is used:
+tools' download checked, a card with little memory, a run stopped and gone on with, the detail put back. No game file and no download is used:
 the upscaler is a stand-in.
 
 Usage:
@@ -35,6 +35,16 @@ from PIL import Image
 src, dst, stop = sys.argv[1], sys.argv[2], sys.argv[3]
 if os.path.isfile(stop):
     print("vkCreateDevice failed"); sys.exit(255)
+tile, single = int(sys.argv[4]), sys.argv[5] == "True"
+if os.path.isfile(stop + "-calls"):
+    limit, crash = open(stop + "-memory").read().split()
+    open(stop + "-calls", "a").write("%d%s " % (tile, "s" if single else ""))
+    if not single or not tile or tile > int(limit):       # one picture wrong, and then a crash or not even that
+        Image.new("RGB", (8, 8)).save(os.path.join(dst, sorted(os.listdir(src))[0]))
+        print("vkAllocateMemory failed -2", flush=True)
+        for i in range(20): print("line", i)
+        sys.stdout.flush()
+        os._exit(int(crash))
 for f in os.listdir(src):
     im = Image.open(os.path.join(src, f))
     im.resize((im.width * 4, im.height * 4), Image.Resampling.BICUBIC).save(os.path.join(dst, f))
@@ -91,7 +101,8 @@ class Hd(unittest.TestCase):
             os.makedirs(os.path.dirname(os.path.join(tools, "realesrgan", f)), exist_ok=True)
             Path(tools, "realesrgan", f).write_bytes(b"")
         p = mock.patch.object(hd, "upscaler_command",
-                              lambda t, src, dst, tile=0: [sys.executable, self.fake, src, dst, self.stop])
+                              lambda t, src, dst, tile=0, single=False: [sys.executable, self.fake, src, dst, self.stop,
+                                                                                     str(tile), str(single)])
         p.start()
         self.addCleanup(p.stop)
         p = mock.patch.object(hd, "low_priority", lambda: None)
@@ -178,6 +189,32 @@ class Hd(unittest.TestCase):
         self.assertEqual(code, 0, said)
         self.assertEqual(len(self.made()), 3)
         self.assertEqual(list(tex.glob("*.part")), [])
+
+    def test_a_card_with_little_memory(self):
+        """#80: a Ryzen 5700G's graphics, "vkAllocateMemory failed -2", and the upscaler crashed."""
+        calls = Path(self.stop + "-calls")
+        for limit, crash, more, want in ((64, 5, (), "0 0s 100s 64s 64s 64s"), (64, 0, (), "0 0s 100s 64s 64s 64s"),
+                                         (32, 5, ("--tile", "80"), "80 80s 64s 32s 32s 32s")):
+            with self.subTest(limit=limit, crash=crash, more=more), mock.patch.object(hd, "BATCH_FILES", 1):
+                calls.write_text("")
+                Path(self.stop + "-memory").write_text("%d %d" % (limit, crash))
+                code, said = self.hd("--scope", "full", "--progress", *more)
+                self.assertEqual((code, said.rstrip().splitlines()[-1]), (0, "@done"), said)
+                self.assertNotIn("@error", said)
+                self.assertEqual(calls.read_text().split(), want.split())       # smaller once, and it stays there
+                tex = Path(self.d, "mods", "HD textures", "textures")
+                self.assertEqual(len(self.made()), 3)
+                dds = (tex / ("%016x.dds" % self.skin)).read_bytes()
+                self.assertEqual(struct.unpack("<II", dds[12:20]), (128, 256))   # not the wrong picture
+                for f in tex.iterdir():
+                    f.unlink()
+        calls.write_text("")
+        Path(self.stop + "-memory").write_text("16 5")
+        code, said = self.hd("--scope", "full", "--progress")
+        self.assertEqual((code, calls.read_text().split()), (1, ["0", "0s", "100s", "64s", "32s"]))
+        self.assertEqual([ln for ln in said.splitlines() if ln.startswith("@error")], ["@error " + hd.NO_MEMORY])
+        self.assertEqual([p for b in Path(self.d, "work").glob("batch*") for p in (b / "out").iterdir()], [])
+        self.assertIn('msgid "%s"' % hd.NO_MEMORY, (ROOT / "port" / "lang" / "launcher.pot").read_text(encoding="utf-8"))
 
     def test_no_tools_and_a_folder_of_somebody_elses(self):
         os.remove(os.path.join(self.d, "tools", "realesrgan", hd.UPSCALER_EXE))

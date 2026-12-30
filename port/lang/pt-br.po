@@ -3597,3 +3597,8 @@ msgstr "Medindo a placa de vídeo"
 msgid "Done"
 msgstr "Concluído"
 
+#. HD textures error
+#: hdtextures.py
+msgid "The graphics card ran out of memory. Close other programs and try again: what is made is kept."
+msgstr "A placa de vídeo ficou sem memória. Feche outros programas e tente de novo: o que já foi feito fica guardado."
+

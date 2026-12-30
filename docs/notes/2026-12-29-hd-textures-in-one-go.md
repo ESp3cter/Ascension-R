@@ -84,6 +84,23 @@ up, and each scope's seconds and MB), the second line of `hd-work/hd-work.txt` (
   little of the level differs: small metal pieces are sharper, floors and walls (1024 and up) are the game's own.
 - `tests/test_hdtextures.py`: a made-up game and a stand-in for the upscaler.
 
+## A card that runs out of memory (#80)
+
+On a Ryzen 7 5700G (graphics in the CPU, 4,079 MB of it for them, 12 GB in the PC) the upscaler said
+`vkAllocateMemory failed -2` and crashed (0xC0000005), and that line was all the player got. Set up had gone well: its
+timing uses pictures of 256 a side.
+
+- `Upscaler` now does the same batch again: with one picture at a time in place of two, then in tiles of 100, 64 and 32.
+  What works stays for the batches after it. The time `--check` works out is that of the try that worked.
+- What a try without memory gave back is thrown away, also when the upscaler ended with 0: a picture may be wrong.
+- When 32 is too much as well, the launcher says in its language that the card ran out of memory. The upscaler's own
+  words are still in the output of `modtools hd`.
+- Smaller tiles change little: at twice the size of a picture from the game, tiles of 64 differ from its own choice by
+  44 dB and tiles of 32 by 38 dB (PSNR), and no edges are to be seen.
+
+Tried with the stand-in, which fails as that card did, and the real upscaler at every step on a card with 12 GB. Not on
+a card with little memory.
+
 ## Not tried
 
 NVIDIA and Intel cards, a card with little memory, the US and Asian discs, Proton, the frame rate over 60 or while levels

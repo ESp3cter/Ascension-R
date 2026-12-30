@@ -249,6 +249,7 @@ def extract(out=None):
     hd = open(os.path.join(ROOT, "scripts", "hdtextures.py"), encoding="utf-8").read()
     stages += [(n, "hdtextures.py", "HD textures stage") for n in
                re.findall(r'^ *text = "([^"]+)"', hd, re.M) + re.findall(r'say\.at\([^"\n]*"([^"]+)"\)', hd)]
+    stages += [(n, "hdtextures.py", "HD textures error") for n in re.findall(r'^NO_MEMORY = "([^"]+)"', hd, re.M)]
     for name, rel, about in stages:
         if name not in seen:
             seen[name] = [rel]
