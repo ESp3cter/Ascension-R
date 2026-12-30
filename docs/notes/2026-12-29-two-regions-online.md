@@ -1,5 +1,8 @@
 # Online together, never in one match: two regions' games
 
+**Wrong, see [2026-12-30-old-multiplayer-patches.md](2026-12-30-old-multiplayer-patches.md):** the regions' discs have the
+same multiplayer data. That player's game had loaded old patches of Sony's server.
+
 Issue #80, a report made with 0.7.2. A player saw two others in the launcher's list, both looking for a match in the
 mode they looked for too, and in 23 searches was never offered a world. The node's log has no proposal in it, and the
 ways to both players were fine.

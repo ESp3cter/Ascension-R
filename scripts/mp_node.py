@@ -280,7 +280,7 @@ def auto(a, name, log, wait=None):
                   upnp=not getattr(a, "no_upnp", False), relays=not getattr(a, "no_relay_others", False),
                   lan=not getattr(a, "no_lan", False), dht=not getattr(a, "no_dht", False),
                   direct=os.environ.get("GOWA_MP_DIRECT") != "0", game=getattr(a, "game", None),
-                  build_file=os.path.join(a.dir, "build.txt"))
+                  build_file=os.path.join(a.dir, "game-data.txt"))    # build.txt, up to 0.7.4: maybe with old patches
         kw.update(P2P)
         node = mp_p2p.Node(name, log, a.p2p_port or 3658, **kw)
         try:

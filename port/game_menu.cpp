@@ -445,7 +445,7 @@ static void paint(Canvas& c)
  * Who is online, while the game looks for a match (issue #122)
  *
  * Its search says nothing of how many there are to find; the launcher does, behind the game. The node writes what our
- * game does and the players it knows of (gowa_online_players). Those with another region's game are counted apart:
+ * game does and the players it knows of (gowa_online_players). Those with other multiplayer data are counted apart:
  * the game never puts them in a match with ours.
  * -----------------------------------------------------------------------*/
 struct Search {
@@ -529,7 +529,7 @@ static void paint_online(Canvas& c, const Online& o)
     if (o.ours) row_of(T("You"), o.mine);
     for (int i = 0; i < o.n && i < 4; i++) row_of(o.who[i].name, o.who[i]);
     if (o.n > 4) add(T("and %d more"), o.n - 4);
-    if (o.known && o.other) add(T("With another region's game: %d"), o.other);
+    if (o.known && o.other) add(T("With other multiplayer data: %d"), o.other);
     HFONT fb = font(15, FW_SEMIBOLD), fr = font(13.5f, FW_NORMAL);
     if (!canvas(c, U(100) & ~(FINE - 1), U(100) & ~(FINE - 1))) { DeleteObject(fb); DeleteObject(fr); return; }   /* a dc to measure with */
     HGDIOBJ was = SelectObject(c.dc, fr);

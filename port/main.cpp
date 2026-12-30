@@ -1618,6 +1618,30 @@ static std::string films_stand_in(void)
 #endif
 }
 
+/* DCDS, Sony's patches of the multiplayer data: what its server once left in the game's data folder comes along from a
+ * PS3 or RPCS3. The version of DATA-MP in dcds_versions.txt is part of the number the game's matchmaking compares, and
+ * the patched files of patch-MP are loaded, so such a game meets nobody (issue #80,
+ * docs/notes/2026-12-30-old-multiplayer-patches.md). It then keeps its DCDS in a folder of ours beside the old one,
+ * which stays as it is. */
+static void own_dcds(void)
+{
+    const char *hdd0 = getenv("PS3_HDD0_ROOT"), *id = getenv("PS3_TITLE");
+    if (!hdd0 || !*hdd0 || !id || getenv("PS3_VFS_REDIRECT")) return;
+    const std::string rest = std::string("/game/") + id + "-DATA/USRDIR/DCDS", dir = hdd0 + rest, own = dir + "-Ascension-R";
+    int version = 1;                                            /* the disc's, which the game writes at its first start */
+    if (FILE* f = fopen((dir + "/dcds/dcds_versions.txt").c_str(), "rb")) {
+        char line[256];
+        while (fgets(line, sizeof line, f)) sscanf(line, "DATA-MP %d", &version);
+        fclose(f);
+    }
+    const bool files = GetFileAttributesA((dir + "/patch-MP").c_str()) != INVALID_FILE_ATTRIBUTES;
+    if (version == 1 && !files) return;
+    CreateDirectoryA(own.c_str(), NULL);
+    env_default("PS3_VFS_REDIRECT", ("/dev_hdd0" + rest + "=" + own).c_str());
+    printf("[online] the game's data has old multiplayer patches of Sony's server (version %d%s): not used, or it would "
+           "meet nobody; its DCDS folder is DCDS-Ascension-R\n", version, files ? ", patch-MP" : "");
+}
+
 static void title_environment(int pack_mods)
 {
     /* Fire the flip handler when the flip completes, as hardware does, not when
@@ -1792,6 +1816,7 @@ static void title_environment(int pack_mods)
         snprintf(boot, sizeof boot, "/dev_hdd0/game/%s/USRDIR/GOWA.SELF", id);
         env_default("PS3_BOOT_PATH", boot);
     }
+    own_dcds();
     /* The mods folder's mods that are on (mods.h), first one first: a file of theirs replaces the game's or adds
      * one, whichever USRDIR the game reads it from (vfs_mods.h). A zip new since the launcher looked is unpacked. */
     {

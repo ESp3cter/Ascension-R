@@ -516,11 +516,13 @@ Play.
   The tab lists the players online and what each is doing, and the Play tab shows how many.
   Both say when another player online has the same online ID: the game tells players apart by it, so those two never
   meet in a match until one of them changes it.
-  The list also marks a player whose game is of another region: the EU and the US disc differ in their multiplayer data,
-  and the game's matchmaking only puts players with the same data together.
+  The list also marks a player whose game has other multiplayer data, a mod's for example: the game's matchmaking only
+  puts players with the same data together. The EU, US and Asian discs have the same, and play together. Multiplayer
+  patches that Sony's server once left in the game's data folder (`DCDS`) are not used, or that game would meet nobody
+  ([note](notes/2026-12-30-old-multiplayer-patches.md)).
   While the game looks for a match, a note at the left of its picture says how many players are online and how many look
   for a match, you included, what you and the others look for (Quick Play, or a mode and its number of players), and how
-  many have another region's game. Players in Quick Play also meet those who chose a mode, when more of them get a match
+  many have other multiplayer data. Players in Quick Play also meet those who chose a mode, when more of them get a match
   that way ([note](notes/2026-12-30-who-searches-for-what.md)).
 - **Host** (`host`) and **Join** (`join`): one PC runs the matchmaking for its own game and the players who join it at
   its address (**Host's address**, `server`): on one network, over the internet with the ports the tab names forwarded

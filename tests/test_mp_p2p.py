@@ -507,11 +507,11 @@ class P2P(unittest.TestCase):
             new.call(new.node.contact, ("127.0.0.1", r.ports[3]))
             self.assertTrue(self.until(lambda: getattr(r.call(lambda: r.node.peers.get(new.node.id)), "spoke", False)))
 
-    def test_a_player_with_another_regions_game(self):
+    def test_a_player_with_other_multiplayer_data(self):
         """Issue #80: online together, searching together, and never one match: the list says so, and the log."""
         import tempfile
         d = tempfile.mkdtemp(prefix="mp-status-")
-        us = mp_p2p.BUILDS["BCUS98232"]
+        us = "1234567880000817"
         a, b, c = self.node("PlayerA"), self.node("PlayerB", 3659), self.node("PlayerC", 3660)
         for r, n in ((a, "a.txt"), (b, "b.txt"), (c, "c.txt")):
             r.node.status_file = str(Path(d, n))
@@ -534,10 +534,26 @@ class P2P(unittest.TestCase):
         ga.close()
         a.call(a.node.set_build, "0123456789abcdef")               # what the game said is kept, for its own title
         self.assertEqual(a.node.read_build(), "0123456789abcdef")
-        a.node.game = "BCUS98232"
-        self.assertEqual(a.node.read_build(), us)
-        a.node.game = "BCAS25016"
+        for game in ("BCUS98232", "BCAS25016"):                    # every region's disc has the same
+            a.node.game = game
+            self.assertEqual(int(a.node.read_build(), 16), sam_t.BUILD)
+        a.node.game = "NPUA00000"
         self.assertIsNone(a.node.read_build())
+
+    def test_an_older_node_with_a_us_disc(self):
+        """Up to 0.7.4 it says another number until its game searches: that alone is no mark."""
+        a, b = self.node("PlayerA"), self.node("PlayerB", 3659)
+        a.node.build = mp_p2p.BUILDS["BCES01741"]
+        b.node.build = mp_p2p.GUESSED
+        self.link(a, b)
+        peer = lambda: a.call(lambda: a.node.peers[b.node.id].build)
+        self.assertIsNone(peer())
+        b.call(b.node.set_build, "%016x" % sam_t.BUILD)
+        self.assertTrue(self.until(lambda: peer() == a.node.build), peer())
+        gb = self.game(b, 22, "PlayerB")                           # a search with it is one with the old patches
+        gb.search(10, 2, 2, quick=False, build=int(mp_p2p.GUESSED, 16))
+        self.assertTrue(self.until(lambda: peer() == mp_p2p.GUESSED), peer())
+        gb.close()
 
     def test_a_node_asked_to_stop_says_goodbye(self):
         import tempfile

@@ -105,13 +105,20 @@ ACTIVATED_AGAIN = (0.5, 1.0, 2.0, 4.0, 8.0, 16.0)   # an activation is said agai
 UPNP_LEASE, UPNP_RENEW = 3600, 1800
 MAX_PLAYERS = 8
 STATES = ("ready", "lobby", "searching", "playing")
-# The first eight bytes a game sends its matchmaker: a hash of its multiplayer data, and 80000817. The discs of two
-# regions differ in it, and no world takes both (issue #80). Known before this PC's game has said its own.
-BUILDS = {"BCES01741": "2a5752d180000817", "BCUS98232": "0afeda4080000817"}
+# The first eight bytes a game sends its matchmaker: a hash of its multiplayer data, and 80000817. No world takes two
+# that differ. The discs of every region give the same (issues #80, #122): known before this PC's game has said its own.
+BUILDS = dict.fromkeys(("BCES01741", "BCUS98232", "BCAS25016"), "2a5752d180000817")
+# What nodes up to 0.7.4 say of a US disc that has not searched yet. It was a game with Sony's old patches.
+GUESSED = "0afeda4080000817"
 
 
 def build_of(v):
     return v if isinstance(v, str) and len(v) == 16 and all(c in "0123456789abcdef" for c in v) else None
+
+
+def told_build(v):
+    """A build as a node says it, not as its game's search does: None for the old guess."""
+    return None if v == GUESSED else build_of(v)
 
 
 def b64(b):
@@ -704,7 +711,7 @@ class Node:
                     seen.add(nid)
                     names.add(name.lower())
                     st = e.get("state") if e.get("state") in STATES else "ready"
-                    out.append((name, st, "heard", self.other_build(build_of(e.get("build"))), ""))
+                    out.append((name, st, "heard", self.other_build(told_build(e.get("build"))), ""))
         return out
 
     def community_nodes(self):
@@ -1057,7 +1064,7 @@ class Node:
         p.outside = addr_of(m.get("pub")) if m.get("pub") else None
         p.relays = bool(m.get("relays"))
         p.ways = bool(m.get("ways"))
-        p.build = build_of(m.get("build")) or p.build      # none said: an older node, known by its search
+        p.build = told_build(m.get("build")) or p.build    # none said: an older node, known by its search
         p.spoke = True
         self.about_in(p, m)
         if m.get("state") in STATES:
@@ -1105,7 +1112,7 @@ class Node:
     def on_ping(self, p, m):
         if m.get("state") in STATES:
             p.state = m["state"]
-        p.build = build_of(m.get("build")) or p.build
+        p.build = told_build(m.get("build")) or p.build
         self.about_in(p, m)
         self.send_to(p, t="pong", n=m.get("n"))
 

@@ -224,7 +224,7 @@ class ListOfNodes(unittest.TestCase):
         b.via, b.addr = far, None                              # through it: in use, and named at the player
         self.assertEqual(self.lines()[1], "node\t265\t3\tused\tExample (Oslo)")
         self.assertEqual(self.lines()[-1], "player\tready\tthrough\tPlayerB\t\tExample (Oslo)")
-        self.n.build, b.build = "0" * 16, "1" * 16             # with another region's game as well
+        self.n.build, b.build = "0" * 16, "1" * 16             # with other multiplayer data as well
         self.assertEqual(self.lines()[-1], "player\tready\tthrough\tPlayerB\tother\tExample (Oslo)")
         self.n.on_ping(far, {"title": "Example (Oslo)", "players": 4})
         self.assertEqual(self.lines()[1], "node\t265\t4\tused\tExample (Oslo)")

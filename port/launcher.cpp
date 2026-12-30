@@ -4280,7 +4280,7 @@ static void online_draw(float x, float y, float w)
         wchar_t through[120];
         swprintf(through, 120, p.through[0] ? TW(L" \x00B7 through %ls") : TW(L" \x00B7 through another node"), W(p.through));
         swprintf(b, 200, L"%ls%ls", mp_state_name(p.state), p.other ?
-                 TW(L" \x00B7 another region's game, no match together") : !strcmp(p.how, "through") ? through :
+                 TW(L" \x00B7 other multiplayer data, no match together") : !strcmp(p.how, "through") ? through :
                  !strcmp(p.how, "heard") ? TW(L" \x00B7 heard of from another node") : L"");
         text(b, s_tf_desc, R(x + 230, y + 1, w - 230, 22), C_TEXT2);
         y += 24.0f;
