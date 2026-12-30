@@ -19,6 +19,7 @@ settings file, removed at the end.
 left, or -1> <text>", "@done", "@error <text>".
 """
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -28,6 +29,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from concurrent.futures import ProcessPoolExecutor
@@ -196,31 +198,103 @@ def sha256_of(path):
     return h.hexdigest()
 
 
+TRIES, WAIT = 5, 1.0         # a download gives up after so many tries that brought nothing; the first wait, then twice it
+
+
 def download(item, path, step):
-    """The file at item's address, its size and SHA-256 as they have to be, or ModError."""
+    """The file at item's address, its size and SHA-256 as they have to be, or ModError. A connection that breaks is
+    made again and goes on where it was, at once or the next time this is called."""
     part = path + ".part"
-    try:
-        with urllib.request.urlopen(item["url"], timeout=30) as r, open(part, "wb") as f:
-            n = 0
+    if not file_size(part) <= item["size"]:
+        os.remove(part)
+    resumed = file_size(part) > 0
+    while True:
+        why = receive(item, part, step)
+        if why:
+            raise mt.ModError("%s could not be downloaded: %s. What is here already is kept: try again to go on" % (
+                item["name"], why))
+        if file_size(part) == item["size"] and sha256_of(part) == item["sha256"]:
+            os.replace(part, path)
+            return
+        os.remove(part)
+        if not resumed:
+            raise mt.ModError("%s is not the file it should be (its size or SHA-256 is another): not used" % item["name"])
+        resumed = False                 # its beginning was of an earlier time: once more, from nothing
+
+
+def file_size(path):
+    return os.path.getsize(path) if os.path.isfile(path) else 0
+
+
+def receive(item, part, step):
+    """The rest of item into part; None, or why it did not come."""
+    idle, wait = 0, WAIT
+    while True:
+        had = file_size(part)
+        if had >= item["size"]:
+            return None
+        try:
+            if receive_once(item, part, had, step):
+                return None
+            why = "the connection ended early"
+        except urllib.error.HTTPError as e:
+            why = e
+            if e.code == 416 and had:   # not a place in the file there is now
+                os.remove(part)
+            elif e.code < 500 and e.code not in (408, 425, 429):
+                return why
+        except (OSError, http.client.HTTPException) as e:
+            why = e
+            if "CERTIFICATE_VERIFY_FAILED" in str(e):
+                return by_curl(item, part, why)
+        if file_size(part) > had:
+            idle, wait = 0, WAIT
+        else:
+            idle += 1
+            if idle >= TRIES:
+                return by_curl(item, part, why)
+        time.sleep(wait)
+        wait *= 2
+
+
+def receive_once(item, part, had, step):
+    """One connection; whether it brought the file to its end."""
+    ask = urllib.request.Request(item["url"], headers={"Range": "bytes=%d-" % had} if had else {})
+    with urllib.request.urlopen(ask, timeout=30) as r:
+        goes_on = had and getattr(r, "status", None) == 206 and \
+            (r.headers.get("Content-Range") or "").startswith("bytes %d-" % had)
+        n = had if goes_on else 0
+        try:
+            f = open(part, "ab" if goes_on else "wb")
+        except OSError as e:
+            raise mt.ModError("%s cannot be written: %s" % (part, e))
+        with f:
+            whole = r.headers.get("Content-Length")
+            whole = n + int(whole) if whole and whole.isdigit() else None
             while n <= item["size"]:
-                b = r.read(1 << 18)
+                b = r.read(1 << 16)
                 if not b:
                     break
-                f.write(b)
+                try:
+                    f.write(b)
+                    f.flush()
+                except OSError as e:
+                    raise mt.ModError("%s cannot be written: %s" % (part, e))
                 n += len(b)
-                step(n)
-    except OSError as e:
-        # Python knows only the root certificates Windows has fetched so far; Windows' own curl has it fetch the rest.
-        curl = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "curl.exe")
-        if "CERTIFICATE_VERIFY_FAILED" not in str(e) or not os.path.isfile(curl):
-            raise mt.ModError("%s could not be downloaded: %s" % (item["name"], e))
-        if subprocess.run([curl, "-sSfL", "--proto", "=https", "--proto-redir", "=https", "-o", part, item["url"]],
-                          stdin=subprocess.DEVNULL).returncode:
-            raise mt.ModError("%s could not be downloaded: %s" % (item["name"], e))
-    if os.path.getsize(part) != item["size"] or sha256_of(part) != item["sha256"]:
-        os.remove(part)
-        raise mt.ModError("%s is not the file it should be (its size or SHA-256 is another): not used" % item["name"])
-    os.replace(part, path)
+                step(min(n, item["size"]))
+    return n >= item["size"] or n == whole      # a file of another length is there too: its SHA-256 says so
+
+
+def by_curl(item, part, why):
+    """The last way: Windows' own curl. It has Windows fetch a root certificate Python does not know (Python knows only
+    those Windows has so far), and it is let through by some programs that break Python's connections."""
+    curl = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "curl.exe")
+    if not os.path.isfile(curl) or not item["url"].startswith("https:"):
+        return why
+    r = subprocess.run([curl, "-sSfL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
+                        "--speed-limit", "1", "--speed-time", "30", "--retry", "2", "-C", "-", "-o", part, item["url"]],
+                       stdin=subprocess.DEVNULL)
+    return why if r.returncode else None
 
 
 def unpack(archive, folder, only):

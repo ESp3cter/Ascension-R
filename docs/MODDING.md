@@ -47,7 +47,7 @@ the game's files, puts them through an AI upscaler and writes the mod **HD textu
 time it needs three things the release does not have, and says what, from where and how big (64 MB together: Pillow and
 NumPy from PyPI, Real-ESRGAN's program and model from its GitHub releases). It downloads them only with `--get-tools`,
 checks each against the size and SHA-256 it knows, and keeps them in `hd-tools` beside your settings; nothing is
-installed.
+installed. A download whose connection breaks goes on where it was, by itself or the next time.
 
 ```
 modtools hd                            what it needs, or the pack when it has it all

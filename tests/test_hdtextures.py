@@ -8,6 +8,7 @@ Usage:
 """
 import contextlib
 import hashlib
+import http.server
 import io
 import os
 import random
@@ -15,6 +16,7 @@ import re
 import struct
 import sys
 import tempfile
+import threading
 import unittest
 import zipfile
 from pathlib import Path
@@ -210,6 +212,65 @@ class Hd(unittest.TestCase):
         with self.assertRaises(mt.ModError):
             hd.unpack(got, os.path.join(self.d, "lib"), None)
         self.assertEqual(Path(self.d, "lib", "lib", "a.txt").read_text(), "a")       # the one that was there stays
+
+    def server(self, data, breaks, ranges=True):
+        """An address whose connections break after so many bytes each (None: not at all), and what it was asked for."""
+        asked = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                r = self.headers.get("Range")
+                at = int(r[6:-1]) if r and ranges else 0
+                stop = breaks[len(asked)] if len(asked) < len(breaks) else None
+                asked.append(r)
+                self.send_response(206 if at else 200)
+                self.send_header("Content-Length", str(len(data) - at))
+                if at:
+                    self.send_header("Content-Range", "bytes %d-%d/%d" % (at, len(data) - 1, len(data)))
+                self.end_headers()
+                self.wfile.write(data[at:] if stop is None else data[at:at + stop])
+                self.close_connection = True
+
+        s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        self.addCleanup(s.server_close)
+        self.addCleanup(s.shutdown)
+        item = {"name": "X", "url": "http://127.0.0.1:%d/x.zip" % s.server_port, "size": len(data),
+                "sha256": hashlib.sha256(data).hexdigest()}
+        return item, asked
+
+    def test_a_broken_download_goes_on(self):
+        data = random.Random(1).randbytes(400000)
+        got = os.path.join(self.d, "got.bin")
+        with mock.patch.object(hd, "WAIT", 0.01):
+            for ranges in (True, False):
+                item, asked = self.server(data, [100000, 0, 150000], ranges)
+                steps = []
+                hd.download(item, got, steps.append)
+                self.assertEqual(Path(got).read_bytes(), data)
+                self.assertEqual(asked, [None, "bytes=100000-"] + (     # a server that cannot go on: from nothing again
+                    ["bytes=100000-", "bytes=250000-"] if ranges else [None, "bytes=150000-"]))
+                self.assertEqual(steps[-1], len(data))
+                self.assertFalse(os.path.exists(got + ".part"))
+                os.remove(got)
+
+    def test_a_download_that_fails_goes_on_the_next_time(self):
+        data = random.Random(2).randbytes(300000)
+        got = os.path.join(self.d, "got.bin")
+        with mock.patch.object(hd, "WAIT", 0.01):
+            item, asked = self.server(data, [120000] + [0] * hd.TRIES)
+            with self.assertRaisesRegex(mt.ModError, "could not be downloaded.*try again"):
+                hd.download(item, got, lambda n: None)
+            self.assertEqual(len(asked), hd.TRIES + 1)
+            self.assertFalse(os.path.exists(got))
+            hd.download(item, got, lambda n: None)
+            self.assertEqual((Path(got).read_bytes(), asked[-1]), (data, "bytes=120000-"))
+            Path(got + ".part").write_bytes(b"x" * 50000)       # a beginning of something else: from nothing again
+            hd.download(item, got, lambda n: None)
+            self.assertEqual((Path(got).read_bytes(), asked[-2:]), (data, ["bytes=50000-", None]))
 
     def test_the_detail_put_back(self):
         import numpy as np
