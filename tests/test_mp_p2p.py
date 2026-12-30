@@ -700,6 +700,58 @@ class P2P(unittest.TestCase):
 
         self.assertFalse(a.call(end_match_and_tick))
 
+    def test_invalid_node_ids_are_rejected(self):
+        # Malformed or non-hex node IDs must be rejected before entering peers (otherwise bytes.fromhex raises
+        # ValueError in carry_datagram/relay_out), and duplicate/invalid IDs in a proposal must be rejected.
+        import json
+        r = self.node("PlayerA")
+
+        def run_case():
+            n = r.node
+            for bad in ("", "short", "zzzzzzzzzzzzzzzz", "A" * 16, "a" * 15 + " ", None, 12345):
+                pkt = mp_p2p.MAGIC + bytes([mp_p2p.V_JSON]) + json.dumps(
+                    {"t": "hello", "v": mp_p2p.PROTOCOL, "id": bad, "name": "Bad"}
+                ).encode()
+                n.received(pkt, ("127.0.0.1", 55555))
+                n.hello_in({"t": "hello", "v": mp_p2p.PROTOCOL, "id": bad, "name": "Bad"}, ("127.0.0.1", 55555))
+            good = mp_p2p.Peer("b" * 16, ("127.0.0.1", 55556))
+            n.peers[good.id] = good
+            n.on_fwded(good, {"src": "not-hex-node-id!", "m": {"t": "hello", "v": mp_p2p.PROTOCOL,
+                                                               "id": "not-hex-node-id!", "name": "Bad"}})
+            n.on_peers(good, {"list": [{"id": "zzzzzzzzzzzzzzzz", "addr": ["127.0.0.1", 55557]}]})
+            # Also verify a valid proposal with duplicate or invalid IDs is rejected.
+            sent = []
+            n.send_to = lambda peer_obj, /, **m: sent.append((peer_obj.id, m.get("t")))
+            entry = sam_t.entry(11, "PlayerA")
+            n.search = {"entries": [mp_p2p.b64(entry)]}
+            blob = mp_sam.world_blob_of(10, [entry])
+            lead_id = "0" * 16
+            lead = mp_p2p.Peer(lead_id, ("127.0.0.1", 55558))
+            n.peers[lead_id] = lead
+            n.on_propose(lead, {
+                "wid": 99,
+                "blob": mp_p2p.b64(blob),
+                "players": [
+                    {"id": lead_id, "name": "Lead", "p2p": 3658},
+                    {"id": n.id, "name": "PlayerA", "p2p": 3659},
+                    {"id": n.id, "name": "Dup", "p2p": 3660},
+                ],
+            })
+            n.on_propose(lead, {
+                "wid": 100,
+                "blob": mp_p2p.b64(blob),
+                "players": [
+                    {"id": lead_id, "name": "Lead", "p2p": 3658},
+                    {"id": n.id, "name": "PlayerA", "p2p": 3659},
+                    {"id": "bad-id", "name": "Bad", "p2p": 3660},
+                ],
+            })
+            return set(n.peers), sent
+
+        peers, sent = r.call(run_case)
+        self.assertEqual(peers, {"b" * 16, "0" * 16})
+        self.assertEqual(sent, [("0" * 16, "reject"), ("0" * 16, "reject")])
+
     def test_the_signaling_port_when_udp_cannot_have_it(self):
         # The number the signaling server's TCP got, refused to UDP (Windows keeps ranges of ports by protocol): the
         # node takes another for both, and the game is welcomed there.
