@@ -1,3 +1,5 @@
 {
- "UiConfig": {}
+ "UiConfig": {
+  "tattoos": true
+ }
 }

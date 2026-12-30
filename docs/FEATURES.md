@@ -513,6 +513,9 @@ Play.
   (TCP 10070 and 10012, TCP and UDP 36101), or on a virtual LAN.
 - **Skip the multiplayer tutorial** (`skip_tutorial`, off): a new player goes straight to the multiplayer menu. The game
   then keeps the tutorial as done in that player's profile.
+- **Marks** (tattoos): Champion, Appearance has the game's own Marks and Mark Tints rows, which its server used to switch
+  on. Every god has three marks and the plain skin, all free. Six more came with add-ons and stay locked
+  ([note](notes/2026-12-30-marks.md)).
 - **Always relayed** (`relay`): the game's traffic goes by the host's PC or the players' nodes instead of straight to
   the other players, for a network where joining works and playing does not.
 - **Open the port on the router** (`upnp`, on): Auto asks the router (UPnP) to forward the node's UDP port, 36102, so
