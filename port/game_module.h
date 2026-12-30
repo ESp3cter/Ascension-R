@@ -21,8 +21,9 @@
  * 16: gowa_cheat_unlock (port/cheats.cpp). 17: gowa_photo_step and gowa_photo_place (port/photo_camera.cpp).
  * 18: gowa_ray_seen (port/god_rays.cpp). 19: cellGcm_zpass_hidden, the meshes not seen (native/spu_edge_copy.c).
  * 20: gowa_level_unload (port/level_unload.cpp). 21: gowa_boot_screens (port/boot_screens.cpp). 22: memset (#117).
- * 23: gowa_vram_loader, gowa_vram_hole and gowa_vram_pack, the VRAM pool packed when it runs short (port/vram_guard.cpp). */
-#define GAME_MODULE_ABI 23
+ * 23: gowa_vram_loader, gowa_vram_hole and gowa_vram_pack, the VRAM pool packed when it runs short (port/vram_guard.cpp).
+ * 24: gowa_mp_unlock_items (port/online.cpp). */
+#define GAME_MODULE_ABI 24
 
 /* The program's functions. In the DLL each is one jump through the table. */
 #define GAME_MODULE_FUNCS(X)                                                                                                  \
@@ -38,7 +39,7 @@
     X(gowa_vram_alloc) X(gowa_vram_cut) X(gowa_vram_move) X(gowa_vram_runs) X(gowa_vram_stream) X(gowa_vram_texture)    \
     X(gowa_vram_manager) X(gowa_vram_manager_works) X(gowa_vram_budget) X(gowa_vram_budget_init) X(gowa_vram_loader) X(gowa_vram_hole)      \
     X(gowa_vram_pack) \
-    X(cellGcm_zpass_expect) X(cellGcm_zpass_hidden) X(gowa_edge_prop) X(gowa_game_log) X(gowa_mp_tutorial) X(gowa_online_pass) X(gowa_sam_ssl) X(gowa_tss_seen) X(gowa_sound_stop) \
+    X(cellGcm_zpass_expect) X(cellGcm_zpass_hidden) X(gowa_edge_prop) X(gowa_game_log) X(gowa_mp_tutorial) X(gowa_mp_unlock_items) X(gowa_online_pass) X(gowa_sam_ssl) X(gowa_tss_seen) X(gowa_sound_stop) \
     X(gowa_level_unload) X(gowa_boot_screens)
 
 /* The C runtime's, called by name. The compiler calls memcpy, memmove, memset and memcmp on its own too, and which it

@@ -36,8 +36,9 @@ first; with a finished one the lobby opens, and Quick Play shows "Searching for 
   entitlements; the game update check finding no update. In the port: the Online Pass. The gate asks for it as bit 0
   of the add-on content mask (func_002CA2A8), which the content scan sets when /DLC/DLC0 holds a licensed INDEX.EDAT;
   `gowa_online_pass` reports it there, as Sony stopped requiring passes for its own games in 2013
-  (`GOWA_ONLINE_PASS=0` leaves the mask as found). Paid add-ons are not touched: the game asks PSN for 16 of them
-  (`EP9000-BCES01741_00-JUDGE0`, `-MERCES`, `-CHAMPS`, `-ARTEM0`, ...) and gets "not owned".
+  (`GOWA_ONLINE_PASS=0` leaves the mask as found). Paid add-ons are not touched here: the game asks PSN for their codes
+  (`EP9000-BCES01741_00-JUDGE0`, `-MERCES`, `-CHAMPS`, `-ARTEM0`, ...) and gets "not owned". (Since
+  [2026-12-30-mp-items.md](2026-12-30-mp-items.md) the 46 item codes are treated as owned by the port.)
 - **The profile and the tutorial.** The profile is JSON (`{"profile": {"version", "last class", "tutorial complete",
   "classes", "scores", "upgrades", ...}}`) in TUS slot 1; an empty slot loads the disc's
   PROFILE.DEFAULT.MP.INT6.JSON, whose tutorial is not done, so a new player plays the multiplayer tutorial (a local

@@ -46,8 +46,8 @@ class OnlineTss(unittest.TestCase):
         """The game's own 120 s end in "An error occurred while searching for a match" (#122)."""
         self.assertEqual(json.loads((TSS / "MatchConfig.json").read_text(encoding="utf-8"))["MatchConfig"]["SAMTotalSearchTime"], 600)
 
-    def test_the_marks_are_shown_and_nothing_is_given_away(self):
-        """The lobby shows its Marks rows when the server says so; what was sold stays with PSN's answer (#80)."""
+    def test_the_marks_are_shown_and_the_tss_grants_nothing(self):
+        """The lobby shows its Marks rows when the server says so; EntitlementConfig stays empty (#80)."""
         read = lambda name: json.loads((TSS / (name + ".json")).read_text(encoding="utf-8"))
         self.assertIs(read("UiConfig")["UiConfig"]["tattoos"], True)
         self.assertEqual(read("EntitlementConfig"), {"GlobalEntitlements": [], "FutureEntitlements": []})

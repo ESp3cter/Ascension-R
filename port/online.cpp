@@ -17,7 +17,8 @@
  * That connect is also where the game goes online for multiplayer: the launcher's cheats go off there
  * (cheats.cpp, gowa_cheats_off), until the game is started again.
  *
- * The Online Pass: gowa_online_pass, below. The multiplayer tutorial: gowa_mp_tutorial, below.
+ * The Online Pass: gowa_online_pass, below. The multiplayer tutorial: gowa_mp_tutorial, below. The add-on items:
+ * gowa_mp_unlock_items, below.
  */
 #include "ppu_recomp.h"
 #include "ps3emu/ps3_settings.h"
@@ -233,6 +234,45 @@ extern "C" void gowa_online_pass(ppu_context* ctx, uint32_t)
         on = !(v && strcmp(v, "0") == 0);
     }
     if (on) ctx->gpr[3] |= 1;
+}
+
+/* The 46 add-on codes of the 86 multiplayer items that came with add-ons in the item table (WAD_R_PERM_MP.DCB):
+ * 14 armour sets of 3 parts (42), 16 weapons, 12 gauntlets, 10 capes and 6 marks. The game's func_0035B2B8 builds
+ * "EP9000-BCES01741_00-<code>" and asks sceNpManagerGetEntitlementById; the hook at 0x0035B330 is the instruction after
+ * that call, where r31 still points at the code and r3 is its answer. For these codes r3 is made CELL_OK and the
+ * all-zero entitlement (its +0x28 zero) is the game's own "owned, no expiry" path, so every profile has the items
+ * unlocked by default. GOWA_UNLOCK_ITEMS=0 leaves them to the account. Other codes (MORPHA, MKGOOD) are not touched. */
+static const char* const k_mp_item_codes[] = {
+    "AARM01", "ACHIL0", "ACHILL", "AGNTL0", "AGNTL1", "ARTEM0", "ATLAS0", "CALLI0",
+    "CAPES0", "CGNTL0", "CHAMPA", "CHAMPH", "CHAMPS", "CHAOS0", "CHIME0", "COMM01",
+    "DEVTAT", "FCAPE0", "FGNTL1", "GGNTL0", "HARM01", "HEPHA0", "HGNTL0", "HGNTL1",
+    "HYPER0", "JGNTL1", "JUDGE0", "LEONID", "MARKS0", "MERCES", "MJOLNI", "ODYSEU",
+    "ODYSS0", "ORION0", "ORION1", "PARM01", "PERSE0", "PERSEU", "PGNTL0", "PGNTL1",
+    "PHOBO0", "THANA0", "TYPHON", "ZARM01", "ZGNTL0", "ZGNTL1",
+};
+
+extern "C" void gowa_mp_unlock_items(ppu_context* ctx, uint32_t)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char* v = getenv("GOWA_UNLOCK_ITEMS");
+        on = !(v && strcmp(v, "0") == 0);
+    }
+    if (!on) return;
+    char code[16];
+    guest_str((uint32_t)ctx->gpr[31], code, sizeof code);
+    for (size_t i = 0; i < sizeof k_mp_item_codes / sizeof k_mp_item_codes[0]; i++) {
+        if (strcmp(code, k_mp_item_codes[i]) != 0) continue;
+        ctx->gpr[3] = 0;   /* CELL_OK: the add-on is owned */
+        const uint32_t ent = (uint32_t)ctx->gpr[1] + 0x78;   /* the 64-byte SceNpEntitlement the game passed */
+        if (guest_readable(ent, 64)) memset(vm_base + ent, 0, 64);
+        static unsigned char logged[sizeof k_mp_item_codes / sizeof k_mp_item_codes[0]];
+        if (!logged[i]) {
+            logged[i] = 1;
+            printf("[online] add-on %s owned: item unlocked\n", code);
+        }
+        return;
+    }
 }
 
 /* func_00104CD8, the multiplayer profile read from its JSON (the player's, or the disc's default for a new one), after

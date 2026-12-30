@@ -1,5 +1,5 @@
 {
-  "note": "ppu_lifter.py --insn-hooks: gowa_poll_wait (poll_wait.cpp) at the heads of the main thread's polling loops, the launcher's cheats (cheats.cpp) on a creature's damage, the VRAM manager's guards (vram_guard.cpp), the online side (online.cpp): the game's log, the TSS, the Online Pass, SAM's SSL",
+  "note": "ppu_lifter.py --insn-hooks: gowa_poll_wait (poll_wait.cpp) at the heads of the main thread's polling loops, the launcher's cheats (cheats.cpp) on a creature's damage, the VRAM manager's guards (vram_guard.cpp), the online side (online.cpp): the game's log, the TSS, the Online Pass, the add-on items, SAM's SSL",
   "hooks": [
     {"addr": "0x0039B984", "fn": "gowa_vram_texture",
      "note": "func_0039B93C: r3 the size of the texture in r31's data, [+0x20] - [+0x1C], about to be allocated (issue #9)"},
@@ -93,6 +93,8 @@
      "note": "SamStateStart::connect (func_0040A560) about to read the SSL flag at +0x796 of the network settings in r4"},
     {"addr": "0x002CA2B4", "fn": "gowa_online_pass",
      "note": "func_002CA2A8 returning in r3 the mask of the add-on content found installed; bit 0 is the Online Pass the online gate wants"},
+    {"addr": "0x0035B330", "fn": "gowa_mp_unlock_items",
+     "note": "func_0035B2B8 just after sceNpManagerGetEntitlementById: r31 the add-on code and r3 its answer, made owned for the 46 codes of the multiplayer items (GOWA_UNLOCK_ITEMS=0 leaves them)"},
     {"addr": "0x00104E5C", "fn": "gowa_mp_tutorial",
      "note": "func_00104CD8, the multiplayer profile's DecodeJson, after \"tutorial complete\" was put in the word r27 points at, +0x14 of the profile (online.skip_tutorial)"},
     {"addr": "0x0065FB2C", "fn": "gowa_sound_stop",
