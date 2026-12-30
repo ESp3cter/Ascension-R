@@ -82,7 +82,8 @@ problems further in.
 - **Multiplayer (beta):** the game's online modes, from the launcher's Multiplayer tab. Auto finds other Ascension-R
   players by itself, as torrent clients find their peers (the BitTorrent DHT and the local network), with no server;
   Host and Join let one PC host its friends. The router is asked to open the port (UPnP), and two players who cannot
-  reach each other play through a third player's PC or a community node. While the game looks for a match it shows how
+  reach each other play through a third player's PC or a [community node](docs/COMMUNITY_NODE.md), which anyone whose PC or server the
+  internet reaches can run, from the launcher too. While the game looks for a match it shows how
   many players are online. A game from the EU disc and one from the US disc are never put in one match. The cheats are
   off in multiplayer. The
   badge above and the website show about how many players are online on Auto, counted a few times a day; its

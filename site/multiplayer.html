@@ -123,11 +123,17 @@
 
   <h2 id="node">Community nodes</h2>
   <p>A community node is a small program with no game: it introduces players to each other and carries the traffic of those
-  who cannot connect directly. Anyone with a PC or a server that can be reached at UDP 36102 can run one, from the download's
-  folder:</p>
-  <p><code>kit\python\python.exe kit\scripts\mp_p2p.py community</code></p>
-  <p>Players on Auto find it by themselves. It can also be named in <strong>Community nodes</strong>, as
-  <code>address:36102</code>.</p>
+  who cannot connect directly. Anyone with a PC or a server that the internet reaches can run one:</p>
+  <ul>
+    <li><strong>From the launcher:</strong> turn on <strong>Make this PC a community node</strong> in the Multiplayer tab. It
+    uses UDP port 36104, and the tab says whether the internet reaches it.</li>
+    <li><strong>On a server:</strong> <code>python3 Ascension-R-node.pyz</code>, one file from the
+    <a href="https://github.com/rigaz29/Ascension-R/releases">latest release</a>, with UDP port 36102 open.</li>
+    <li><strong>On Windows, to keep one running:</strong> <code>community-node.bat</code> in the download's folder.</li>
+  </ul>
+  <p>Players on Auto find it by themselves, and the Multiplayer tab lists the nodes with how far each is from you. The
+  <a href="https://github.com/rigaz29/Ascension-R/blob/main/docs/COMMUNITY_NODE.md">guide</a> has the limits, and what others
+  can see of your machine.</p>
 
   <h2 id="privacy">What others can see</h2>
   <p>The players you play with see your PC's internet address. On Auto, anyone who looks for Ascension-R players on the DHT can
