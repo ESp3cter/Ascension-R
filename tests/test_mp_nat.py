@@ -134,7 +134,7 @@ def search(account, name):
 class Dht:
     """A made-up DHT: the outside address of every node that has looked, as a cone router shows it."""
     announced = []
-    symmetric, public = False, None
+    symmetric, public, good = False, None, {("127.0.0.1", 1): 0.0}
 
     def __init__(self, node):
         self.node = node

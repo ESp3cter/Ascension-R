@@ -590,8 +590,10 @@ extern "C" int gowa_online_status(char* why, size_t n)
 
 /* The node's players.txt (auto): "me\t<reachable>\t<state>\t<count>[\ttwin]" (another player has our name) and a
  * "mine\t<state>\t<players>\t<pairs>\t<port>" with online.community (state: checking, open, closed, shared, unknown, taken;
- * pairs: of players, carried now), "node\t<ms>\t<players>\t<used or ->\t<name>" line for each community node it reaches (ms ? while not known; used: a player
- * goes through it), a "search\t<quick or mode>\t<mode>\t<least>\t<most players>\t<name>" line for each game that searches
+ * pairs: of players, carried now), "look" while the first
+ * look-up on the DHT is under way, a "node\t<ms>\t<players>\t<used, - or away>\t<name>\t<address:port>[\tpick]" line for
+ * each community node it reaches (ms ? while not known; used: a player goes through it; pick: the one chosen with
+ * gowa_online_pick_set; away: that one does not answer), a "search\t<quick or mode>\t<mode>\t<least>\t<most players>\t<name>" line for each game that searches
  * and can meet ours (no name: our own; quick: Quick Play, its mode only a suggestion), then a "player\t<state>\t<how>\t<name>[\t[other][\t<through>]]" line for each player it knows of (other:
  * a game whose multiplayer data is not ours: never in one match with us; through: the name of the
  * node between); "" when there is none. */
@@ -605,6 +607,26 @@ extern "C" void gowa_online_players(char* out, size_t n)
     if (!running) return;
     const std::string text = read_small(settings_dir() + L"\\online\\players.txt", n - 1);
     snprintf(out, n, "%s", text.c_str());
+}
+
+/* The community node chosen in the launcher (online\node-choice.txt, which the node reads once a second), as
+ * address:port; "" for none: the quickest is used then. */
+extern "C" void gowa_online_pick(char* out, size_t n)
+{
+    std::string s = read_small(settings_dir() + L"\\online\\node-choice.txt", 64);
+    while (!s.empty() && (unsigned char)s.back() <= ' ') s.pop_back();
+    if (out && n) snprintf(out, n, "%s", s.c_str());
+}
+extern "C" int gowa_online_pick_set(const char* s)
+{
+    const std::wstring p = settings_dir() + L"\\online\\node-choice.txt";
+    if (!s || !*s) return DeleteFileW(p.c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
+    HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    DWORD put = 0;
+    const int ok = WriteFile(h, s, (DWORD)strlen(s), &put, NULL) && put == strlen(s);
+    CloseHandle(h);
+    return ok;
 }
 
 /* Multiplayer as the settings say: the node started and its variables in this environment. 1 when that is done (or

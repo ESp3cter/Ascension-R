@@ -84,6 +84,8 @@ GOSSIP_EVERY, GOSSIP_MAX = 20.0, 32
 LEFT_FOR = 120.0               # what others still tell of a node that said goodbye is not taken: they drop it by then
 PUNCH_FOR, PUNCH_EVERY, INTRO_AGAIN = 4.0, 0.25, 60.0
 WAY_UNKNOWN = 300              # ms taken for a stretch nobody has said the time of (a node up to 0.7.3)
+WAY_PICK_MAX = 800             # ms: a node someone chose carries them up to there. The game puts a player out at 1000
+KEPT_MAX, KEPT_FOR = 8, 14 * 86400      # community nodes said hello to at once the next time: how many, how long
 WAYS_LOOK, WAY_GAIN, WAY_SHARE = 5.0, 20, 0.8   # another node between, once it is quicker by so many ms and to that share
 INTRO_AGAIN_CARRIED = 600.0   # a node reached through another: a direct path tried again this seldom
 RELAY_PAIRS = 12                   # the pairs of nodes one node carries games for at a time (four players: 6 pairs)
@@ -114,6 +116,11 @@ GUESSED = "0afeda4080000817"
 
 def build_of(v):
     return v if isinstance(v, str) and len(v) == 16 and all(c in "0123456789abcdef" for c in v) else None
+
+
+def id_of(v):
+    """A node's id as another node says it, or None."""
+    return v if isinstance(v, str) and re.fullmatch("[0-9a-f]{16}", v) else None
 
 
 def told_build(v):
@@ -234,6 +241,7 @@ class Peer:
         self.doubted = -1e9         # when another node came with its player's name: it may be what is left of that one
         self.ways = False           # it understands "way" messages (0.7.2)
         self.way_at = -1e9          # when a way to it was last taken in a match
+        self.pick = None            # the community node its player chose, by its id
         self.title = ""             # a community node's name, and how many players it says are on it (since 0.7.4)
         self.guests = None
         self.build = None           # its game's multiplayer data (BUILDS), once it said so or searched
@@ -416,7 +424,7 @@ class Node:
     def __init__(self, name, log=lambda text: None, p2p_port=3658, node_port=NODE_PORT, lan=True, dht=True,
                  dht_cache=None, quick_wait=5.0, boot=None, private=False, nodes=(), relays=True, upnp=False,
                  community=False, direct=True, status_file=None, stop_file=None, game=None, build_file=None,
-                 pairs=None, title="", home=False, stun=None):
+                 pairs=None, title="", home=False, stun=None, nodes_file=None, pick_file=None):
         self.title = title_of(title)    # a community node's name
         self.id = os.urandom(8).hex()
         self.name, self.log, self.p2p_port = name, log, p2p_port
@@ -429,6 +437,12 @@ class Node:
         self.stop_file = stop_file      # its appearing asks the node to stop
         self.game, self.build_file = game, build_file   # this PC's title, and where its game's build is kept
         self.build = self.read_build()
+        self.nodes_file = nodes_file    # the community nodes it reached, for its next start
+        self.kept = self.read_kept()    # address -> [name, when it last answered]
+        self.pick_file = pick_file      # the community node its player chose in the launcher, which writes it
+        self.pick, self.pick_text, self.pick_looked = None, "", -1e9
+        self.pick_said = None           # the id of that node, as the others were told it
+        self.looked_at = None           # when the first look-up on the DHT that got answers ended
         self.stopped = False
         self.playing = False            # our game is in a match
         self.said_state = "ready"
@@ -544,6 +558,9 @@ class Node:
             self.tasks.append(asyncio.ensure_future(self.upnp_loop()))
         if self.nodes:
             self.tasks.append(asyncio.ensure_future(self.nodes_loop()))
+        self.started = time.monotonic()
+        if self.use_dht and self.direct and self.kept:
+            self.tasks.append(asyncio.ensure_future(self.kept_loop()))
         self.tasks.append(asyncio.ensure_future(self.ticker()))
         self.ports = front + (self.port,)
         self.log("%s %s%s: %snode port %d%s%s%s%s" % (
@@ -622,7 +639,8 @@ class Node:
     def hello(self, re):
         return {"t": "hello", "name": self.name, "v": PROTOCOL, "re": re, "nat": self.nat, "lan": self.lan_addrs,
                 "relays": self.relays, "state": self.state(), "fwd": list(self.forwarded) if self.forwarded else None,
-                "pub": list(self.outside) if self.outside else None, "ways": True, "build": self.build, **self.about()}
+                "pub": list(self.outside) if self.outside else None, "ways": True, "build": self.build,
+                "pick": self.pick_said, **self.about()}
 
     def about(self):
         """What a community node tells players of itself, for their list of nodes."""
@@ -714,10 +732,110 @@ class Node:
                     out.append((name, st, "heard", self.other_build(told_build(e.get("build"))), ""))
         return out
 
+    # -- the community nodes of last time, and the one its player chose --------------------------------------------
+
+    def read_kept(self):
+        try:
+            with open(self.nodes_file or "", encoding="utf-8") as f:
+                rows = json.load(f)
+            now, out = time.time(), {}
+            for r in rows[:KEPT_MAX]:
+                a, at = (str(r["ip"]), int(r["port"])), float(r["seen"])
+                if mp_dht.reachable(*a, self.private) and now - KEPT_FOR < at < now + 86400:
+                    out[a] = [title_of(r.get("name")), at]
+            return out
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            return {}
+
+    def keep_nodes(self):
+        """The community nodes reached now are kept for the next start: a look-up takes up to half a minute."""
+        if not self.nodes_file or not self.use_dht:
+            return
+        now, changed = time.time(), False
+        for p in self.peers.values():
+            if p.name == "community" and p.via is None and p.spoke and p.answers() and p.addr and \
+                    mp_dht.reachable(*p.addr, self.private):
+                was = self.kept.get(p.addr)
+                if was is None or was[0] != p.title or now - was[1] > 3600:
+                    self.kept[p.addr] = [p.title, now]
+                    changed = True
+        if not changed:
+            return
+        self.kept = dict(sorted(self.kept.items(), key=lambda e: -e[1][1])[:KEPT_MAX])
+        try:
+            tmp = self.nodes_file + ".new"
+            with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+                json.dump([{"ip": a[0], "port": a[1], "name": t, "seen": int(at)} for a, (t, at) in self.kept.items()], f)
+            os.replace(tmp, self.nodes_file)
+        except OSError:
+            pass
+
+    async def kept_loop(self):
+        """The nodes of last time, said hello to before the DHT has found anything; a lost hello is said again."""
+        for wait in (0.0, 1.5, 4.0, 10.0):
+            await asyncio.sleep(wait)
+            for a in list(self.kept):
+                if self.peer_at(a) is None:
+                    self.send_json(a, **self.hello(0))
+
+    def read_pick(self, now):
+        """The node its player chose, once a second: host:port in a small file, so that nothing has to start again."""
+        if not self.pick_file or now - self.pick_looked < 1.0:
+            return
+        self.pick_looked = now
+        try:
+            with open(self.pick_file, encoding="ascii") as f:
+                text = f.read(64).strip()
+        except (OSError, ValueError):
+            text = ""
+        if text != self.pick_text:
+            self.pick_text = text
+            ip, _, port = text.partition(":")
+            good = port.isdigit() and mp_dht.reachable(ip, int(port), True)     # one on this network too
+            self.pick = (ip, int(port)) if good else None
+            self.ways_looked = 0.0
+            self.log("a community node was chosen: it is used wherever it can be" if self.pick else
+                     "no community node is chosen: the quickest is used")
+        if self.pick and (self.use_dht or self.pick in self.node_addrs):
+            self.contact(self.pick)         # not when it is reached, nor more than twice a minute
+
+    def picked(self):
+        """The chosen node, when it is there now."""
+        p = self.peer_at(self.pick) if self.pick else None
+        return p if p is not None and p.name == "community" and p.spoke and p.answers() and p.relays else None
+
+    def say_pick(self):
+        """The others are told which one it is, so that what they send us goes through it as well."""
+        p = self.picked()
+        nid = p.id if p is not None else None
+        if nid != self.pick_said:
+            self.pick_said = nid
+            self.ways_looked = 0.0
+            if self.pick:
+                self.log("the chosen node, %s, is there" % nid[:8] if nid else "the chosen node does not answer: the "
+                         "quickest is used")
+            self.to_all(t="ping", state=self.state(), pick=nid)
+
+    def chosen_way(self, nid):
+        """The node between us and nid that one of the two chose, or None: ours, or the one nid's node says; with two,
+        both sides come to the same one by their ids. Not one that does not reach nid, or is too far for the game."""
+        q = self.peers.get(nid)
+        ours, theirs = self.picked(), self.peers.get(q.pick) if q is not None and q.pick else None
+        ok = [p is not None and p.name == "community" and p.via is None and p.addr is not None and p.relays and
+              p.answers() and nid in p.knows and self.way_time(p, nid) <= WAY_PICK_MAX for p in (ours, theirs)]
+        if ok[0] and ok[1]:
+            return ours if self.id < nid else theirs
+        return ours if ok[0] else theirs if ok[1] else None
+
+    def looking(self, now):
+        """The first look-up is still under way, or what it found has not answered yet."""
+        return bool(self.use_dht and self.dht and now - self.started < 90.0 and
+                    (self.looked_at is None or now - self.looked_at < 4.0))
+
     def community_nodes(self):
-        """(ms, players, used, name) of every community node this node reaches, the ones in use first, then the
-        quickest: ms None until a ping was answered; used: a player goes through it. One up to 0.7.3 says neither its
-        name nor its players: those it told us of are counted, and we."""
+        """(ms, players, used, name, address, chosen) of every community node this node reaches, the ones in use first,
+        then the quickest: ms None until a ping was answered; used: a player goes through it. One up to 0.7.3 says
+        neither its name nor its players: those it told us of are counted, and we."""
         out = []
         for p in self.peers.values():
             if p.name == "community" and p.via is None and p.spoke:
@@ -725,7 +843,7 @@ class Node:
                 if n is None:
                     n = 1 + sum(e.get("name") not in ("", None, "community") for e in p.knows.values())
                 used = any(q.via is p and q.name != "community" for q in self.peers.values())
-                out.append((None if p.rtt is None else round(p.rtt), n, used, p.title))
+                out.append((None if p.rtt is None else round(p.rtt), n, used, p.title, p.addr, p.addr == self.pick))
         return sorted(out, key=lambda r: (not r[2], r[0] is None, r[0] or 0, r[3]))
 
     def twin(self):
@@ -748,8 +866,14 @@ class Node:
         if own is not None or self.home_state:
             text += "mine\t%s\t%d\t%d\t%d\n" % ((own or self).home_state, own.guests() if own else 0,
                                                len(own.carrying_games) if own else 0, own.port if own else HOME_PORT)
-        text += "".join("node\t%s\t%d\t%s\t%s\n" % ("?" if ms is None else ms, n, "used" if used else "-", clean(title))
-                        for ms, n, used, title in self.community_nodes())
+        if self.looking(time.monotonic()):
+            text += "look\n"
+        nodes = self.community_nodes()
+        if self.pick and not any(r[5] for r in nodes):      # chosen, and not there now
+            nodes.insert(0, (None, 0, None, self.kept.get(self.pick, [""])[0], self.pick, True))
+        text += "".join("node\t%s\t%d\t%s\t%s\t%s:%d%s\n" % (
+            "?" if ms is None else ms, n, "away" if used is None else "used" if used else "-", clean(title), a[0], a[1],
+            "\tpick" if chosen else "") for ms, n, used, title, a, chosen in nodes)
         found = [("", self.search)] if self.search else []
         found += sorted((nm for nm in self.searches() if not self.other_build(build_of(nm[1]["build"]))),
                         key=lambda nm: nm[0].lower())
@@ -1055,6 +1179,9 @@ class Node:
             pass                                    # it reaches us itself: that stays
         elif p.via is not None and self.proves(p):
             pass                                    # in a match the way changes by "way" messages alone
+        elif p.via is not None and p.via is not via and p.ways and self.peers.get(p.via.id) is p.via and \
+                p.via.via is None and p.via.answers() and nid in p.via.knows:
+            pass                                    # our way to it is good: both sides look for a better one themselves
         else:
             p.via, p.addr = via, None
         p.name, p.last = str(m.get("name", ""))[:16], time.monotonic()
@@ -1064,6 +1191,7 @@ class Node:
         p.outside = addr_of(m.get("pub")) if m.get("pub") else None
         p.relays = bool(m.get("relays"))
         p.ways = bool(m.get("ways"))
+        p.pick = id_of(m.get("pick"))
         p.build = told_build(m.get("build")) or p.build    # none said: an older node, known by its search
         p.spoke = True
         self.about_in(p, m)
@@ -1074,7 +1202,7 @@ class Node:
             self.log("node %s (%s, %s) at %s" % (nid[:8], p.name, p.nat,
                                                  "%s:%d" % addr if via is None else "node %s" % via.id[:8]))
             for q in self.peers.values():               # another one with its name: still there, or started again as p?
-                if q is not p and q.spoke and q.name.lower() == p.name.lower():
+                if q is not p and q.spoke and q.name.lower() == p.name.lower() != "community":
                     q.last = min(q.last, p.last - 0.001)    # the clock may stand still: what comes now is later
                     q.doubted = p.last
                     self.send_to(q, t="ping", state=self.state())
@@ -1113,6 +1241,9 @@ class Node:
         if m.get("state") in STATES:
             p.state = m["state"]
         p.build = told_build(m.get("build")) or p.build
+        if "pick" in m:
+            p.pick = id_of(m["pick"])
+            self.ways_looked = 0.0
         self.about_in(p, m)
         self.send_to(p, t="pong", n=m.get("n"))
 
@@ -1323,6 +1454,9 @@ class Node:
             self.node_addrs.add(("127.0.0.1", self.kin.port))
             self.contact(("127.0.0.1", self.kin.port))
         self.punch_tick(now)
+        self.read_pick(now)
+        self.say_pick()
+        self.keep_nodes()
         self.better_ways(now)
         if self.community:
             self.community_tick(now)
@@ -1393,8 +1527,9 @@ class Node:
                     self.send_to(q, **self.hello(0))
 
     def way_to(self, nid):
-        """The quickest node we reach ourselves that carries for others and says it reaches nid itself, or None."""
-        return min((p for p in self.peers.values()
+        """The node between us and nid: the one a player chose, else the quickest we reach ourselves that carries for
+        others and says it reaches nid itself, or None."""
+        return self.chosen_way(nid) or min((p for p in self.peers.values()
                     if p.via is None and p.addr is not None and p.relays and nid in p.knows),
                    key=lambda p: self.way_time(p, nid), default=None)
 
@@ -1417,6 +1552,11 @@ class Node:
                 continue
             best, was = self.way_to(q.id), self.way_time(q.via, q.id)
             if best is None or best is q.via:
+                continue
+            if best is self.chosen_way(q.id):
+                self.log("node %s (%s) now through node %s, the chosen one" % (q.id[:8], q.name, best.id[:8]))
+                q.via = best
+                self.send_to(q, **self.hello(0))
                 continue
             ms = self.way_time(best, q.id)
             if ms <= was - WAY_GAIN and ms <= was * WAY_SHARE:
@@ -1539,6 +1679,8 @@ class Node:
                 else:
                     found = await self.dht.lookup(KEY, announce_port=None if self.nat == "hard" else self.port)
                 self.classify()
+                if self.dht.good and self.looked_at is None:
+                    self.looked_at = time.monotonic()
                 self.dht_found = [a for a in found if a not in (self.dht.public, self.forwarded) and
                                   self.peer_at(a) is None]
                 for a in self.dht_found:

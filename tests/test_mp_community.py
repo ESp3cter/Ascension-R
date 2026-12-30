@@ -219,15 +219,16 @@ class ListOfNodes(unittest.TestCase):
         b = self.hello("4", "PlayerB")
         far.rtt, near.rtt = 265.4, 32.0
         old.knows = {"4" * 16: {"name": "PlayerB"}, "1" * 16: {"name": "community"}}
-        self.assertEqual(self.lines(), ["me\t?\tready\t1", "node\t32\t5\t-\tNear", "node\t265\t3\t-\tExample (Oslo)",
-                                        "node\t?\t2\t-\t", "player\tready\tdirect\tPlayerB"])
+        self.assertEqual(self.lines(), ["me\t?\tready\t1", "node\t32\t5\t-\tNear\t127.0.0.1:1050",
+                                        "node\t265\t3\t-\tExample (Oslo)\t127.0.0.1:1049",
+                                        "node\t?\t2\t-\t\t127.0.0.1:1051", "player\tready\tdirect\tPlayerB"])
         b.via, b.addr = far, None                              # through it: in use, and named at the player
-        self.assertEqual(self.lines()[1], "node\t265\t3\tused\tExample (Oslo)")
+        self.assertEqual(self.lines()[1], "node\t265\t3\tused\tExample (Oslo)\t127.0.0.1:1049")
         self.assertEqual(self.lines()[-1], "player\tready\tthrough\tPlayerB\t\tExample (Oslo)")
         self.n.build, b.build = "0" * 16, "1" * 16             # with other multiplayer data as well
         self.assertEqual(self.lines()[-1], "player\tready\tthrough\tPlayerB\tother\tExample (Oslo)")
         self.n.on_ping(far, {"title": "Example (Oslo)", "players": 4})
-        self.assertEqual(self.lines()[1], "node\t265\t4\tused\tExample (Oslo)")
+        self.assertEqual(self.lines()[1], "node\t265\t4\tused\tExample (Oslo)\t127.0.0.1:1049")
 
     def test_what_a_node_says_is_not_trusted(self):
         for title, shown in (("a\tb\nplayer\tready", "abplayerready"), ("\u202eabc\x1b[2J", "abc[2J"), ("x" * 99, "x" * 24),
@@ -248,6 +249,203 @@ class ListOfNodes(unittest.TestCase):
         c.via, c.addr = n.peers["2" * 16], None
         self.assertEqual(n.about(), {"title": "Example", "players": 1})
         self.assertNotIn("players", mp_p2p.Node("A", node_port=0, lan=False, dht=False).hello(0))
+
+
+class Choice(unittest.TestCase):
+    """The community node a player chose in the launcher, and those of last time."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(prefix="node-")
+        self.addCleanup(d.cleanup)
+        self.dir = Path(d.name)
+        self.sent, self.log = [], []
+        self.n = self.node()
+        self.far, self.near = self.hello("1", "community", title="Far", players=1), self.hello(
+            "2", "community", title="Near", players=1)
+        self.b = self.hello("3", "PlayerB", ways=True)
+        self.far.rtt, self.near.rtt = 200.0, 20.0
+        self.far.knows = {self.b.id: {"rtt": 100}}
+        self.near.knows = {self.b.id: {"rtt": 10}}
+        self.b.via, self.b.addr = self.near, None
+
+    def node(self, **kw):
+        n = mp_p2p.Node("A", self.log.append, node_port=0, lan=False, private=True, status_file=str(self.dir / "players.txt"),
+                        pick_file=str(self.dir / "node-choice.txt"), nodes_file=str(self.dir / "nodes.json"), **kw)
+        n.send_to = lambda p, /, **m: self.sent.append((p.id, m))
+        n.send_json = lambda a, /, **m: self.sent.append((a, m))
+        return n
+
+    def hello(self, ch, name, **m):
+        self.n.hello_in(dict({"id": ch * 16, "v": mp_p2p.PROTOCOL, "name": name, "re": 1, "relays": True}, **m),
+                        ("127.0.0.1", 1000 + ord(ch)))
+        return self.n.peers[ch * 16]
+
+    def choose(self, text):
+        (self.dir / "node-choice.txt").write_text(text, encoding="ascii")
+        self.look()
+
+    def look(self):
+        self.n.pick_looked = self.n.ways_looked = -1e9
+        self.n.read_pick(time.monotonic())
+        self.n.say_pick()
+        self.n.better_ways(time.monotonic())
+
+    def test_the_chosen_one_is_used_though_it_is_slower(self):
+        self.look()
+        self.assertIs(self.b.via, self.near)
+        self.choose("127.0.0.1:1049")
+        self.assertIs(self.b.via, self.far)
+        self.assertEqual([m["pick"] for to, m in self.sent if to == self.b.id and m["t"] == "ping"][-1:], [self.far.id])
+        self.assertEqual(self.n.hello(0)["pick"], self.far.id)
+        self.look()                                     # and it stays, the quicker one beside it
+        self.assertIs(self.b.via, self.far)
+        self.n.write_status()
+        rows = [x for x in (self.dir / "players.txt").read_text(encoding="utf-8").splitlines() if x.startswith("node")]
+        self.assertEqual(rows, ["node\t200\t1\tused\tFar\t127.0.0.1:1049\tpick", "node\t20\t1\t-\tNear\t127.0.0.1:1050"])
+        (self.dir / "node-choice.txt").unlink()         # automatic again
+        self.look()
+        self.assertIs(self.b.via, self.near)
+        self.assertIsNone(self.n.hello(0)["pick"])
+
+    def test_the_quickest_while_the_chosen_one_is_no_use(self):
+        self.far.knows = {}                             # it does not reach the other player
+        self.choose("127.0.0.1:1049")
+        self.assertIs(self.b.via, self.near)
+        self.far.knows = {self.b.id: {"rtt": 900}}      # too far: the game puts a player out
+        self.look()
+        self.assertIs(self.b.via, self.near)
+        self.far.knows = {self.b.id: {"rtt": 100}}
+        self.look()
+        self.assertIs(self.b.via, self.far)
+        self.n.drop(self.far, "lost")                   # gone in the middle
+        self.assertIs(self.b.via, self.near)
+        self.look()
+        self.assertIsNone(self.n.pick_said)
+        self.n.write_status()
+        self.assertIn("node\t?\t0\taway\t\t127.0.0.1:1049\tpick", (self.dir / "players.txt").read_text(encoding="utf-8"))
+
+    def test_the_other_players_choice_counts_too(self):
+        self.n.on_ping(self.b, {"pick": self.far.id})
+        self.look()
+        self.assertIs(self.b.via, self.far)
+        self.n.on_ping(self.b, {"pick": None})
+        self.look()
+        self.assertIs(self.b.via, self.near)
+        self.n.on_ping(self.b, {"pick": self.b.id})     # a player is no community node
+        self.look()
+        self.assertIs(self.b.via, self.near)
+        for x in (7, "x", "1" * 17, ["1" * 16], {}):
+            self.n.on_ping(self.b, {"pick": x})
+            self.assertIsNone(self.b.pick)
+
+    def test_two_choices_come_to_one(self):
+        """Each of the two chose another: both sides take the same."""
+        for ours, theirs in (("0" * 16, "f" * 16), ("f" * 16, "0" * 16)):
+            self.n.id = ours
+            b = self.hello(theirs[0], "PlayerC", ways=True)
+            self.far.knows[b.id] = self.near.knows[b.id] = {"rtt": 10}
+            b.via, b.addr = self.near, None
+            self.choose("127.0.0.1:1049")
+            self.n.on_ping(b, {"pick": self.near.id})
+            self.look()
+            self.assertIs(b.via, self.far if ours < theirs else self.near)
+            del self.n.peers[b.id]
+
+    def test_a_player_reached_straight_stays_so(self):
+        self.b.via, self.b.addr = None, ("127.0.0.1", 1051)
+        self.choose("127.0.0.1:1049")
+        self.assertIsNone(self.b.via)
+
+    def test_a_node_on_this_network_can_be_chosen(self):
+        self.n.private = False                          # as a player's node is
+        self.choose("127.0.0.1:1049")
+        self.assertIs(self.b.via, self.far)
+
+    def test_a_choice_that_is_none(self):
+        for text in ("", "example.org:1", "127.0.0.1", "127.0.0.1:0", "127.0.0.1:99999", "127.0.0.1:x", "x" * 500):
+            self.choose(text)
+            self.assertIsNone(self.n.pick)
+            self.assertIs(self.b.via, self.near)
+
+    def test_the_nodes_of_last_time(self):
+        self.n.use_dht = True
+        self.n.keep_nodes()
+        again = self.node()
+        self.assertEqual({a: v[0] for a, v in again.kept.items()}, {("127.0.0.1", 1049): "Far", ("127.0.0.1", 1050): "Near"})
+
+        async def run():
+            self.sent.clear()
+            t = asyncio.ensure_future(again.kept_loop())
+            await asyncio.sleep(0.05)
+            t.cancel()
+        asyncio.run(run())
+        self.assertEqual(sorted(to for to, m in self.sent if m["t"] == "hello"), [("127.0.0.1", 1049), ("127.0.0.1", 1050)])
+
+        f = self.dir / "nodes.json"
+        row = {"ip": "127.0.0.1", "port": 1, "name": "x", "seen": time.time()}
+        f.write_text(json.dumps([dict(row, port=i + 1) for i in range(99)]), encoding="utf-8")
+        self.assertEqual(len(self.node().kept), mp_p2p.KEPT_MAX)
+        f.write_text(json.dumps([dict(row, seen=time.time() - mp_p2p.KEPT_FOR - 9)]), encoding="utf-8")
+        self.assertEqual(self.node().kept, {})
+        for bad in ("", "{", "[1]", "{}", "null", "7", json.dumps([dict(row, ip="example.org")]), json.dumps([dict(row, port=0)]),
+                    json.dumps([{"ip": 1}])):
+            f.write_text(bad, encoding="utf-8")
+            self.assertEqual(self.node().kept, {}, bad)
+
+    def test_the_first_look_up(self):
+        n = self.n
+        n.dht, n.started = object(), time.monotonic()
+        now = n.started
+        self.assertTrue(n.looking(now + 20))
+        self.assertFalse(n.looking(now + 91))
+        n.looked_at = now + 10
+        self.assertTrue(n.looking(now + 11))
+        self.assertFalse(n.looking(now + 15))
+        n.use_dht = False
+        self.assertFalse(n.looking(now + 1))
+
+    def test_with_real_sockets(self):
+        """Two players behind routers that map by destination, two community nodes: A chooses the one not in use, both
+        go through it, and through the other once it ends."""
+        async def run():
+            lines, nodes, real, until = [], [], [], nat_t.Routers.until
+            for title in ("One", "Two"):
+                c = mp_p2p.Node("community", lines.append, node_port=0, lan=False, dht=False, community=True, title=title)
+                await c.start()
+                nodes.append(c)
+            at = [("127.0.0.1", c.port) for c in nodes]
+            for name in ("PlayerA", "PlayerB"):
+                n = mp_p2p.Node(name, lines.append, node_port=0, lan=False, dht=False, private=True, nodes=at,
+                                pick_file=str(self.dir / name))
+                await n.start(sam_port=0, geo_port=0, sig_port=0)
+                real.append(n.t)
+                n.t = nat_t.Nat(n, True)
+                nodes.append(n)
+            one, two, a, b = nodes
+            both = lambda c: (b.id in a.peers and a.id in b.peers and a.peers[b.id].via is a.peers.get(c.id) and
+                              b.peers[a.id].via is b.peers.get(c.id) and c.id in a.peers and c.id in b.peers)
+            try:
+                ok = await until(self, lambda: (both(one) or both(two)) and
+                                 all(x.id in c.peers for c in (one, two) for x in (a, b)), 25)
+                self.assertTrue(ok, "\n".join(lines))
+                other = two if both(one) else one
+                (self.dir / "PlayerA").write_text("127.0.0.1:%d" % other.port, encoding="ascii")
+                self.assertTrue(await until(self, lambda: both(other), 15), "\n".join(lines))
+                other.to_all(t="bye")
+                left = one if other is two else two
+                self.assertTrue(await until(self, lambda: both(left), 15), "\n".join(lines))
+            finally:
+                for n in nodes:
+                    n.close()
+                for t in real:
+                    t.close()
+
+        old = mp_p2p.GOSSIP_EVERY
+        mp_p2p.GOSSIP_EVERY = 0.5
+        try:
+            asyncio.run(run())
+        finally:
+            mp_p2p.GOSSIP_EVERY = old
 
 
 class AtHome(unittest.TestCase):
@@ -451,7 +649,7 @@ class OneFile(unittest.TestCase):
                 self.assertEqual([name for name, *_ in a.players()], ["PlayerB"])      # the node is no player
                 self.assertEqual(a.players()[0][4], "Example (Oslo)")
                 self.assertTrue(await until(self, lambda: a.community_nodes()[0][0] is not None, 5))
-                ms, _, used, name = a.community_nodes()[0]
+                ms, _, used, name, *_ = a.community_nodes()[0]
                 self.assertEqual((used, name, len(a.community_nodes())), (True, "Example (Oslo)", 1))
                 self.assertLess(ms, 1000)
 

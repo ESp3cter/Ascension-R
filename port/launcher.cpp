@@ -109,6 +109,8 @@ extern "C" void gowa_online_lan(char* out, size_t n);
 extern "C" void gowa_online_begin(void* notify, unsigned msg);   /* Auto: the node, on a thread of its own */
 extern "C" int  gowa_online_status(char* why, size_t n);         /* 0 none, 1 running, 2 starting, -1 failed */
 extern "C" void gowa_online_players(char* out, size_t n);       /* the node's players.txt */
+extern "C" void gowa_online_pick(char* out, size_t n);          /* the community node chosen, address:port or "" */
+extern "C" int  gowa_online_pick_set(const char* s);
 
 /* ---------------------------------------------------------------------------
  * What the window offers
@@ -692,7 +694,9 @@ struct MpPlayer {
 };
 struct MpNode {                      /* a community node ours reaches */
     char name[100];                  /* as its owner gave it, UTF-8; "" for none */
+    char addr[24];                   /* address:port, by which it is chosen; "" from a node that does not say it */
     int ms, players, used;           /* ms -1: not known yet; used: a player goes through it */
+    int away;                        /* the chosen one, and it does not answer now */
 };
 static int s_mp_status;              /* gowa_online_status */
 static char s_mp_why[300];
@@ -703,6 +707,8 @@ static char s_mp_mine[12];           /* this PC's community node: how it does ("
 static int s_mp_mine_n, s_mp_mine_pairs, s_mp_mine_port;
 static MpNode s_mp_nodes[6];
 static int s_mp_nn, s_mp_nodes_all;
+static int s_mp_look;                /* its first look-up is under way: what is not there may still come */
+static char s_mp_pick[24];           /* the node chosen, "" for none */
 static char s_mp_nat[8];
 static int s_mp_twin;                /* another player online has our online ID */
 static int s_mp_fake;
@@ -711,21 +717,23 @@ static void mp_parse(void)
 {
     s_mp_n = s_mp_total = s_mp_nn = s_mp_nodes_all = 0;
     s_mp_nat[0] = s_mp_mine[0] = 0;
-    s_mp_twin = 0;
+    s_mp_twin = s_mp_look = 0;
     const char* p = s_mp_text;
     while (*p) {
         const char* e = strchr(p, '\n');
         const size_t len = e ? (size_t)(e - p) : strlen(p);
         char line[300];
         snprintf(line, sizeof line, "%.*s", (int)(len < sizeof line - 1 ? len : sizeof line - 1), p);
-        char* f[6] = {};
+        char* f[7] = {};
         int k = 0;
-        for (char* q = line; k < 6 && q; k++) {
+        for (char* q = line; k < 7 && q; k++) {
             f[k] = q;
             q = strchr(q, '\t');
             if (q) *q++ = 0;
         }
-        if (k >= 2 && !strcmp(f[0], "me")) {
+        if (!strcmp(f[0], "look")) {
+            s_mp_look = 1;
+        } else if (k >= 2 && !strcmp(f[0], "me")) {
             snprintf(s_mp_nat, sizeof s_mp_nat, "%s", f[1]);
             s_mp_twin = k >= 5 && !strcmp(f[4], "twin");
         } else if (k >= 4 && !strcmp(f[0], "player")) {
@@ -744,12 +752,15 @@ static void mp_parse(void)
             s_mp_mine_pairs = atoi(f[3]);
             s_mp_mine_port = atoi(f[4]);
         } else if (k >= 5 && !strcmp(f[0], "node")) {
+            const int room = sizeof s_mp_nodes / sizeof s_mp_nodes[0];
             s_mp_nodes_all++;
-            if (s_mp_nn < (int)(sizeof s_mp_nodes / sizeof s_mp_nodes[0])) {
-                MpNode& m = s_mp_nodes[s_mp_nn++];
+            if (s_mp_nn < room || k >= 7) {      /* the chosen one is shown in any case */
+                MpNode& m = s_mp_nodes[s_mp_nn < room ? s_mp_nn++ : room - 1];
                 m.ms = f[1][0] == '?' ? -1 : atoi(f[1]);
                 m.players = atoi(f[2]);
                 m.used = !strcmp(f[3], "used");
+                m.away = !strcmp(f[3], "away");
+                snprintf(m.addr, sizeof m.addr, "%s", k >= 6 ? f[5] : "");
                 snprintf(m.name, sizeof m.name, "%s", f[4]);
             }
         }
@@ -769,6 +780,7 @@ static int mp_refresh(void)
     snprintf(s_mp_why, sizeof s_mp_why, "%s", why);
     snprintf(s_mp_text, sizeof s_mp_text, "%s", text);
     mp_parse();
+    gowa_online_pick(s_mp_pick, sizeof s_mp_pick);
     return 1;
 }
 
@@ -2541,6 +2553,7 @@ enum {
     H_KIT_BUILD, H_KIT_STOP, H_KIT_LOG, H_HD_START, H_HD_STOP, H_HD_DELETE, H_HD_SCOPE, H_HD_SCOPE_END = H_HD_SCOPE + 3,
 #endif
     H_KBIND = 8500,   /* the keyboard keys' bindings */
+    H_NODE = 8800,    /* the community nodes: the quickest by itself, then each one shown */
     H_DDITEM = 9000,
     H_MOD = 10000,    /* the Mods tab: a mod's switch, up and down (H_MOD + 3 * its place + 0, 1, 2) */
 };
@@ -4204,8 +4217,20 @@ static int online_notes(const wchar_t* out[6], unsigned rgb[6])
     return n;
 }
 static const wchar_t* k_nodes_note =
-    L"Your PC keeps in touch with every node here, and players who cannot reach each other go through the quickest by "
-    L"itself. Each name is the one its owner gave it.";
+    L"Players who cannot reach each other go through a node. Click one to have your matches use it wherever it can carry "
+    L"them; when it cannot, the quickest is used. A node does not decide whom you meet. Each name is the one its owner gave it.";
+/* Node i of those shown is chosen (-1: none, the quickest). The node reads it by itself, also while the game runs. */
+static void online_pick(int i)
+{
+    const char* a = i >= 0 && i < s_mp_nn ? s_mp_nodes[i].addr : "";
+    if (i >= 0 && !*a) return;
+    if (!s_mp_fake && !gowa_online_pick_set(a)) {
+        toast_bad("The choice could not be saved");
+        return;
+    }
+    snprintf(s_mp_pick, sizeof s_mp_pick, "%s", a);
+    redraw();
+}
 static float online_h(float w)
 {
     const wchar_t* t[6];
@@ -4217,7 +4242,7 @@ static float online_h(float w)
     if (m && ps3_settings_ieq(m->cur, "auto") && s_mp_status == 1) {   /* Online now: its title, a row a player */
         const int rows = s_mp_n > 10 ? 11 : s_mp_n ? s_mp_n : 1;
         h += 34.0f + 24.0f * (float)rows;
-        h += 46.0f + 24.0f * (float)(s_mp_nn ? s_mp_nn + (s_mp_nodes_all > s_mp_nn) : 1);   /* the community nodes */
+        h += 46.0f + 24.0f * (float)(s_mp_nn ? 1 + s_mp_nn + (s_mp_nodes_all > s_mp_nn) : 1);   /* the community nodes */
         if (s_mp_nn) h += text_h(k_nodes_note, s_tf_desc, w) + 8.0f;
     }
     return h;
@@ -4231,22 +4256,33 @@ static void online_nodes(float x, float y, float w)
     text(b, s_tf_head, R(x, y + 10, w, 18), C_GOLD);
     y += 34.0f;
     if (!s_mp_nn) {
-        text(L"None found yet. Players who reach each other themselves need none.", s_tf_desc, R(x, y, w, 22), C_MUTED);
+        text(s_mp_look ? L"Looking for nodes\x2026 This can take half a minute." :
+                         L"None found yet. Players who reach each other themselves need none.", s_tf_desc, R(x, y, w, 22), C_MUTED);
         return;
     }
+    if (hovered(H_NODE)) fill(R(x, y, w, 24), C_CTL);
+    if (!s_mp_pick[0]) icon(k_ic_check, x + 2, y + 4, C_GOLD);
+    text(L"Automatic: the quickest", s_tf_ui_b, R(x + 44, y, w - 44, 22), C_TEXT);
+    hit(R(x, y, w, 24), H_NODE);
+    y += 24.0f;
     for (int i = 0; i < s_mp_nn; i++) {
         const MpNode& m = s_mp_nodes[i];
-        fill(R(x + 2, y + 8, 8, 8), m.used ? C_CYAN : C_OK);
-        text(m.name[0] ? W(m.name) : TW(L"Node without a name"), s_tf_ui_b, R(x + 22, y, 260, 22), m.name[0] ? C_TEXT : C_TEXT2);
+        if (m.addr[0]) {
+            if (hovered(H_NODE + 1 + i)) fill(R(x, y, w, 24), C_CTL);
+            if (!strcmp(m.addr, s_mp_pick)) icon(k_ic_check, x + 2, y + 4, C_GOLD);
+            hit(R(x, y, w, 24), H_NODE + 1 + i);
+        }
+        fill(R(x + 26, y + 8, 8, 8), m.away ? C_MUTED : m.used ? C_CYAN : C_OK);
+        text(m.name[0] ? W(m.name) : TW(L"Node without a name"), s_tf_ui_b, R(x + 44, y, 240, 22), m.name[0] ? C_TEXT : C_TEXT2);
         int k = m.ms < 0 ? 0 : swprintf(b, 200, TW(L"%d ms \x00B7 "), m.ms);
         k += swprintf(b + k, 200 - k, TW(L"players: %d"), m.players);
         if (m.used) swprintf(b + k, 200 - k, TW(L" \x00B7 in use"));
-        text(b, s_tf_desc, R(x + 290, y + 1, w - 290, 22), C_TEXT2);
+        text(m.away ? TW(L"does not answer now: the quickest is used") : b, s_tf_desc, R(x + 290, y + 1, w - 290, 22), C_TEXT2);
         y += 24.0f;
     }
     if (s_mp_nodes_all > s_mp_nn) {
         swprintf(b, 200, TW(L"and %d more nodes"), s_mp_nodes_all - s_mp_nn);
-        text(b, s_tf_desc, R(x + 22, y, w - 22, 22), C_MUTED);
+        text(b, s_tf_desc, R(x + 44, y, w - 44, 22), C_MUTED);
         y += 24.0f;
     }
     text(k_nodes_note, s_tf_desc, R(x, y + 4, w, text_h(k_nodes_note, s_tf_desc, w) + 2), C_MUTED);
@@ -4273,7 +4309,8 @@ static void online_draw(float x, float y, float w)
     text(b, s_tf_head, R(x, y + 10, w, 18), C_GOLD);
     y += 34.0f;
     if (!s_mp_n) {
-        text(L"No other player yet. Players show up here while their launcher or game runs on Auto.", s_tf_desc,
+        text(s_mp_look ? L"Looking for players\x2026 This can take half a minute." :
+             L"No other player yet. Players show up here while their launcher or game runs on Auto.", s_tf_desc,
              R(x, y, w, 22), C_MUTED);
         online_nodes(x, y + 36.0f, w);
         return;
@@ -6521,6 +6558,7 @@ static void opt_changed(const Opt& o)
 static void act(int id)
 {
     if (id >= H_MOD) { mods_act(id - H_MOD); return; }
+    if (id >= H_NODE && id <= H_NODE + s_mp_nn) { online_pick(id - H_NODE - 1); return; }
     if (id >= H_DDITEM) {
         if (s_dd >= 0 && id - H_DDITEM < s_opt[s_dd].n) {
             opt_set(s_opt[s_dd], s_opt[s_dd].values[id - H_DDITEM]);
@@ -7063,11 +7101,13 @@ static void shot_state(int what, int on)
             snprintf(mode, sizeof mode, "%s", m->cur);
             opt_set(*m, "auto");
             s_mp_fake = 1;
+            snprintf(s_mp_pick, sizeof s_mp_pick, "%s", "203.0.113.7:36102");
             s_mp_status = 1;
             snprintf(s_mp_text, sizeof s_mp_text, "%s",
-                     what == S_ONLINE_TWIN ? "me\teasy\tready\t1\ttwin\nmine\tshared\t0\t0\t36104\nplayer\tready\tdirect\tKratos\n" :
-                     "me\topen\tready\t4\nmine\topen\t5\t2\t36104\nnode\t265\t3\tused\tExample (Europe)\nnode\t32\t5\t-\tExample (Singapore)\n"
-                     "node\t?\t1\t-\t\nplayer\tsearching\tdirect\tKratosFan\n"
+                     what == S_ONLINE_TWIN ? "me\teasy\tready\t1\ttwin\nlook\nmine\tshared\t0\t0\t36104\nplayer\tready\tdirect\tKratos\n" :
+                     "me\topen\tready\t4\nmine\topen\t5\t2\t36104\nnode\t265\t3\tused\tExample (Europe)\t203.0.113.7:36102\tpick\n"
+                     "node\t32\t5\t-\tExample (Singapore)\t203.0.113.8:36102\n"
+                     "node\t?\t1\t-\t\t203.0.113.9:36102\nplayer\tsearching\tdirect\tKratosFan\n"
                      "player\tplaying\tthrough\tDeimos_77\t\tExample (Europe)\n"
                      "player\tlobby\tdirect\tCallisto\tother\nplayer\tready\theard\tSpartanX\n");
             mp_parse();
@@ -7075,7 +7115,7 @@ static void shot_state(int what, int on)
             opt_set(*m, mode);
             s_mp_fake = 0;
             s_mp_status = 0;
-            s_mp_text[0] = 0;
+            s_mp_text[0] = s_mp_pick[0] = 0;
             mp_parse();
         }
     }

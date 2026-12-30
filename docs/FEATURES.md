@@ -547,7 +547,11 @@ Play.
   them: `address:port`, a comma between. Auto finds them without this. [Run one](COMMUNITY_NODE.md): one small file on a
   server, or `community-node.bat` in the download's folder, with UDP port 36102 reachable. The tab lists the ones found:
   the name the owner gave it, how far it is, how many players are on it, and whether a player goes through it now. The
-  quickest is taken by itself; the players in the list say which node they come through.
+  quickest is taken by itself; the players in the list say which node they come through. A node can be chosen there by a
+  click: it then carries in both directions wherever it reaches the other player in at most 800 ms, though another is
+  quicker; else the quickest does. With two players who chose differently, both sides take one of the two. It counts from
+  the next match on, and the other player's side follows it from 0.7.5 on. Nodes reached before are said hello to at once
+  at the next start (`online/nodes.json`), before the look-up on the DHT, which can take half a minute, has ended.
 - **Make this PC a community node** (`community`, off) and **Your node's name** (`community_name`): a community node of
   your own while the launcher or the game is open, on UDP port 36104. The tab says whether the internet reaches it; until
   it does, nobody is sent to it.
