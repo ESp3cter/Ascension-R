@@ -504,8 +504,10 @@ Play.
   meet in a match until one of them changes it.
   The list also marks a player whose game is of another region: the EU and the US disc differ in their multiplayer data,
   and the game's matchmaking only puts players with the same data together.
-  While the game looks for a match, a note at the left of its picture says how many players are online, how many of them
-  look for a match too, and how many have another region's game.
+  While the game looks for a match, a note at the left of its picture says how many players are online and how many look
+  for a match, you included, what you and the others look for (Quick Play, or a mode and its number of players), and how
+  many have another region's game. Players in Quick Play also meet those who chose a mode, when more of them get a match
+  that way ([note](notes/2026-12-30-who-searches-for-what.md)).
 - **Host** (`host`) and **Join** (`join`): one PC runs the matchmaking for its own game and the players who join it at
   its address (**Host's address**, `server`): on one network, over the internet with the ports the tab names forwarded
   (TCP 10070 and 10012, TCP and UDP 36101), or on a virtual LAN.

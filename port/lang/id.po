@@ -2492,7 +2492,7 @@ msgstr " · game region lain, tidak bisa satu pertandingan"
 msgid " · heard of from another node"
 msgstr " · diketahui dari node lain"
 
-#: launcher.cpp:4209
+#: launcher.cpp:4209 game_menu.cpp:528
 msgid "and %d more"
 msgstr "dan %d lainnya"
 
@@ -3442,19 +3442,55 @@ msgstr "Cheat mati sejak game masuk multiplayer online. Cheat aktif lagi saat ga
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "Perubahan disimpan. F1, Esc, atau tahan L3 untuk kembali ke game."
 
-#: game_menu.cpp:492
+#: game_menu.cpp:462
+msgid "Quick Play, any mode"
+msgstr "Quick Play, mode apa saja"
+
+#: game_menu.cpp:463
+msgid "Teams"
+msgstr "Tim"
+
+#: game_menu.cpp:463
+msgid "Free for all"
+msgstr "Semua lawan semua"
+
+#: game_menu.cpp:464
+msgid "Capture the flag"
+msgstr "Rebut bendera"
+
+#: game_menu.cpp:464
+msgid "Two against the gods"
+msgstr "Dua orang melawan para dewa"
+
+#: game_menu.cpp:465
+msgid "One on one"
+msgstr "Satu lawan satu"
+
+#: game_menu.cpp:465
+msgid "Another mode"
+msgstr "Mode lain"
+
+#: game_menu.cpp:469
+msgid "%s, %s players"
+msgstr "%s, %s pemain"
+
+#: game_menu.cpp:521
 msgid "Looking for players"
 msgstr "Mencari pemain"
 
-#: game_menu.cpp:494
-msgid "Players online: %d"
-msgstr "Pemain online: %d"
+#: game_menu.cpp:523
+msgid "Players online: %d, with you"
+msgstr "Pemain online: %d, termasuk Anda"
 
-#: game_menu.cpp:495
+#: game_menu.cpp:524
 msgid "Looking for a match: %d"
 msgstr "Mencari pertandingan: %d"
 
-#: game_menu.cpp:496
+#: game_menu.cpp:526
+msgid "You"
+msgstr "Anda"
+
+#: game_menu.cpp:529
 msgid "With another region's game: %d"
 msgstr "Memakai game region lain: %d"
 

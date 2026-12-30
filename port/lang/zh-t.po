@@ -2492,7 +2492,7 @@ msgstr " · 其他地區版本，無法同場遊戲"
 msgid " · heard of from another node"
 msgstr " · 從其他節點得知"
 
-#: launcher.cpp:4209
+#: launcher.cpp:4209 game_menu.cpp:528
 msgid "and %d more"
 msgstr "另有 %d 位"
 
@@ -3442,19 +3442,55 @@ msgstr "遊戲已連線進行多人遊戲，作弊已關閉。下次啟動時恢
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "變更會儲存。按 F1、Esc 或按住 L3 返回遊戲。"
 
-#: game_menu.cpp:492
+#: game_menu.cpp:462
+msgid "Quick Play, any mode"
+msgstr "快速遊戲，任意模式"
+
+#: game_menu.cpp:463
+msgid "Teams"
+msgstr "團隊"
+
+#: game_menu.cpp:463
+msgid "Free for all"
+msgstr "自由混戰"
+
+#: game_menu.cpp:464
+msgid "Capture the flag"
+msgstr "奪旗"
+
+#: game_menu.cpp:464
+msgid "Two against the gods"
+msgstr "雙人對抗眾神"
+
+#: game_menu.cpp:465
+msgid "One on one"
+msgstr "一對一"
+
+#: game_menu.cpp:465
+msgid "Another mode"
+msgstr "其他模式"
+
+#: game_menu.cpp:469
+msgid "%s, %s players"
+msgstr "%s，%s 名玩家"
+
+#: game_menu.cpp:521
 msgid "Looking for players"
 msgstr "正在尋找玩家"
 
-#: game_menu.cpp:494
-msgid "Players online: %d"
-msgstr "線上玩家：%d"
+#: game_menu.cpp:523
+msgid "Players online: %d, with you"
+msgstr "線上玩家：%d（包括你）"
 
-#: game_menu.cpp:495
+#: game_menu.cpp:524
 msgid "Looking for a match: %d"
 msgstr "正在尋找比賽：%d"
 
-#: game_menu.cpp:496
+#: game_menu.cpp:526
+msgid "You"
+msgstr "你"
+
+#: game_menu.cpp:529
 msgid "With another region's game: %d"
 msgstr "使用其他地區版本：%d"
 

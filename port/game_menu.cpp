@@ -445,9 +445,30 @@ static void paint(Canvas& c)
  * game does and the players it knows of (gowa_online_players). Those with another region's game are counted apart:
  * the game never puts them in a match with ours.
  * -----------------------------------------------------------------------*/
+struct Search {
+    int quick, mode, least, most;
+    char name[20];
+};
+
 struct Online {
     int searching, known, online, looking, other;   /* known: the node's first look is over, or it found somebody */
+    int ours, n;                                    /* our search has reached the node; the other players' in who */
+    Search mine, who[4];
 };
+
+/* What a search is for (mp_sam.py KNOWN_MODES), in our words: the game's names for its modes are in its own language. */
+static std::string search_text(const Search& s)
+{
+    if (s.quick) return T("Quick Play, any mode");
+    const char* mode = s.mode == 1 || s.mode == 2 ? T("Teams") : s.mode == 3 || s.mode == 4 ? T("Free for all") :
+                       s.mode == 5 ? T("Capture the flag") : s.mode == 6 ? T("Two against the gods") :
+                       s.mode == 10 ? T("One on one") : T("Another mode");
+    if (s.mode == 6 || s.mode == 10) return mode;
+    char n[16], b[160];
+    snprintf(n, sizeof n, s.least == s.most ? "%d" : "%d-%d", s.least, s.most);
+    snprintf(b, sizeof b, T("%s, %s players"), mode, n);
+    return b;
+}
 
 static Online online_of(const char* p)
 {
@@ -455,9 +476,9 @@ static Online online_of(const char* p)
     while (*p) {
         const char* e = strchr(p, '\n');
         const std::string line(p, e ? (size_t)(e - p) : strlen(p));
-        std::string f[5];
+        std::string f[6];
         size_t at = 0;
-        for (int k = 0; k < 5 && at != std::string::npos; k++) {
+        for (int k = 0; k < 6 && at != std::string::npos; k++) {
             const size_t t = line.find('\t', at);
             f[k] = line.substr(at, t == std::string::npos ? t : t - at);
             at = t == std::string::npos ? t : t + 1;
@@ -465,6 +486,11 @@ static Online online_of(const char* p)
         if (f[0] == "me") {
             o.known = f[1] != "?";
             o.searching = f[2] == "searching";
+        } else if (f[0] == "search") {
+            Search s = { f[1] == "quick", atoi(f[2].c_str()), atoi(f[3].c_str()), atoi(f[4].c_str()), {} };
+            snprintf(s.name, sizeof s.name, "%s", f[5].c_str());
+            if (!s.name[0]) o.ours = 1, o.mine = s;
+            else if (o.n++ < 4) o.who[o.n - 1] = s;
         } else if (f[0] == "player") {
             o.known = 1;
             if (f[4] == "other") o.other++;
@@ -481,20 +507,26 @@ static void paint_online(Canvas& c, const Online& o)
 {
     const int vh = scale();
     if (!vh) return;
-    std::wstring line[3];
+    std::wstring line[9];
     int n = 0;
     wchar_t b[160];
     const auto add = [&](const char* format, int count) {
         swprintf(b, 160, wide(format).c_str(), count);
         line[n++] = b;
     };
+    const auto row_of = [&](const char* who, const Search& s) {
+        line[n++] = wide((std::string(who) + ": " + search_text(s)).c_str());
+    };
     if (!o.known) {
         line[n++] = wide(T("Looking for players"));
     } else {
-        add(T("Players online: %d"), o.online);
-        if (o.online) add(T("Looking for a match: %d"), o.looking);
-        if (o.other) add(T("With another region's game: %d"), o.other);
+        add(T("Players online: %d, with you"), o.online + 1);
+        add(T("Looking for a match: %d"), (o.looking > o.n ? o.looking : o.n) + o.ours);
     }
+    if (o.ours) row_of(T("You"), o.mine);
+    for (int i = 0; i < o.n && i < 4; i++) row_of(o.who[i].name, o.who[i]);
+    if (o.n > 4) add(T("and %d more"), o.n - 4);
+    if (o.known && o.other) add(T("With another region's game: %d"), o.other);
     HFONT fb = font(15, FW_SEMIBOLD), fr = font(13.5f, FW_NORMAL);
     if (!canvas(c, U(100) & ~(FINE - 1), U(100) & ~(FINE - 1))) { DeleteObject(fb); DeleteObject(fr); return; }   /* a dc to measure with */
     HGDIOBJ was = SelectObject(c.dc, fr);

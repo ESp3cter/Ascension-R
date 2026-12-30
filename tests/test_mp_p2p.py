@@ -316,6 +316,76 @@ class P2P(unittest.TestCase):
         self.assertTrue(all(w == got[0] for w in got), self.lines)
         self.assertEqual((got[0][2][0x10], len(got[0][3])), (4, 3))
 
+    def test_quick_play_meets_a_player_who_chose_a_mode(self):
+        """Issue #122: one of each online, and neither ever got a match."""
+        rs = [self.node("PlayerA"), self.node("PlayerB", 3659)]
+        self.link(*rs)
+        a, b = self.game(rs[0], 11, "PlayerA"), self.game(rs[1], 22, "PlayerB")
+        a.search(4, 3, 4)                               # Quick Play, which suggests a mode for three or four
+        b.search(10, 2, 2, quick=False)
+        got = [sam_t.reserved(g.recv_kind(mp_sam.WORLD_RESERVED, timeout=12)) for g in (a, b)]
+        self.assertEqual(got[0], got[1])
+        self.assertEqual((got[0][2][0x10], len(got[0][3])), (10, 2), self.lines)
+
+    def test_two_in_quick_play_do_not_wait_for_a_mode_that_never_fills_up(self):
+        rs = [self.node("Player%s" % c, 3658 + i) for i, c in enumerate("ABC")]
+        self.link(*rs)
+        games = [self.game(r, 11 * (i + 1), "Player%s" % c) for i, (r, c) in enumerate(zip(rs, "ABC"))]
+        first = min(range(3), key=lambda i: rs[i].node.id)       # who chose the mode has the smallest id
+        for i, g in enumerate(games):
+            g.search(*((1, 6, 8) if i == first else (10, 2, 2)), quick=i != first)
+        got = [sam_t.reserved(g.recv_kind(mp_sam.WORLD_RESERVED, timeout=12)) for i, g in enumerate(games) if i != first]
+        self.assertEqual(got[0], got[1])
+        with self.assertRaises((TimeoutError, socket.timeout)):
+            games[first].recv_kind(mp_sam.WORLD_RESERVED, timeout=1.0)
+
+    def test_which_players_a_mixed_world_takes(self):
+        def world(*players):
+            """Each: mode (None: Quick Play), least, most[, an older node]; its id is its place."""
+            return mp_p2p.mixed_world([(str(i), {"quick": p[0] is None, "mode": p[0] or 6, "minp": p[1], "maxp": p[2],
+                                                 "count": 1, "mix": None if len(p) > 3 else 1})
+                                       for i, p in enumerate(players)])
+        quick, one, three, team = (None, 2, 2), (10, 2, 2), (4, 3, 4), (2, 4, 4)
+        self.assertEqual(world(quick, one), ("1", "0"))
+        self.assertEqual(world(quick, quick, one), ())              # two play either way: Quick Play stays together
+        self.assertEqual(world(quick, quick, three), ("2", "0", "1"))
+        self.assertEqual(world(three, three, three, quick, quick), ())      # five play as they are, four in one world
+        self.assertEqual(world(quick, team, one), ("2", "0"))
+        self.assertEqual(world(quick, team), ())
+        self.assertEqual(world(one, one), ())
+        self.assertEqual(world(quick, one + (0,)), ())              # a node up to 0.7.4 does not know of it
+        self.assertEqual(world((None, 2, 2, 0), one), ())
+
+    def test_a_chosen_mode_is_the_one_played(self):
+        r = self.node("PlayerA")
+        n, sent = r.node, []
+        entry = b"\1" * mp_sam.ENTRY_SEARCH
+        n.id, n.send_to = "f" * 16, lambda p, **m: sent.append(m["t"])
+        p = mp_p2p.Peer("0" * 16, ("127.0.0.1", 1))
+        n.peers[p.id] = p
+        for quick, mode, answer in ((False, 6, "reject"), (False, 10, "accept"), (True, 6, "accept")):
+            n.search, n.lock = {"quick": quick, "mode": 10, "entries": [mp_p2p.b64(entry)]}, None
+            n.on_propose(p, {"wid": 1, "blob": mp_p2p.b64(mp_sam.world_blob_of(mode, [entry])),
+                             "players": [{"id": p.id, "name": "B", "p2p": 1}, {"id": n.id, "name": "PlayerA", "p2p": 2}]})
+            self.assertEqual(sent.pop(), answer, (quick, mode))
+        n.search = None
+
+    def test_who_searches_for_what_is_written(self):
+        import tempfile
+        a, b = self.node("PlayerA"), self.node("PlayerB", 3659)
+        a.node.status_file = str(Path(tempfile.mkdtemp(prefix="mp-status-"), "a.txt"))
+        self.link(a, b)
+        rows = lambda: [x.split("\t")[1:] for x in self.status_lines(a) if x.startswith("search\t")]
+        self.assertTrue(self.until(lambda: self.status_lines(a)))
+        self.assertEqual(rows(), [])
+        gb = self.game(b, 22, "PlayerB")
+        gb.search(4, 3, 4, quick=False)
+        self.assertTrue(self.until(lambda: rows() == [["mode", "4", "3", "4", "PlayerB"]]), rows)
+        ga = self.game(a, 11, "PlayerA")
+        ga.search(2, 4, 4)                              # ours first, without a name
+        self.assertTrue(self.until(lambda: rows() == [["quick", "2", "4", "4", ""], ["mode", "4", "3", "4", "PlayerB"]]),
+                        rows)
+
     def status_lines(self, r):
         """The node's players file; none before it writes one. While the node puts a new one there, Windows refuses it
         or has none for a moment."""

@@ -21,7 +21,8 @@ Quick Play: a node whose game searches tells every node it knows, again every tw
 id among the players searching together leads: it picks the game mode as our matchmaker does (mp_sam.py), builds the
 world (its own player first: the host) and proposes it; a node that is searching and not promised elsewhere accepts;
 with every yes the leader commits, and every node gives its game the same world. A no or no answer ends the proposal
-and the leader tries again without the node that said no.
+and the leader tries again without the node that said no. Players in Quick Play fill up a world of players who chose
+their mode when more of them all get a match that way (mixed_world).
 
 Who is online: every node says what its player is doing (ready: the node runs, in the launcher or the game; lobby:
 the game is in the multiplayer menu; searching: Quick Play; playing: a match), in its hello, its pings (and at once
@@ -230,6 +231,7 @@ class Peer:
         self.guests = None
         self.build = None           # its game's multiplayer data (BUILDS), once it said so or searched
         self.search = None          # its game's search while it searches (the message)
+        self.search_from = 0.0      # ...since when
         self.search_at = 0.0
         self.busy_until = 0.0       # said no to a world, or did not answer: not proposed to before then
 
@@ -295,6 +297,48 @@ class RemotePlayer:
     def relayed_from(self, sender, payload, transport):
         self.sent += 1
         self.node.relay_out(self.peer, sender.name, self.name, payload)
+
+
+def kind_of(m):
+    """What a search is for: the mode its player chose; None for Quick Play, which takes any."""
+    return None if m["quick"] else m["mode"]
+
+
+def range_of(m):
+    """The least and the most players a search's mode takes."""
+    least, most = m.get("minp"), m.get("maxp")
+    ok = isinstance(least, int) and isinstance(most, int) and 2 <= least <= most <= MAX_PLAYERS
+    return (least, most) if ok else (2, 2)
+
+
+def mixed_world(group):
+    """The nodes of a world of players in Quick Play and players who chose a mode, that one's; () when there is none.
+
+    Quick Play takes any mode, so it can fill up a chosen one: with few players online the two never met (issue #122).
+    Only when more players get a match that way than with each kind for itself: nobody loses one by it. Every node works
+    this out from the searches it knows, so all of them come to the same. Up to 0.7.4 a node knows nothing of this and
+    would wait or lead without it: only those who say "mix" are in one."""
+    group = sorted(group, key=lambda g: g[0])
+    size = lambda g: sum(m["count"] for _, m in g)
+    played = lambda g, least, most: min(size(g), most) if size(g) >= least else 0
+    quick, chosen = [g for g in group if g[1]["quick"]], {}
+    for g in group:
+        if not g[1]["quick"]:
+            chosen.setdefault(g[1]["mode"], []).append(g)
+    alone = {mode: played(g, *range_of(g[0][1])) for mode, g in chosen.items()}
+    best, most_played = (), played(quick, 2, MAX_PLAYERS) + sum(alone.values())
+    for mode in sorted(chosen):
+        least, most = range_of(chosen[mode][0][1])
+        world = []
+        for g in chosen[mode] + quick:
+            if g[1].get("mix") and size(world) + g[1]["count"] <= most:
+                world.append(g)
+        if size(world) < least or len({bool(m["quick"]) for _, m in world}) < 2:
+            continue
+        n = size(world) + played([g for g in quick if g not in world], 2, MAX_PLAYERS) + sum(alone.values()) - alone[mode]
+        if n > most_played:
+            best, most_played = tuple(nid for nid, _ in world), n
+    return best
 
 
 class Matchmaker(mp_sam.Matchmaker):
@@ -699,6 +743,11 @@ class Node:
                                                len(own.carrying_games) if own else 0, own.port if own else HOME_PORT)
         text += "".join("node\t%s\t%d\t%s\t%s\n" % ("?" if ms is None else ms, n, "used" if used else "-", clean(title))
                         for ms, n, used, title in self.community_nodes())
+        found = [("", self.search)] if self.search else []
+        found += sorted((nm for nm in self.searches() if not self.other_build(build_of(nm[1]["build"]))),
+                        key=lambda nm: nm[0].lower())
+        text += "".join("search\t%s\t%d\t%d\t%d\t%s\n" % (
+            ("quick" if m["quick"] else "mode", m["mode"]) + range_of(m) + (clean(name),)) for name, m in found)
         text += "".join("player\t%s\t%s\t%s%s%s\n" % (
             st, how, clean(name), "\tother" if other else "\t" if through else "", "\t" + clean(through) if through else "")
             for name, st, how, other, through in rows)
@@ -1587,7 +1636,7 @@ class Node:
         self.set_build("%016x" % s.build)
         self.search = {"t": "search", "name": self.name, "build": "%016x" % s.build, "quick": s.quick, "mode": s.mode,
                        "minp": s.minp, "maxp": s.maxp, "count": s.count, "entries": [b64(e) for e in s.entries],
-                       "p2p": self.p2p_port}
+                       "p2p": self.p2p_port, "mix": 1}
         self.search_since = time.monotonic()
         self.search_sent = 0.0
         self.last_update = None
@@ -1616,15 +1665,19 @@ class Node:
             self.log("node %s (%s) searches: mode %d%s" % (p.id[:8], m.get("name"), m["mode"],
                      "; its game's data is %s, ours %s: never in one match" % (p.build, self.build)
                      if self.other_build(p.build) else ""))
-        p.search, p.search_at = m, time.monotonic()
+        now = time.monotonic()
+        if p.search is None or now - p.search_at >= SEARCH_TIMEOUT or kind_of(p.search) != kind_of(m):
+            p.search_from = now
+        p.search, p.search_at = m, now
 
     def on_cancel(self, p, m):
         p.search = None
 
-    def fits(self, m):
-        mine = self.search
-        return (m["build"] == mine["build"] and bool(m["quick"]) == bool(mine["quick"]) and
-                (mine["quick"] or m["mode"] == mine["mode"]))
+    def searches(self):
+        """(player's name, its search) of the nodes whose games search now, ours not among them."""
+        now = time.monotonic()
+        return [(p.name, p.search) for p in self.peers.values()
+                if p.search and p.answers() and now - p.search_at < SEARCH_TIMEOUT]
 
     def match(self):
         """The leader's part: the players searching with ours, the mode they take, and a proposal."""
@@ -1632,7 +1685,7 @@ class Node:
             return
         now = time.monotonic()
         cands = sorted((p for p in self.peers.values() if p.search and now - p.search_at < SEARCH_TIMEOUT and
-                        now >= p.busy_until and self.fits(p.search)), key=lambda p: p.id)
+                        now >= p.busy_until and p.search["build"] == self.search["build"]), key=lambda p: p.id)
         group, names = [(self.id, self.search)], {self.name.lower()}
         for p in cands:
             n = str(p.search.get("name", "")).lower()
@@ -1640,6 +1693,12 @@ class Node:
                 continue
             names.add(n)
             group.append((p.id, p.search))
+        mixed = mixed_world(group)
+        if mixed and self.id in mixed:
+            group = [g for g in group if g[0] in mixed]
+        else:
+            group = [g for g in group if g[0] not in mixed and kind_of(g[1]) == kind_of(self.search)]
+            mixed = ()
         entries = [unb64(e) for _, m in group for e in m["entries"]]
         if self.last_update != len(entries):
             self.last_update = len(entries)
@@ -1648,6 +1707,13 @@ class Node:
             return                  # another node leads, or ours waits a moment after a proposal that failed
         late = now - self.search_since >= self.mm.quick_wait
         filled = now - self.search_since >= self.mm.fill_wait   # issue #94: a mode not filled up waits for the rest
+        if mixed:
+            chosen = min((g for g in group if not g[1]["quick"]), key=lambda g: g[0])[1]
+            since = [self.search_since] + [self.peers[nid].search_from for nid, _ in group[1:]]
+            if now - max(since) >= self.mm.quick_wait and (
+                    filled or sum(m["count"] for _, m in group) >= range_of(chosen)[1]):
+                self.propose(group, chosen["mode"])
+            return
         quick = self.search["quick"]
         if quick and not late:
             return                  # who presses Quick Play together is seen within a few seconds, not at once
@@ -1699,7 +1765,8 @@ class Node:
               and self.id in ids and p.id == min(ids) and ids[0] == p.id and rows > 0
               and len(blob) == 0x13 + rows * mp_sam.ENTRY and
               all(any(blob[0x13 + i * mp_sam.ENTRY:0x13 + i * mp_sam.ENTRY + mp_sam.ENTRY_SEARCH] == e
-                      for i in range(rows)) for e in mine))
+                      for i in range(rows)) for e in mine)
+              and (self.search["quick"] or blob[0x10] == self.search["mode"]))      # ours chose its mode
         if ok:
             lost = self.know_members(players, p)
             if lost:

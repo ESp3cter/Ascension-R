@@ -2492,7 +2492,7 @@ msgstr " · Spiel einer anderen Region, kein gemeinsames Match"
 msgid " · heard of from another node"
 msgstr " · von einem anderen Knoten gemeldet"
 
-#: launcher.cpp:4209
+#: launcher.cpp:4209 game_menu.cpp:528
 msgid "and %d more"
 msgstr "und %d weitere"
 
@@ -3442,19 +3442,55 @@ msgstr "Cheats sind aus, seit das Spiel für den Mehrspielermodus online ging. B
 msgid "Changes are kept. F1, Esc or L3 held goes back to the game."
 msgstr "Änderungen werden gespeichert. F1, Esc oder L3 gedrückt halten führt zurück ins Spiel."
 
-#: game_menu.cpp:492
+#: game_menu.cpp:462
+msgid "Quick Play, any mode"
+msgstr "Schnelles Spiel, jeder Modus"
+
+#: game_menu.cpp:463
+msgid "Teams"
+msgstr "Teams"
+
+#: game_menu.cpp:463
+msgid "Free for all"
+msgstr "Jeder gegen jeden"
+
+#: game_menu.cpp:464
+msgid "Capture the flag"
+msgstr "Flaggenraub"
+
+#: game_menu.cpp:464
+msgid "Two against the gods"
+msgstr "Zu zweit gegen die Götter"
+
+#: game_menu.cpp:465
+msgid "One on one"
+msgstr "Eins gegen eins"
+
+#: game_menu.cpp:465
+msgid "Another mode"
+msgstr "Anderer Modus"
+
+#: game_menu.cpp:469
+msgid "%s, %s players"
+msgstr "%s, %s Spieler"
+
+#: game_menu.cpp:521
 msgid "Looking for players"
 msgstr "Suche nach Spielern"
 
-#: game_menu.cpp:494
-msgid "Players online: %d"
-msgstr "Spieler online: %d"
+#: game_menu.cpp:523
+msgid "Players online: %d, with you"
+msgstr "Spieler online: %d, mit dir"
 
-#: game_menu.cpp:495
+#: game_menu.cpp:524
 msgid "Looking for a match: %d"
 msgstr "Suchen ein Match: %d"
 
-#: game_menu.cpp:496
+#: game_menu.cpp:526
+msgid "You"
+msgstr "Du"
+
+#: game_menu.cpp:529
 msgid "With another region's game: %d"
 msgstr "Mit Spiel einer anderen Region: %d"
 
