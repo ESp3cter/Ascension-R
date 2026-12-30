@@ -24,6 +24,13 @@ int main()
     CHECK(chat_file("on\t3\t0\n").match == 0 && chat_file("on\t3\t2\n").match == 2 && chat_file("on\t3\n").match == -1);
     CHECK(!chat_file("").on);
 
+    f = chat_file("on\t2\t\nwho\ta1\t\t1 2 3\tAnna\nwho\tb2\tother\t1 2 3\tBo\nmsg\t1\t17\ta1\t\t0\tAnna\thi\n"
+                  "pm\t2\t17\tb2\t\t0\tBo\tpsst\npm\t3\t17\tb2\tout\t1\tBo\tyes\npm\t4\t17\tc3\tother\t0\tCy\tgone\n");
+    CHECK(f.lines.size() == 4 && !f.lines[0].priv && f.lines[1].priv && !f.lines[1].mine && f.lines[2].mine && f.lines[2].got == 1);
+    CHECK(f.lines[3].key == "c3" && f.lines[3].other && f.who.size() == 2 && f.who[0].name == "Bo");
+    CHECK(chat_next(f.who, "") == "b2" && chat_next(f.who, "b2") == "a1" && chat_next(f.who, "a1") == "");
+    CHECK(chat_next(f.who, "c3") == "" && chat_next({}, "") == "");
+
     ChatBox b;
     for (const wchar_t* p = L"h\bi\x1b \x4F60"; *p; p++) b.put(*p);
     CHECK(b.text == L"hi \x4F60" && b.caret == 4);

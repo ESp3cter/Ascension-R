@@ -30,7 +30,7 @@ when it changes) and in what other nodes tell of it; the node writes the players
 launcher shows (status_file). A node that is asked to stop (stop_file appears) says goodbye first, so the others
 take it off their lists at once instead of after a minute of silence.
 
-Chat (chat_dir): messages of the players to all others on Auto, mp_chat.py.
+Chat (chat_dir): messages of the players to all others on Auto, or to one (chat_private), mp_chat.py.
 
 Signaling: in a world, each other player is a RemotePlayer of the node's signaling server. Its messages
 (ACTIVATED, DEACTIVATED, GONE, MOVED) go to the node it plays behind, which hands them to its game with the address
@@ -428,7 +428,8 @@ class Node:
     def __init__(self, name, log=lambda text: None, p2p_port=3658, node_port=NODE_PORT, lan=True, dht=True,
                  dht_cache=None, quick_wait=5.0, boot=None, private=False, nodes=(), relays=True, upnp=False,
                  community=False, direct=True, status_file=None, stop_file=None, game=None, build_file=None,
-                 pairs=None, title="", home=False, stun=None, nodes_file=None, pick_file=None, chat_dir=None):
+                 pairs=None, title="", home=False, stun=None, nodes_file=None, pick_file=None, chat_dir=None,
+                 chat_private=True):
         self.title = title_of(title)    # a community node's name
         self.id = os.urandom(8).hex()
         self.name, self.log, self.p2p_port = name, log, p2p_port
@@ -501,7 +502,7 @@ class Node:
         self.servers = []
         self.tasks = []
         self.ports = (0, 0, 0, 0)
-        self.chat = mp_chat.Chat(self, chat_dir, Buckets) if chat_dir and not community else None
+        self.chat = mp_chat.Chat(self, chat_dir, Buckets, chat_private) if chat_dir and not community else None
 
     # -- start ------------------------------------------------------------------------------------------------------
 
@@ -1258,6 +1259,18 @@ class Node:
     def on_chat(self, p, m):
         if self.chat is not None:
             self.chat.hear(p, m)
+
+    def on_chatwho(self, p, m):
+        if self.chat is not None:
+            self.chat.tell(p)
+
+    def on_chatkey(self, p, m):
+        if self.chat is not None:
+            self.chat.met(p, m)
+
+    def on_chatpm(self, p, m):
+        if self.chat is not None:
+            self.chat.hear_private(p, m)
 
     def on_chatok(self, p, m):
         if self.chat is not None:

@@ -10,12 +10,23 @@ The key is what a player blocks. A name seen with another key than before is mar
 
 A message is for everyone, or for the players of the match its writer is in; what it is for is signed as well.
 
+Or it is private, for one player: then only the two can read it, not the community node it goes through either. Each
+node makes a pair of keys at its start (X25519) and says the public one signed with the player's key ("chatkey", to a
+node that asked with "chatwho"). The two have a secret from them, and each way a key from that, which closes the messages
+(ChaCha20-Poly1305, with the number of the message and the two nodes' ids beside it). When the nodes are gone nobody can
+open what was sent. Who writes to whom, when, and about how much is seen by the node between.
+
+That node could still say it is the other player to each of the two, with a key of its own, the first time they meet.
+So the two have a code from both keys: when they read the same one to each other elsewhere, nobody is between them.
+
 Files, in the settings' online folder:
     chat-out\\<n>.txt    the launcher's and the game's: a message to send, UTF-8; taken in the order of their names.
-                        <n>.match.txt: for our match only
+                        <n>.match.txt: for our match only; <n>.to-<key>.txt: private, for that player
     chat.txt            the node's: "on\\t<how many can read>\\t<how many of our match, "" out of one>", then a line a
                         message, the oldest first: "msg\\t<n>\\t<time>\\t<key, or me>\\t<marks>\\t<reached>\\t<name>\\t<text>",
-                        marks: "other", the name had another key; "match", said in our match; both with a comma
+                        marks: "other", the name had another key; "match", said in our match; both with a comma.
+                        "pm\\t..." the same for a private one: key and name are the other player's, "out" marks ours.
+                        "who\\t<key>\\t<other, or nothing>\\t<code>\\t<name>": online, and can be written to privately
     chat-blocked.txt    the launcher's: "<key>\\t<name>" of each player blocked
     chat-names.json     the names seen, each with its key
 """
@@ -26,97 +37,7 @@ import re
 import time
 import unicodedata
 
-# -- Ed25519 (RFC 8032) ----------------------------------------------------------------------------------------------
-# The Kit's Python has no library that signs. In plain Python a signature or a check takes some milliseconds; there are
-# a few a minute, and more than VERIFY_RATE a second are not looked at. A key is worth a name in a chat, no more.
-
-P = 2 ** 255 - 19
-L = 2 ** 252 + 27742317777372353535851937790883648493
-D = -121665 * pow(121666, P - 2, P) % P
-ROOT = pow(2, (P - 1) // 4, P)
-ZERO = (0, 1, 1, 0)
-
-
-def _add(p, q):
-    a, b = (p[1] - p[0]) * (q[1] - q[0]) % P, (p[1] + p[0]) * (q[1] + q[0]) % P
-    c, d = 2 * p[3] * q[3] * D % P, 2 * p[2] * q[2] % P
-    e, f, g, h = b - a, d - c, d + c, b + a
-    return e * f % P, g * h % P, f * g % P, e * h % P
-
-
-def _mul(n, p):
-    out = ZERO
-    while n:
-        if n & 1:
-            out = _add(out, p)
-        p = _add(p, p)
-        n >>= 1
-    return out
-
-
-def _same(p, q):
-    return (p[0] * q[2] - q[0] * p[2]) % P == 0 and (p[1] * q[2] - q[1] * p[2]) % P == 0
-
-
-def _x_of(y, odd):
-    if y >= P:
-        return None
-    xx = (y * y - 1) * pow(D * y * y + 1, P - 2, P) % P
-    if xx == 0:
-        return None if odd else 0
-    x = pow(xx, (P + 3) // 8, P)
-    if (x * x - xx) % P:
-        x = x * ROOT % P
-    if (x * x - xx) % P:
-        return None
-    return P - x if x & 1 != odd else x
-
-
-_y = 4 * pow(5, P - 2, P) % P
-BASE = (_x_of(_y, 0), _y, 1, _x_of(_y, 0) * _y % P)
-
-
-def _pack(p):
-    z = pow(p[2], P - 2, P)
-    x, y = p[0] * z % P, p[1] * z % P
-    return (y | (x & 1) << 255).to_bytes(32, "little")
-
-
-def _unpack(b):
-    y = int.from_bytes(b, "little")
-    x = _x_of(y & (1 << 255) - 1, y >> 255)
-    return None if x is None else (x, y & (1 << 255) - 1, 1, x * (y & (1 << 255) - 1) % P)
-
-
-def _hash(*parts):
-    return int.from_bytes(hashlib.sha512(b"".join(parts)).digest(), "little")
-
-
-class Key:
-    """A player's key, of 32 random bytes."""
-
-    def __init__(self, seed):
-        h = hashlib.sha512(seed).digest()
-        self.a = int.from_bytes(h[:32], "little") & (1 << 254) - 8 | 1 << 254
-        self.prefix = h[32:]
-        self.public = _pack(_mul(self.a, BASE))
-
-    def sign(self, data):
-        r = _hash(self.prefix, data) % L
-        big_r = _pack(_mul(r, BASE))
-        s = (r + _hash(big_r, self.public, data) % L * self.a) % L
-        return big_r + s.to_bytes(32, "little")
-
-
-def verify(public, data, sig):
-    if len(public) != 32 or len(sig) != 64:
-        return False
-    a, r = _unpack(public), _unpack(sig[:32])
-    s = int.from_bytes(sig[32:], "little")
-    if a is None or r is None or s >= L or _same(_mul(8, a), ZERO):     # that last: a key that signs anything
-        return False
-    return _same(_mul(s, BASE), _add(r, _mul(_hash(sig[:32], public, data) % L, a)))
-
+from mp_crypt import Box, Key, close, expand, open_it, verify, x25519
 
 # -- what is said ----------------------------------------------------------------------------------------------------
 
@@ -126,6 +47,7 @@ AGAIN = (1.5, 3.0, 6.0)                 # to a node that has not said it has it,
 SAY_RATE, SAY_BURST = 0.5, 5            # messages a second of our own; the rest wait
 HEAR_RATE, HEAR_BURST = 0.75, 8         # and of another player's: more are dropped
 VERIFY_RATE, VERIFY_BURST = 10, 40      # signatures looked at, of all players together
+ASK_AGAIN = (0.0, 2.0, 5.0, 15.0, 60.0) # a node is asked for its keys, and again after these
 WAITING_MAX = 10
 SEEN_MAX = 2000
 NAMES_MAX, NAME_FOR = 500, 30 * 86400   # a name is its key's until that was not seen for so long
@@ -156,12 +78,42 @@ def signed(node, name, seq, text, match=False):
                        text.encode("utf-8")))
 
 
+def key_signed(node, name, box):
+    return b"\n".join((b"ascension-r key 1", node.encode(), name.encode(), box))
+
+
+def code_of(a, b):
+    """The same for both players: three groups of digits."""
+    n = int.from_bytes(hashlib.sha256(b"ascension-r code 1" + min(a, b) + max(a, b)).digest(), "big") % 10 ** 15
+    return " ".join(("%015d" % n)[i:i + 5] for i in (0, 5, 10))
+
+
+class Who:
+    """A player who can be written to: the keys their node said, and what closes the messages each way."""
+
+    def __init__(self, chat, node, public, box, name, other):
+        self.public, self.box, self.name, self.other = public, box, name, other
+        self.key = public.hex()[:KEY_LEN]
+        self.code = code_of(chat.key.public, public)
+        secret = x25519(chat.box.secret, box)
+        ours = (chat.node.id.encode(), chat.key.public, chat.box.public)
+        theirs = (node.encode(), public, box)
+        self.out = secret and expand(secret, b"|".join(ours + theirs))
+        self.come = secret and expand(secret, b"|".join(theirs + ours))
+
+
 class Chat:
     """A node's chat. The node calls tick four times a second, and hears for what comes in."""
 
-    def __init__(self, node, folder, bucket):
+    def __init__(self, node, folder, bucket, private=True):
         self.node, self.folder, self.log = node, folder, node.log
         self.key = self.read_key()
+        self.private = private          # private messages are taken, and can be written
+        self.box = Box()
+        self.box_said = None            # our keys as they are said, once somebody asked
+        self.told = bucket(0.5, 3)      # answers to a node's asking
+        self.who = {}                   # node id -> Who, or None for one that takes no private messages
+        self.asked = {}                 # node id -> [how often, when next]
         self.said = bucket(SAY_RATE, SAY_BURST)
         self.heard = bucket(HEAR_RATE, HEAR_BURST)
         self.checked = bucket(VERIFY_RATE, VERIFY_BURST)
@@ -224,12 +176,20 @@ class Chat:
             with open(self.path("chat.txt"), encoding="utf-8") as f:
                 for line in f:
                     t = line.rstrip("\n").split("\t")
-                    if t[0] == "msg" and len(t) == 8 and time.time() - KEEP_FOR < int(t[2]) < time.time() + 3600:
-                        rows.append({"n": int(t[1]), "at": int(t[2]), "who": t[3], "marks": t[4], "got": int(t[5]),
+                    if t[0] in ("msg", "pm") and len(t) == 8 and time.time() - KEEP_FOR < int(t[2]) < time.time() + 3600:
+                        rows.append({"kind": t[0], "n": int(t[1]), "at": int(t[2]), "who": t[3], "marks": t[4], "got": int(t[5]),
                                      "name": t[6], "text": t[7]})
         except (OSError, ValueError):
             pass
-        return rows[-KEEP:]
+        return self.newest(rows)
+
+    @staticmethod
+    def newest(rows):
+        """The last of the open ones and of the private ones: many of the first do not push out the others."""
+        for kind in ("msg", "pm"):
+            for r in [r for r in rows if r["kind"] == kind][:-KEEP]:
+                rows.remove(r)
+        return rows
 
     def read_blocked(self):
         try:
@@ -279,10 +239,15 @@ class Chat:
                 continue                # still being written: the next time
             self.remove(f)
             if text:
-                self.say(text, now, f.endswith(".match.txt"))
+                to = re.search(r"\.to-([0-9a-f]{%d})\.txt$" % KEY_LEN, f)
+                if to:
+                    self.say_to(to.group(1), text, now)
+                else:
+                    self.say(text, now, f.endswith(".match.txt"))
         for o in list(self.out):
             if now >= o[3]:
                 self.send(o, now)
+        self.ask(now)
         self.show()
 
     def say(self, text, now, match=False):
@@ -293,19 +258,111 @@ class Chat:
         if match:
             m["w"] = "match"            # and once we have left it, nobody's
         row = self.keep("me", "match" if match else "", name, text)
-        o = [m, row, {p.id: 0 for p in ((self.match() or []) if match else self.readers())}, now]
+        o = [m, row, {p.id: 0 for p in ((self.match() or []) if match else self.readers())}, now, None]
         self.out.append(o)
         self.send(o, now)
 
+    # -- private ----------------------------------------------------------------------------------------------------
+
+    def ask(self, now):
+        """Asks who the others are, of each that takes chat, until it said so."""
+        if not self.private:
+            return
+        for nid in [i for i in self.asked if i not in self.node.peers]:
+            del self.asked[nid]
+            self.who.pop(nid, None)
+        for p in self.readers():
+            if p.id in self.who:
+                continue
+            a = self.asked.setdefault(p.id, [0, now])
+            if now >= a[1]:
+                a[0] += 1
+                a[1] = now + ASK_AGAIN[min(a[0], len(ASK_AGAIN) - 1)]
+                self.node.send_to(p, t="chatwho")
+
+    def tell(self, p):
+        """Node p asked for our keys."""
+        if not self.told.take(p.id, 1):
+            return
+        if not self.private:
+            self.node.send_to(p, t="chatkey")
+            return
+        if self.box_said is None:
+            name, box = self.node.name, self.box.public
+            self.box_said = {"k": self.node.b64(self.key.public), "b": self.node.b64(box), "n": name,
+                             "g": self.node.b64(self.key.sign(key_signed(self.node.id, name, box)))}
+        self.node.send_to(p, t="chatkey", **self.box_said)
+
+    def met(self, p, m):
+        """Node p's keys, or that it has none for us. The first it says stay until it is gone."""
+        if p.id in self.who or p.id not in self.asked:
+            return
+        if "k" not in m:
+            self.who[p.id] = None
+            return
+        key, box, sig, name = self.node.unb64(m["k"], 32), self.node.unb64(m["b"], 32), self.node.unb64(m["g"], 64), m["n"]
+        if None in (key, box, sig) or not isinstance(name, str) or not NAME.fullmatch(name) or key == self.key.public or \
+                not self.checked.take("all", 1):
+            return
+        if not verify(key, key_signed(p.id, name, box), sig):
+            self.log("chat: node %s: a key whose signature is not good" % p.id[:8])
+            return
+        w = Who(self, p.id, key, box, name, self.known(name, key.hex()[:KEY_LEN]))
+        self.who[p.id] = w if w.out else None
+
+    def here(self):
+        """node id -> Who of the players who can be written to now."""
+        return {p.id: self.who[p.id] for p in self.readers() if self.who.get(p.id)}
+
+    @staticmethod
+    def beside(a, b, seq):
+        return b"%s>%s %d" % (a.encode(), b.encode(), seq)
+
+    def say_to(self, who, text, now):
+        """A private message. To one who is not there it goes to nobody, and the row says so."""
+        self.seq += 1
+        there = {nid: w for nid, w in self.here().items() if w.key == who} if self.private else {}
+        name = next((w.name for w in there.values()), None) or \
+            next((r["name"] for r in reversed(self.rows) if r["who"] == who), "?")
+        raw = text.encode("utf-8")
+        raw += bytes(-len(raw) % 64)                    # its length in steps, not to the letter
+        each = {nid: {"t": "chatpm", "s": self.seq, "x": self.node.b64(
+            close(w.out, self.seq.to_bytes(12, "little"), raw, self.beside(self.node.id, nid, self.seq)))}
+            for nid, w in there.items()}
+        o = [{"s": self.seq}, self.keep(who, "out", name, text, "pm"), {nid: 0 for nid in each}, now, each]
+        self.out.append(o)
+        self.send(o, now)
+
+    def hear_private(self, p, m):
+        w, seq, raw = self.who.get(p.id), m["s"], self.node.unb64(m["x"])
+        if w is None or not self.private:
+            return                      # it says it again; we ask who it is meanwhile
+        if not isinstance(seq, int) or isinstance(seq, bool) or not 0 <= seq < 1 << 63 or raw is None or \
+                len(raw) > BYTES_MAX + 64 + 16:
+            return
+        at = ("pm", p.id, seq)
+        if at not in self.seen:
+            if not self.heard.take(p.id, 1) or not self.checked.take("all", 1):
+                return
+            raw = open_it(w.come, seq.to_bytes(12, "little"), raw, self.beside(p.id, self.node.id, seq))
+            if raw is None:
+                self.log("chat: node %s: a private message that does not open" % p.id[:8])
+                return
+            self.saw(at)
+            text = clean(raw.decode("utf-8", "ignore"))
+            if text and w.key not in self.blocked:
+                self.keep(w.key, w.other, w.name, text, "pm")
+        self.node.send_to(p, t="chatok", s=seq)
+
     def send(self, o, now):
-        m, _, to, _ = o
+        m, _, to, _, each = o
         tries = 0
         for nid in list(to):
             p = self.node.peers.get(nid)
             if p is None or to[nid] > len(AGAIN):
                 del to[nid]
                 continue
-            self.node.send_to(p, **m)
+            self.node.send_to(p, **(each[nid] if each else m))
             to[nid] += 1
             tries = to[nid]
         if to:
@@ -344,13 +401,16 @@ class Chat:
             if not verify(key, signed(p.id, name, seq, text, match), sig):
                 self.log("chat: node %s: a message whose signature is not good" % p.id[:8])
                 return
-            self.seen[at] = True
-            if len(self.seen) > SEEN_MAX:
-                del self.seen[next(iter(self.seen))]
+            self.saw(at)
             who, text = key.hex()[:KEY_LEN], clean(text)
             if text and who not in self.blocked:
                 self.keep(who, ",".join(filter(None, (self.known(name, who), "match" if match else ""))), name, text)
         self.node.send_to(p, t="chatok", s=seq)     # one who is blocked is not told
+
+    def saw(self, at):
+        self.seen[at] = True
+        if len(self.seen) > SEEN_MAX:
+            del self.seen[next(iter(self.seen))]
 
     def known(self, name, who):
         """"other" when the name was another key's until now. Our own name is ours."""
@@ -369,10 +429,10 @@ class Chat:
 
     # -- the list ---------------------------------------------------------------------------------------------------
 
-    def keep(self, who, marks, name, text):
+    def keep(self, who, marks, name, text, kind="msg"):
         self.number += 1
-        row = {"n": self.number, "at": int(time.time()), "who": who, "marks": marks, "got": 0, "name": name, "text": text}
-        self.rows = (self.rows + [row])[-KEEP:]
+        row = {"kind": kind, "n": self.number, "at": int(time.time()), "who": who, "marks": marks, "got": 0, "name": name, "text": text}
+        self.rows = self.newest(self.rows + [row])
         return row
 
     def show(self):
@@ -380,7 +440,9 @@ class Chat:
         self.rows = [r for r in self.rows if r["at"] > old]
         match = self.match()
         text = "on\t%d\t%s\n" % (len(self.readers()), "" if match is None else len(match)) + "".join(
-            "msg\t%(n)d\t%(at)d\t%(who)s\t%(marks)s\t%(got)d\t%(name)s\t%(text)s\n" % r for r in self.rows
+            "who\t%s\t%s\t%s\t%s\n" % w for w in sorted({(w.key, w.other, w.code, w.name) for w in self.here().values()
+                                                       if w.key not in self.blocked}, key=lambda w: w[3].lower())) + "".join(
+            "%(kind)s\t%(n)d\t%(at)d\t%(who)s\t%(marks)s\t%(got)d\t%(name)s\t%(text)s\n" % r for r in self.rows
             if r["who"] not in self.blocked)
         if text != self.written and self.write("chat.txt", text):
             self.written = text

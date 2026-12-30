@@ -38,7 +38,7 @@ extern "C" int gowa_online_mode(void);                       /* multiplayer.cpp:
 extern "C" void gowa_online_players(char* out, size_t n);
 extern "C" int gowa_online_chat_new(void);                   /* chat.txt was written since the last call */
 extern "C" size_t gowa_online_chat(char* out, size_t n);
-extern "C" int gowa_online_chat_send(const char* text, int match);
+extern "C" int gowa_online_chat_send(const char* text, int match, const char* who);
 
 enum { B_UP = 0x10, B_RIGHT = 0x20, B_DOWN = 0x40, B_LEFT = 0x80, B_L1 = 0x0400, B_R1 = 0x0800,
        B_CIRCLE = 0x2000, B_CROSS = 0x4000 };
@@ -78,12 +78,14 @@ static int s_tab, s_row[M_N];
 static int s_tab_before;             /* the tab before the multiplayer brought up the chat's */
 static ULONGLONG s_dirty;            /* a change not yet in the file: since when */
 static ChatBox s_box;                /* what is being written */
-struct Say { std::string text; int match; };
+struct Say { std::string text; int match; std::string who; };       /* who: for that player alone */
 static std::vector<Say> s_say;       /* to go to the node, by the painter: its file is not the game's threads' to wait for */
 static volatile LONG s_mp;           /* our game is in its multiplayer: the menu there, a search, a match */
 static volatile LONG s_typing;       /* the box is up */
 static volatile LONG s_typing_at;    /* since when (GetTickCount) */
 static volatile LONG s_typing_menu;  /* the menu opened it: the key for that may still be down */
+static std::string s_to;             /* whom what is written goes to alone, by key; "": everyone, or our match */
+static std::vector<ChatPlayer> s_people;        /* who can be written to alone */
 static volatile LONG s_to_match;     /* what is written goes to our match alone, as the box says */
 static volatile LONG s_open;
 static volatile LONG s_key_at;       /* when the window last had a key of the menu's (GetTickCount) */
@@ -164,6 +166,9 @@ static void change(const Item& it, int by, int round)
 
 static void typing(int on, int from_menu)
 {
+    EnterCriticalSection(&s_lock);
+    if (s_box.text.empty()) s_to.clear();       /* what is half written stays for whom it was */
+    LeaveCriticalSection(&s_lock);
     InterlockedExchange(&s_typing_at, (LONG)GetTickCount());
     InterlockedExchange(&s_typing_menu, from_menu);
     InterlockedExchange(&s_typing, on);
@@ -173,7 +178,7 @@ static void typing(int on, int from_menu)
 static void chat_row(int row)
 {
     if (!row) typing(1, 1);
-    else s_say.push_back({ k_chat_words[row - 1], (int)s_to_match });
+    else s_say.push_back({ k_chat_words[row - 1], (int)s_to_match, "" });
     InterlockedExchange(&s_open, 0);
 }
 
@@ -317,11 +322,12 @@ static int chat_key(int vk)
         if (s_box.text.empty() && s_typing_menu && GetTickCount() - (DWORD)s_typing_at < 700) break;    /* still down */
         char b[4 * ChatBox::MOST];
         const int n = WideCharToMultiByte(CP_UTF8, 0, s_box.text.c_str(), (int)s_box.text.size(), b, sizeof b, NULL, NULL);
-        if (n > 0) s_say.push_back({ std::string(b, (size_t)n), (int)s_to_match });
+        if (n > 0) s_say.push_back({ std::string(b, (size_t)n), (int)s_to_match, s_to });
         s_box.clear();
         typing(0, 0);
         break;
     }
+    case VK_TAB: s_to = chat_next(s_people, s_to); break;
     case VK_LEFT: s_box.left(); break;
     case VK_RIGHT: s_box.right(); break;
     case VK_HOME: s_box.home(); break;
@@ -383,7 +389,8 @@ static int menu_key(int vk)
  * The panel
  * -----------------------------------------------------------------------*/
 enum : uint32_t { C_BG = 0x120A1C, C_ROW = 0x2C1C42, C_LINE = 0x3B2556, C_TEXT = 0xF4EAD6, C_MUTED = 0xBBA9C8,
-                  C_DIM = 0x7C6A8C, C_GOLD = 0xFFCC6A, C_CYAN = 0x7FDCEB, C_WARN = 0xFFA766 };
+                  C_DIM = 0x7C6A8C, C_GOLD = 0xFFCC6A, C_CYAN = 0x7FDCEB, C_WARN = 0xFFA766,
+                  C_ONE = 0xE3A6FF };      /* between two players */
 
 struct Canvas {
     HDC dc = NULL;
@@ -534,10 +541,11 @@ static size_t text_fit(Canvas& c, const wchar_t* p, size_t n, int w)
 }
 
 /* Who gets what is written now. */
-static std::wstring chat_to(void)
+static std::wstring chat_to(const std::string* one = NULL)      /* one: that player's name, "" when gone */
 {
     wchar_t b[160];
-    if (s_in_match >= 0) swprintf(b, 160, wide(T("Only for your match: %d can read it")).c_str(), s_in_match);
+    if (one) swprintf(b, 160, wide(T(one->empty() ? "This player is not online" : "Only %ls can read it")).c_str(), wide(one->c_str()).c_str());
+    else if (s_in_match >= 0) swprintf(b, 160, wide(T("Only for your match: %d can read it")).c_str(), s_in_match);
     else swprintf(b, 160, wide(T("For everyone online: %d can read it")).c_str(), s_readers);
     return b;
 }
@@ -558,6 +566,9 @@ static Rows chat_lay(Canvas& c, HFONT fb, HFONT fr, const Line& l, int width, si
     return r;
 }
 
+/* What is said in a match is for there, the rest for outside of it; a private one shows in both. */
+static bool belongs(const Line& l) { return l.is.priv || l.is.match == (s_in_match >= 0); }
+
 /* The newest of the lines that belong here into rows rows, the oldest at the top; y is where the last one ends. Those
  * whose time is over (until) are left out. The height taken, 0 when there is none; widest: how far to the right. */
 static int chat_lines(Canvas& c, HFONT fb, HFONT fr, int x, int right, int y, int pitch, int most, ULONGLONG (*until)(const Line&),
@@ -566,7 +577,7 @@ static int chat_lines(Canvas& c, HFONT fb, HFONT fr, int x, int right, int y, in
     int used = 0;
     for (size_t i = s_lines.size(); i-- > 0 && used < most;) {
         const Line& l = s_lines[i];
-        if (l.is.match != (s_in_match >= 0) || (until && until(l) <= now)) continue;
+        if (!belongs(l) || (until && until(l) <= now)) continue;
         const Rows r = chat_lay(c, fb, fr, l, right - x, used ? 99 : (size_t)most);
         const int n = (int)r.row.size();
         if (used + n > most) break;
@@ -579,7 +590,7 @@ static int chat_lines(Canvas& c, HFONT fb, HFONT fr, int x, int right, int y, in
         const uint32_t tone = l.is.mine && !l.is.got ? C_MUTED : C_TEXT;
         for (int k = 0; k < n; k++) {
             const int t = y - (used - k) * pitch, x0 = k ? x : x + r.beside;
-            if (!k) text(c, fb, l.name + L":", { x, t, right, t + pitch }, l.is.mine ? C_GOLD : l.is.other ? C_WARN : C_CYAN, DT_SINGLELINE | DT_VCENTER);
+            if (!k) text(c, fb, l.name + L":", { x, t, right, t + pitch }, l.is.priv ? C_ONE : l.is.mine ? C_GOLD : l.is.other ? C_WARN : C_CYAN, DT_SINGLELINE | DT_VCENTER);
             text(c, fr, r.row[k], { x0, t, right, t + pitch }, tone, DT_SINGLELINE | DT_VCENTER | (k + 1 == n ? DT_END_ELLIPSIS : 0));
         }
     }
@@ -803,6 +814,10 @@ static int paint_over(Canvas& c, const Online* o, int hint)
     EnterCriticalSection(&s_lock);
     const int writing = s_typing;
     const ChatBox b = s_box;
+    const bool to_one = !s_to.empty(), some = !s_people.empty();
+    std::string one;
+    for (const ChatPlayer& p : s_people)
+        if (to_one && p.key == s_to) one = p.name;
     LeaveCriticalSection(&s_lock);
     int cw = U(300);
     const int wide_in = cw - 2 * m;
@@ -838,7 +853,7 @@ static int paint_over(Canvas& c, const Online* o, int hint)
     const int up = full / 2 - h / 2;      /* the picture's top */
     RECT part[2];
     int parts = 0;
-    const UINT one = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
+    const UINT how = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
     if (note) {
         const int y = note_y - up;
         for (int i = 0; i < n; i++)
@@ -849,11 +864,11 @@ static int paint_over(Canvas& c, const Online* o, int hint)
     if (chat) {
         const int y = end - chat - up;
         chat_lines(c, fn, fr, m, cw - m, y + pad + lines_h, say, writing ? 4 : 6, writing ? NULL : shown_until, now, 1);
-        if (hint_h) text(c, fs, wide(T("F2 to write")), { m, y + pad + lines_h, cw - m, y + chat - pad / 2 }, C_DIM, one);
+        if (hint_h) text(c, fs, wide(T("F2 to write")), { m, y + pad + lines_h, cw - m, y + chat - pad / 2 }, C_DIM, how);
         if (writing) {
             int t = y + chat - pad - box_h;
-            const int can = s_in_match >= 0 ? s_in_match : s_readers;
-            text(c, fs, chat_to(), { m, t - U(2), cw - m, t + U(16) }, can ? C_MUTED : C_WARN, one);
+            const int can = to_one ? !one.empty() : s_in_match >= 0 ? s_in_match : s_readers;
+            text(c, fs, chat_to(to_one ? &one : NULL), { m, t - U(2), cw - m, t + U(16) }, !can ? C_WARN : to_one ? C_ONE : C_MUTED, how);
             t += U(18);
             box(c, { m - U(4), t, cw - m + U(4), t + rows_in * say + U(8) }, C_ROW, 5.0f * s_u);
             t += U(4);
@@ -862,7 +877,7 @@ static int paint_over(Canvas& c, const Online* o, int hint)
                 const size_t p = at[first + i], q = first + i + 1 < (int)at.size() ? at[first + i + 1] : b.text.size();
                 text(c, fr, b.text.substr(p, q - p), { x, t + i * say, cw - m + U(4), t + (i + 1) * say }, C_TEXT, DT_SINGLELINE | DT_VCENTER);
             }
-            if (b.text.empty()) text(c, fr, wide(T("Enter sends, Esc closes")), { x + U(4), t, cw - m, t + say }, C_DIM, one);
+            if (b.text.empty()) text(c, fr, wide(T(some ? "Enter sends, Tab: to one player" : "Enter sends, Esc closes")), { x + U(4), t, cw - m, t + say }, C_DIM, how);
             if ((now / 530) & 1) {} else {
                 const int cx = x + text_w(c, fr, b.text.substr(at[on], b.caret - at[on])), cy = t + (on - first) * say;
                 box(c, { cx, cy + U(2), cx + U(1.5f), cy + say - U(2) }, C_GOLD, 0);
@@ -878,7 +893,7 @@ static int paint_over(Canvas& c, const Online* o, int hint)
 /* chat.txt into s_lines. What was there before the game came to its multiplayer is no news. 1: something changed. */
 static int chat_read(void)
 {
-    static char b[1 << 17];
+    static char b[1 << 18];
     static int last = -1;
     if (!gowa_online_chat_new()) return 0;
     const size_t n = gowa_online_chat(b, sizeof b);
@@ -888,7 +903,9 @@ static int chat_read(void)
     const ULONGLONG t = GetTickCount64();
     int most = 0;
     for (const ChatLine& l : f.lines) {
-        Line k = { l, wide(l.name.c_str()), wide(chat_words(l.text.c_str())), last >= 0 && l.n > last ? t : 0 };
+        char name[120];
+        snprintf(name, sizeof name, l.priv ? T(l.mine ? "To %s alone" : "%s, to you alone") : "%s", l.name.c_str());
+        Line k = { l, wide(name), wide(chat_words(l.text.c_str())), last >= 0 && l.n > last ? t : 0 };
         for (const Line& o : s_lines)
             if (o.is.n == l.n) k.at = o.at;
         if (l.n > most) most = l.n;
@@ -896,6 +913,9 @@ static int chat_read(void)
     }
     last = most;
     s_lines.swap(now);
+    EnterCriticalSection(&s_lock);
+    s_people = f.who;
+    LeaveCriticalSection(&s_lock);
     s_readers = f.readers;
     s_in_match = f.match;
     InterlockedExchange(&s_to_match, f.match >= 0);
@@ -945,7 +965,7 @@ static DWORD WINAPI painter(LPVOID)
             EnterCriticalSection(&s_lock);
             out.swap(s_say);
             LeaveCriticalSection(&s_lock);
-            for (const Say& s : out) wrote |= gowa_online_chat_send(s.text.c_str(), s.match);
+            for (const Say& s : out) wrote |= gowa_online_chat_send(s.text.c_str(), s.match, s.who.c_str());
         }
         if (s_open) {
             if (why == WAIT_OBJECT_0 || now_vh != vh || shown != MENU || (news && s_tab == M_CHAT)) paint(c);
@@ -955,7 +975,7 @@ static DWORD WINAPI painter(LPVOID)
             const ULONGLONG t = GetTickCount64();
             int up = 0;
             if (here)
-                for (const Line& l : s_lines) up += l.is.match == (s_in_match >= 0) && shown_until(l) > t;
+                for (const Line& l : s_lines) up += belongs(l) && shown_until(l) > t;
             const int beat = s_typing ? (int)((t / 530) & 1) : 0;
             if (now.searching || (here && (up || s_typing))) {
                 const int first = !lines && up;

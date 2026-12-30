@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "ps3recomp" / "tools"))
 import mp_chat  # noqa: E402
+import mp_crypt  # noqa: E402
 import mp_p2p  # noqa: E402
 
 
@@ -44,7 +45,7 @@ class Signatures(unittest.TestCase):
             self.assertTrue(mp_chat.verify(k.public, data, sig))
             self.assertFalse(mp_chat.verify(k.public, data + b"x", sig))
             self.assertFalse(mp_chat.verify(k.public, data, sig[:63] + bytes([sig[63] ^ 1])))
-            more = int.from_bytes(sig[32:], "little") + mp_chat.L          # the same number told another way
+            more = int.from_bytes(sig[32:], "little") + mp_crypt.L          # the same number told another way
             self.assertFalse(mp_chat.verify(k.public, data, sig[:32] + more.to_bytes(32, "little")))
 
     def test_a_key_that_signs_anything_is_none(self):
@@ -52,6 +53,34 @@ class Signatures(unittest.TestCase):
         self.assertFalse(mp_chat.verify(one, b"anything", one + bytes(32)))
         self.assertFalse(mp_chat.verify(b"\xff" * 32, b"anything", one + bytes(32)))
         self.assertFalse(mp_chat.verify(b"", b"", b""))
+
+
+class Closed(unittest.TestCase):
+    def test_the_standards_examples(self):
+        """RFC 7748, 5.2 and 6.1; RFC 8439, 2.8.2."""
+        h = bytes.fromhex
+        self.assertEqual(mp_crypt.x25519(h("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4"),
+                                         h("e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c")).hex(),
+                         "c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552")
+        a = mp_crypt.Box(h("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"))
+        b = mp_crypt.Box(h("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb"))
+        self.assertEqual(a.public.hex(), "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a")
+        self.assertEqual(b.public.hex(), "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f")
+        both = "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742"
+        self.assertEqual(mp_crypt.x25519(a.secret, b.public).hex(), both)
+        self.assertEqual(mp_crypt.x25519(b.secret, a.public).hex(), both)
+        self.assertIsNone(mp_crypt.x25519(a.secret, bytes(32)))             # the same with everybody
+        key, nonce, beside = bytes(range(0x80, 0xA0)), h("070000004041424344454647"), h("50515253c0c1c2c3c4c5c6c7")
+        text = (b"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen "
+                b"would be it.")
+        data = mp_crypt.close(key, nonce, text, beside)
+        self.assertEqual(data[:16].hex(), "d31a8d34648e60db7b86afbc53ef7ec2")
+        self.assertEqual(data[-16:].hex(), "1ae10b594f09e26a7e902ecbd0600691")
+        self.assertEqual(mp_crypt.open_it(key, nonce, data, beside), text)
+        for bad in ((key, nonce, data[:5] + bytes([data[5] ^ 1]) + data[6:], beside), (key, nonce, data[:-1], beside),
+                    (key, nonce, data, beside + b"x"), (key, bytes(12), data, beside), (bytes(32), nonce, data, beside),
+                    (key, nonce, b"", beside)):
+            self.assertIsNone(mp_crypt.open_it(*bad))
 
 
 class Texts(unittest.TestCase):
@@ -108,12 +137,12 @@ class Chat(unittest.TestCase):
         self.assertTrue(self.wait(lambda: all(
             sum(p.spoke for p in n.call(lambda n=n: list(n.node.peers.values()))) == len(nodes) - 1 for n in nodes)))
 
-    def say(self, name, text, match=False, n=[0]):
+    def say(self, name, text, match=False, to=None, n=[0]):
         out = Path(self.dirs[name].name, "chat-out")
         out.mkdir(exist_ok=True)
         n[0] += 1
         (out / "new").write_bytes(text.encode("utf-8"))
-        os.replace(out / "new", out / ("%016d%s.txt" % (n[0], ".match" if match else "")))
+        os.replace(out / "new", out / ("%016d%s.txt" % (n[0], ".match" if match else ".to-" + to if to else "")))
 
     def rows(self, name):
         try:
@@ -121,6 +150,22 @@ class Chat(unittest.TestCase):
         except OSError:
             return []
         return [r.split("\t")[1:] for r in text.split("\n") if r.startswith("msg")]
+
+    def private(self, name):
+        """(who, marks, reached, name, text) of the private ones."""
+        try:
+            text = Path(self.dirs[name].name, "chat.txt").read_text("utf-8")
+        except OSError:
+            return []
+        return [tuple(r.split("\t")[3:]) for r in text.split("\n") if r.startswith("pm")]
+
+    def others(self, name):
+        """The players it can write to: name -> (key, other, code)."""
+        try:
+            text = Path(self.dirs[name].name, "chat.txt").read_text("utf-8")
+        except OSError:
+            return {}
+        return {r.split("\t")[4]: tuple(r.split("\t")[1:4]) for r in text.split("\n") if r.startswith("who")}
 
     def texts(self, name):
         return [r[6] for r in self.rows(name)]
@@ -332,6 +377,88 @@ class Chat(unittest.TestCase):
         time.sleep(1.0)
         self.assertNotIn("still here?", self.texts("PlayerB"))
         self.assertEqual(self.rows("PlayerA")[-1][4], "0")
+
+    def test_private_is_for_one(self):
+        m = self.node("community", chat=False, community=True)
+        kw = dict(direct=False, nodes=[("127.0.0.1", m.ports[3])])
+        a, b, c = self.node("PlayerA", **kw), self.node("PlayerB", **kw), self.node("PlayerC", **kw)
+        self.assertTrue(self.wait(lambda: all(len(self.others(n)) == 2 for n in ("PlayerA", "PlayerB", "PlayerC")), 30))
+        self.assertIsNotNone(a.node.peers[b.node.id].via)
+        key, other, code = self.others("PlayerA")["PlayerB"]
+        self.assertEqual((key, other), (b.node.chat.key.public.hex()[:32], ""))
+        self.assertRegex(code, r"^\d{5} \d{5} \d{5}$")
+        self.assertEqual(code, self.others("PlayerB")["PlayerA"][2])        # the two read the same
+        self.assertNotEqual(code, self.others("PlayerC")["PlayerA"][2])
+
+        between, real = [], m.node.received                  # what the node between gets to see
+        m.node.received = lambda d, addr: (between.append(d), real(d, addr))[1]
+        words = "Treffen um acht " + "你" * 184       # as long as one can be
+        self.say("PlayerA", words, to=key)
+        self.assertTrue(self.wait(lambda: self.private("PlayerB")))
+        self.assertEqual(self.private("PlayerB"), [(a.node.chat.key.public.hex()[:32], "", "0", "PlayerA", words)])
+        self.assertTrue(self.wait(lambda: self.private("PlayerA") == [(key, "out", "1", "PlayerB", words)]))
+        self.say("PlayerB", "ok", to=a.node.chat.key.public.hex()[:32])
+        self.assertTrue(self.wait(lambda: self.private("PlayerA")[-1][1:] == ("", "0", "PlayerB", "ok")))
+        self.assertEqual((self.private("PlayerC"), self.rows("PlayerC"), self.rows("PlayerB")), ([], [], []))
+        self.assertFalse([t for t in self.lines if "Treffen" in t])
+        self.assertTrue([d for d in between if b"chatpm" in d])
+        self.assertLess(max(map(len, between)), 1200)
+        self.assertFalse([d for d in between if b"Treffen" in d or mp_p2p.b64(words.encode())[:20].encode() in d])
+
+    def test_private_cannot_be_passed_off(self):
+        a, b, c = self.node("PlayerA"), self.node("PlayerB"), self.node("PlayerC")
+        self.link(a, b, c)
+        self.assertTrue(self.wait(lambda: all(len(self.others(n)) == 2 for n in ("PlayerA", "PlayerB", "PlayerC"))))
+        got, real = [], b.node.handle
+        b.node.handle = lambda m, *w, **k: (got.append(m), real(m, *w, **k))[1]
+        self.say("PlayerA", "mine", to=self.others("PlayerA")["PlayerB"][0])
+        self.assertTrue(self.wait(lambda: self.private("PlayerB")))
+        pm = next({k: v for k, v in m.items() if k != "id"} for m in got if m["t"] == "chatpm")
+        c.call(lambda: c.node.send_to(c.node.peers[b.node.id], **pm))                       # another node says it
+        a.call(lambda: a.node.send_to(a.node.peers[b.node.id], **dict(pm, s=pm["s"] + 1)))  # under another number
+        a.call(lambda: a.node.send_to(a.node.peers[b.node.id], **pm))                       # and once more
+        a.call(lambda: a.node.send_to(a.node.peers[c.node.id], **pm))                       # to somebody else
+        self.assertTrue(self.wait(lambda: sum("does not open" in t for t in self.lines) == 3))
+        self.assertEqual((len(self.private("PlayerB")), self.private("PlayerC")), (1, []))
+
+        keys = a.call(lambda: (a.node.chat.box_said, a.node.chat.who.copy()))[0]            # another node says our keys
+        b.call(lambda: (b.node.chat.who.pop(c.node.id), b.node.chat.met(b.node.peers[c.node.id], dict(keys))))
+        self.assertTrue([t for t in self.lines if "a key whose signature is not good" in t])
+        self.assertNotIn(c.node.id, b.node.chat.who)
+
+    def test_private_to_one_who_is_gone_or_takes_none(self):
+        a, b, c = self.node("PlayerA"), self.node("PlayerB"), self.node("PlayerC", chat_private=False)
+        self.link(a, b, c)
+        self.assertTrue(self.wait(lambda: list(self.others("PlayerA")) == ["PlayerB"]))
+        time.sleep(0.5)
+        self.assertEqual((list(self.others("PlayerA")), self.others("PlayerC")), (["PlayerB"], {}))
+        key, kc = self.others("PlayerA")["PlayerB"][0], c.node.chat.key.public.hex()[:32]
+        self.say("PlayerA", "hello", to=key)
+        self.assertTrue(self.wait(lambda: self.private("PlayerB")))
+        b.end()
+        a.call(lambda: a.node.peers.pop(b.node.id, None))
+        self.assertTrue(self.wait(lambda: not self.others("PlayerA")))
+        for k in (key, kc):
+            self.say("PlayerA", "for nobody else", to=k)
+        self.assertTrue(self.wait(lambda: len(self.private("PlayerA")) == 3))
+        self.assertEqual([r[2:4] for r in self.private("PlayerA")], [("1", "PlayerB"), ("0", "PlayerB"), ("0", "?")])
+        time.sleep(0.5)
+        self.assertEqual((self.texts("PlayerC"), self.private("PlayerC")), ([], []))    # never to the others instead
+
+    def test_private_and_blocked(self):
+        a, b = self.two()
+        self.assertTrue(self.wait(lambda: self.others("PlayerA") and self.others("PlayerB")))
+        ka, kb = a.node.chat.key.public.hex()[:32], b.node.chat.key.public.hex()[:32]
+        Path(self.dirs["PlayerB"].name, "chat-blocked.txt").write_text(ka + "\tPlayerA\n", encoding="utf-8")
+        self.assertTrue(self.wait(lambda: not self.others("PlayerB")))
+        self.say("PlayerA", "hey", to=kb)
+        self.assertTrue(self.wait(lambda: self.private("PlayerA") and self.private("PlayerA")[0][2] == "1"))   # not told
+        self.assertEqual(self.private("PlayerB"), [])
+
+    def test_a_flood_leaves_the_private_ones(self):
+        rows = [{"kind": "pm", "n": 0}] + [{"kind": "msg", "n": i} for i in range(1, 300)]
+        left = mp_chat.Chat.newest(rows)
+        self.assertEqual((left[0]["n"], len(left), left[-1]["n"]), (0, 101, 299))
 
     def test_one_without_chat_is_not_sent_any(self):
         a, b = self.node("PlayerA"), self.node("PlayerB", chat=False)

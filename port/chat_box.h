@@ -16,13 +16,17 @@ struct ChatLine {
     int n = 0, got = 0;                 /* its number; how many have it, when it is ours */
     bool mine = false, other = false;   /* other: the name was another player's before */
     bool match = false;                 /* said in our match */
-    std::string name, text;
+    bool priv = false;                  /* for one player: key and name are the other one's, whoever wrote it */
+    std::string key, name, text;
 };
+
+struct ChatPlayer { std::string key, name; };      /* can be written to privately now */
 
 struct ChatFile {
     bool on = false;
     int readers = 0, match = -1;        /* how many can read; how many of our match, -1: we are in none */
     std::vector<ChatLine> lines;
+    std::vector<ChatPlayer> who;        /* those we wrote with last come first */
 };
 
 static inline ChatFile chat_file(const std::string& s)
@@ -44,10 +48,14 @@ static inline ChatFile chat_file(const std::string& s)
             out.on = true;
             out.readers = atoi(f[1].c_str());
             out.match = f[2].empty() ? -1 : atoi(f[2].c_str());
-        } else if (f[0] == "msg" && k == 8) {
+        } else if (f[0] == "who" && k == 5) {
+            out.who.push_back({ f[1], f[4] });
+        } else if ((f[0] == "msg" || f[0] == "pm") && k == 8) {
             ChatLine l;
             l.n = atoi(f[1].c_str());
-            l.mine = f[3] == "me";
+            l.priv = f[0] == "pm";
+            l.key = f[3];
+            l.mine = l.priv ? f[4].find("out") != std::string::npos : f[3] == "me";
             l.other = f[4].find("other") != std::string::npos;
             l.match = f[4].find("match") != std::string::npos;
             l.got = atoi(f[5].c_str());
@@ -56,7 +64,23 @@ static inline ChatFile chat_file(const std::string& s)
             out.lines.push_back(l);
         }
     }
+    for (const ChatLine& l : out.lines)
+        for (size_t i = 0; l.priv && i < out.who.size(); i++)
+            if (out.who[i].key == l.key) {
+                const ChatPlayer p = out.who[i];
+                out.who.erase(out.who.begin() + (long)i);
+                out.who.insert(out.who.begin(), p);
+                break;
+            }
     return out;
+}
+
+/* Whom a message goes to after to, "" being everyone (or our match): each player in turn, then everyone again. */
+static inline std::string chat_next(const std::vector<ChatPlayer>& who, const std::string& to)
+{
+    for (size_t i = 0; i < who.size(); i++)
+        if (who[i].key == to) return i + 1 < who.size() ? who[i + 1].key : std::string();
+    return who.empty() || !to.empty() ? std::string() : who[0].key;
 }
 
 /* The box: one line of at most MOST units (mp_chat.py TEXT_MAX), and where the next letter goes. */

@@ -537,6 +537,9 @@ Play.
   anybody and not encrypted: the owner of a community node can read what goes through it. A click on a name blocks that
   player, on this PC. What was written before you came is not shown
   ([note](notes/2026-12-30-chat.md)).
+- **Private messages** (`online.chat_private`, on): the chat has a button for each player online; what is written there
+  only the two can read, not the owner of a community node either. Both see the same code, to compare on a call for
+  example, when nobody is between them. In the game **Tab** in the F2 box chooses the player.
 - **Chat in the game** (`online.chat_game`, on): in multiplayer the last messages show small at the left edge for some
   seconds, and **F2** writes one. On a controller, the menu over the game has a **Chat** tab with quick messages, which
   each player reads in their own language. During a match only its players get what is written there.

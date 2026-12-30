@@ -179,7 +179,7 @@ struct Args {
     int mode = 0;
     std::string name, server, nodes, elf, game, title, sig;
     bool relay = false, upnp = true, relay_others = true, lan = true, dht = true, community = false;
-    bool chat = true;
+    bool chat = true, chat_private = true;
     std::wstring port, game_mode, players, dir;
 };
 
@@ -315,6 +315,7 @@ Args args_now(void)
     a.lan = ps3_settings_bool("online", "lan", NULL, 1) != 0;
     a.dht = ps3_settings_bool("online", "dht", NULL, 1) != 0;
     a.chat = ps3_settings_bool("online", "chat", NULL, 1) != 0;
+    a.chat_private = ps3_settings_bool("online", "chat_private", NULL, 1) != 0;
     a.community = a.mode == 3 && ps3_settings_bool("online", "community", NULL, 0) != 0;
     if (a.community && title_ok(setting("community_name"))) a.title = setting("community_name");
     a.port = number("port", 1024, 65535);
@@ -322,9 +323,9 @@ Args args_now(void)
     a.players = number("players", 1, 16);
     a.dir = settings_dir() + L"\\online";
     char sig[1200];
-    snprintf(sig, sizeof sig, "%d|%s|%s|%s|%s|%s|%d%d%d%d%d%d%d|%ls|%ls|%ls|%s", a.mode, a.name.c_str(), a.server.c_str(),
+    snprintf(sig, sizeof sig, "%d|%s|%s|%s|%s|%s|%d%d%d%d%d%d%d%d|%ls|%ls|%ls|%s", a.mode, a.name.c_str(), a.server.c_str(),
              a.nodes.c_str(), a.elf.c_str(), a.game.c_str(), a.relay, a.upnp, a.relay_others, a.lan, a.dht, a.community, a.chat,
-             a.port.c_str(), a.game_mode.c_str(), a.players.c_str(), a.title.c_str());
+             a.chat_private, a.port.c_str(), a.game_mode.c_str(), a.players.c_str(), a.title.c_str());
     a.sig = sig;
     return a;
 }
@@ -406,6 +407,7 @@ int start_with(const Args& a, char* why, size_t n)
         if (!a.lan) cmd += L" --no-lan";
         if (!a.dht) cmd += L" --no-dht";
         if (!a.chat) cmd += L" --no-chat";
+        else if (!a.chat_private) cmd += L" --no-private";
         if (a.community) {
             cmd += L" --community";
             if (!a.title.empty()) cmd += L" --community-name=\"" + wide(a.title.c_str()) + L"\"";
@@ -634,7 +636,8 @@ extern "C" int gowa_online_pick_set(const char* s)
 
 /* The chat with the other players on Auto (scripts/mp_chat.py, whose files these are): its chat.txt, "" while no node
  * runs or online.chat is off: "on\t<how many can read>\t<of our match>", then "msg\t<n>\t<time>\t<key, or me>\t<marks>\t<reached>\t
- * <name>\t<text>" for each message, the oldest first. */
+ * <name>\t<text>" for each message, the oldest first; "pm\t..." the same for a private one, whose key and name are the
+ * other player's; "who\t<key>\t<marks>\t<code>\t<name>" for each player who can be written to privately. */
 extern "C" size_t gowa_online_chat(char* out, size_t n)
 {
     if (!out || !n) return 0;
@@ -674,16 +677,24 @@ extern "C" int gowa_online_chat_new(void)
     return 1;
 }
 
-/* A message for all of them, or for the players of our match, UTF-8: the node takes it within a quarter of a second. */
-extern "C" int gowa_online_chat_send(const char* text, int match)
+/* A message for all of them, for the players of our match, or for the one player whose key who is ("" or NULL: none),
+ * UTF-8: the node takes it within a quarter of a second. */
+extern "C" int gowa_online_chat_send(const char* text, int match, const char* who)
 {
     static LONG count;
     if (!text || !*text) return 0;
+    std::wstring to;
+    if (who && *who) {
+        if (strlen(who) != 32 || strspn(who, "0123456789abcdef") != 32) return 0;      /* never to everyone instead */
+        to = L".to-" + wide(who);
+    } else if (match) {
+        to = L".match";
+    }
     const std::wstring dir = settings_dir() + L"\\online\\chat-out";
     CreateDirectoryW(dir.c_str(), NULL);
-    wchar_t name[60];
-    swprintf(name, 60, L"\\%016llx-%08lx%ls.txt", (unsigned long long)GetTickCount64(), (unsigned long)InterlockedIncrement(&count),
-             match ? L".match" : L"");
+    wchar_t name[100];
+    swprintf(name, 100, L"\\%016llx-%08lx%ls.txt", (unsigned long long)GetTickCount64(), (unsigned long)InterlockedIncrement(&count),
+             to.c_str());
     return write_whole(dir + name, text);
 }
 
