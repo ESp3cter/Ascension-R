@@ -16,7 +16,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANG = os.path.join(ROOT, "port", "lang")
-SOURCES = ("port/launcher.cpp", "port/game_find.cpp", "port/game_menu.cpp")
+SOURCES = ("port/launcher.cpp", "port/game_find.cpp", "port/game_menu.cpp",
+           "port/chat_words.h")
 CODES = ("id", "zh-s", "zh-t", "ru", "es", "pt-br", "de")
 
 # Calls whose string arguments are never shown: keys, logs, files, comparisons.

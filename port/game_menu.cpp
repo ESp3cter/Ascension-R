@@ -9,13 +9,15 @@
  * In play the world stands still meanwhile (photo_camera.cpp, gowa_photo_step), but not with other players. The pad
  * comes through cellPad's filter, on the title's thread, and the keys from the window's, so the keyboard works while
  * a level loads too, when the title does not read the pad. The panel is drawn here with GDI, on a thread of its own,
- * and handed to the renderer as a picture; so is who is online, while the game looks for a match. Names, values and
- * descriptions are the launcher's (gowa_option).
+ * and handed to the renderer as a picture; so is who is online, while the game looks for a match, and the chat. Names,
+ * values and descriptions are the launcher's (gowa_option).
  */
 #include "../ps3recomp/libs/input/cellPad.h"
 #include "../ps3recomp/libs/video/rsx_d3d12_backend.h"
 #include "ps3emu/ps3_settings.h"
 #include "camera.h"
+#include "chat_box.h"
+#include "chat_words.h"
 #include "game_menu.h"
 #include "menu_buttons.h"
 #include "i18n.h"
@@ -27,19 +29,23 @@
 #include <vector>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <imm.h>
 
 extern "C" const wchar_t* rsx_ui_font_w(void);   /* rsx_dxc.h */
 
 extern "C" int gowa_title_patch_on(const char* id);
 extern "C" int gowa_online_mode(void);                       /* multiplayer.cpp: 3, Auto */
 extern "C" void gowa_online_players(char* out, size_t n);
+extern "C" int gowa_online_chat_new(void);                   /* chat.txt was written since the last call */
+extern "C" size_t gowa_online_chat(char* out, size_t n);
+extern "C" int gowa_online_chat_send(const char* text, int match);
 
 enum { B_UP = 0x10, B_RIGHT = 0x20, B_DOWN = 0x40, B_LEFT = 0x80, B_L1 = 0x0400, B_R1 = 0x0800,
        B_CIRCLE = 0x2000, B_CROSS = 0x4000 };
 enum { A_NONE, A_UP, A_DOWN, A_LEFT, A_RIGHT, A_NEXT, A_BACK, A_TAB_LEFT, A_TAB_RIGHT, A_TOGGLE };
-enum { M_CHEATS, M_GRAPHICS, M_DISPLAY, M_CONTROLS, M_N };
+enum { M_CHEATS, M_GRAPHICS, M_DISPLAY, M_CONTROLS, M_CHAT, M_N };
 
-static const char* const k_tabs[M_N] = { "Cheats", "Graphics", "Display", "Controls" };
+static const char* const k_tabs[M_N] = { "Cheats", "Graphics", "Display", "Controls", "Chat" };
 
 struct Item {
     int tab;
@@ -60,23 +66,41 @@ static const Item k_items[] = {
     { M_DISPLAY, "display", "show_fps" },       { M_DISPLAY, "display", "frame_cap", 3 },
     { M_DISPLAY, "display", "vsync" },          { M_DISPLAY, "display", "shader_hint" },
     { M_DISPLAY, "trophies", "notices" },       { M_DISPLAY, "system", "mute_background" },
+    { M_DISPLAY, "online", "chat_game" },
     { M_CONTROLS, "input", "vibration" },       { M_CONTROLS, "input", "deadzone" },
 };
 enum { N_ITEMS = sizeof k_items / sizeof k_items[0] };
 
-static int s_enabled, s_buttons;
+static int s_enabled, s_buttons, s_chat;    /* s_chat: on Auto, with online.chat on */
 static HANDLE s_wake;                /* the panel is to be drawn again */
-static CRITICAL_SECTION s_lock;      /* over the next four */
+static CRITICAL_SECTION s_lock;      /* over what follows, to s_say */
 static int s_tab, s_row[M_N];
+static int s_tab_before;             /* the tab before the multiplayer brought up the chat's */
 static ULONGLONG s_dirty;            /* a change not yet in the file: since when */
+static ChatBox s_box;                /* what is being written */
+struct Say { std::string text; int match; };
+static std::vector<Say> s_say;       /* to go to the node, by the painter: its file is not the game's threads' to wait for */
+static volatile LONG s_mp;           /* our game is in its multiplayer: the menu there, a search, a match */
+static volatile LONG s_typing;       /* the box is up */
+static volatile LONG s_typing_at;    /* since when (GetTickCount) */
+static volatile LONG s_typing_menu;  /* the menu opened it: the key for that may still be down */
+static volatile LONG s_to_match;     /* what is written goes to our match alone, as the box says */
 static volatile LONG s_open;
 static volatile LONG s_key_at;       /* when the window last had a key of the menu's (GetTickCount) */
 
 extern "C" int gowa_menu_open(void) { return s_open; }
 
+/* As the game says it (online.cpp). The node hears of the game only once that looks for a match. */
+static volatile LONG s_lobby;
+extern "C" void gowa_menu_multiplayer(int on) { InterlockedExchange(&s_lobby, on); }
+
+/* The chat is here: in the multiplayer, with online.chat_game on. */
+static int chat_here(void) { return s_mp && ps3_settings_bool("online", "chat_game", NULL, 1); }
+
 /* This session can change it as it runs. */
 static int available(const Item& it)
 {
+    if (!strcmp(it.section, "online")) return s_chat;
     if (!strcmp(it.section, "display") && !strcmp(it.key, "frame_cap"))
         return !gowa_title_patch_on("unlock_fps") && !rsx_d3d12_backend_generating();
     if (!strcmp(it.key, "fov") || !strcmp(it.key, "photo_camera") || !strcmp(it.key, "camera_shake")) return 1;
@@ -88,6 +112,7 @@ static int locked(const Item& it) { return it.tab == M_CHEATS && gowa_cheats_loc
 
 static int rows(int tab, int out[N_ITEMS])
 {
+    if (tab == M_CHAT) return 1 + N_CHAT_WORDS;     /* a message of one's own, and the quick ones */
     int n = 0;
     for (int i = 0; i < N_ITEMS; i++)
         if (k_items[i].tab == tab && available(k_items[i])) out[n++] = i;
@@ -119,7 +144,7 @@ static void apply(const Item& it)
     else if (!strcmp(it.key, "photo_camera")) gowa_photo_changed();
     else if (!strcmp(it.key, "camera_shake")) gowa_shake_changed();
     else if (!strcmp(it.key, "frame_cap")) gowa_frame_cap_changed();
-    else if (strcmp(it.section, "trophies")) rsx_d3d12_backend_settings_changed();
+    else if (strcmp(it.section, "trophies") && strcmp(it.section, "online")) rsx_d3d12_backend_settings_changed();
 }
 
 static void change(const Item& it, int by, int round)
@@ -137,9 +162,25 @@ static void change(const Item& it, int by, int round)
     s_dirty = GetTickCount64();
 }
 
+static void typing(int on, int from_menu)
+{
+    InterlockedExchange(&s_typing_at, (LONG)GetTickCount());
+    InterlockedExchange(&s_typing_menu, from_menu);
+    InterlockedExchange(&s_typing, on);
+}
+
+/* A row of the chat's tab: write, or say that. Back to the game either way. */
+static void chat_row(int row)
+{
+    if (!row) typing(1, 1);
+    else s_say.push_back({ k_chat_words[row - 1], (int)s_to_match });
+    InterlockedExchange(&s_open, 0);
+}
+
 static void act(int a)
 {
     EnterCriticalSection(&s_lock);
+    if (s_tab == M_CHAT && !chat_here()) s_tab = s_tab_before;
     if (a == A_TOGGLE || (a == A_BACK && s_open)) {
         if (s_open || !gowa_photo_on()) InterlockedExchange(&s_open, !s_open);
     } else if (s_open) {
@@ -150,12 +191,16 @@ static void act(int a)
         switch (a) {
         case A_UP: row = row ? row - 1 : n ? n - 1 : 0; break;
         case A_DOWN: row = row + 1 < n ? row + 1 : 0; break;
-        case A_LEFT: if (n) change(k_items[r[row]], -1, 0); break;
-        case A_RIGHT: if (n) change(k_items[r[row]], 1, 0); break;
-        case A_NEXT: if (n) change(k_items[r[row]], 1, 1); break;
+        case A_LEFT: if (n && s_tab != M_CHAT) change(k_items[r[row]], -1, 0); break;
+        case A_RIGHT: if (n && s_tab != M_CHAT) change(k_items[r[row]], 1, 0); break;
+        case A_NEXT:
+            if (s_tab == M_CHAT) chat_row(row);
+            else if (n) change(k_items[r[row]], 1, 1);
+            break;
         case A_TAB_LEFT: s_tab = (s_tab + M_N - 1) % M_N; break;
         case A_TAB_RIGHT: s_tab = (s_tab + 1) % M_N; break;
         }
+        if (s_tab == M_CHAT && !chat_here()) s_tab = a == A_TAB_LEFT ? M_CHAT - 1 : 0;
     }
     LeaveCriticalSection(&s_lock);
     SetEvent(s_wake);
@@ -212,15 +257,109 @@ static int menu_pad(const u16* button)
     return 1;
 }
 
+/* While a message is written the keys are letters, not the pad's buttons; and those still down after it are not the
+ * game's either (Enter is START). */
+static int chat_pad(const u16* button)
+{
+    static int rest;
+    static ULONGLONG until;
+    const ULONGLONG now = GetTickCount64();
+    if (s_typing) {
+        rest = 1;
+        until = now + 150;
+        return 1;
+    }
+    if (!rest) return 0;
+    if (now < until || (button[CELL_PAD_BTN_OFFSET_DIGITAL1] & 0xFFu) || (button[CELL_PAD_BTN_OFFSET_DIGITAL2] & 0xFFu)) return 1;
+    rest = 0;
+    return 0;
+}
+
 static int pad_filter(const u16* button)
 {
+    if (chat_pad(button)) return 1;
     if (!gowa_photo_on() && menu_pad(button)) return 1;
     return gowa_photo_pad(button);
 }
 
-/* A key pressed in the window, on its thread. Not 0: it was the menu's. */
+/* The input method's own window (Chinese, Japanese, Korean) to where the box is. On the window's thread. */
+static void chat_ime(void)
+{
+    const HWND w = GetFocus();
+    RECT r;
+    HIMC c = w && GetClientRect(w, &r) ? ImmGetContext(w) : NULL;
+    if (!c) return;
+    COMPOSITIONFORM f;
+    memset(&f, 0, sizeof f);
+    f.dwStyle = CFS_POINT;
+    f.ptCurrentPos.x = r.bottom / 16;
+    f.ptCurrentPos.y = r.bottom * 59 / 100;
+    ImmSetCompositionWindow(c, &f);
+    ImmReleaseContext(w, c);
+}
+
+/* A key while a message is written, or the one that begins it. Not 0: it was the chat's. */
+static int chat_key(int vk)
+{
+    if (!s_typing) {
+        if (vk != VK_F2 || s_open || gowa_photo_on() || !chat_here()) return 0;
+        typing(1, 0);
+        SetEvent(s_wake);
+        return 1;
+    }
+    int took = 1;
+    EnterCriticalSection(&s_lock);
+    switch (vk) {
+    case VK_F9: case VK_F11: case VK_F12: took = 0; break;
+    case VK_F1: typing(0, 0); took = 0; break;          /* the menu instead; what was written stays */
+    case VK_ESCAPE: s_box.clear(); typing(0, 0); break;
+    case VK_RETURN: {
+        if (s_box.text.empty() && s_typing_menu && GetTickCount() - (DWORD)s_typing_at < 700) break;    /* still down */
+        char b[4 * ChatBox::MOST];
+        const int n = WideCharToMultiByte(CP_UTF8, 0, s_box.text.c_str(), (int)s_box.text.size(), b, sizeof b, NULL, NULL);
+        if (n > 0) s_say.push_back({ std::string(b, (size_t)n), (int)s_to_match });
+        s_box.clear();
+        typing(0, 0);
+        break;
+    }
+    case VK_LEFT: s_box.left(); break;
+    case VK_RIGHT: s_box.right(); break;
+    case VK_HOME: s_box.home(); break;
+    case VK_END: s_box.end(); break;
+    case VK_DELETE: s_box.erase(); break;
+    case VK_PROCESSKEY: chat_ime(); break;
+    }
+    LeaveCriticalSection(&s_lock);
+    SetEvent(s_wake);
+    return took;
+}
+
+/* A letter typed in the window, on its thread. */
+static void chat_char(unsigned c)
+{
+    if (!s_typing || (s_typing_menu && GetTickCount() - (DWORD)s_typing_at < 300)) return;
+    EnterCriticalSection(&s_lock);
+    if (c == 8) s_box.back();
+    else if (c == 0x7F) s_box.back_word();              /* Ctrl+Backspace */
+    else if (c == 0x16) {                               /* Ctrl+V */
+        if (OpenClipboard(NULL)) {
+            HANDLE h = GetClipboardData(CF_UNICODETEXT);
+            if (const wchar_t* s = h ? (const wchar_t*)GlobalLock(h) : NULL) {
+                s_box.paste(std::wstring(s, wcsnlen(s, ChatBox::MOST)).c_str());
+                GlobalUnlock(h);
+            }
+            CloseClipboard();
+        }
+    } else s_box.put((wchar_t)c);
+    LeaveCriticalSection(&s_lock);
+    SetEvent(s_wake);
+}
+
+/* A key pressed in the window, on its thread. Not 0: it was the menu's, or the chat's. */
 static int menu_key(int vk)
 {
+    if (s_chat && chat_key(vk)) return 1;
+    if (!s_enabled) return 0;
     int a = A_NONE;
     if (vk == VK_F1) a = A_TOGGLE;
     else if (s_open)
@@ -244,7 +383,7 @@ static int menu_key(int vk)
  * The panel
  * -----------------------------------------------------------------------*/
 enum : uint32_t { C_BG = 0x120A1C, C_ROW = 0x2C1C42, C_LINE = 0x3B2556, C_TEXT = 0xF4EAD6, C_MUTED = 0xBBA9C8,
-                  C_DIM = 0x7C6A8C, C_GOLD = 0xFFCC6A };
+                  C_DIM = 0x7C6A8C, C_GOLD = 0xFFCC6A, C_CYAN = 0x7FDCEB, C_WARN = 0xFFA766 };
 
 struct Canvas {
     HDC dc = NULL;
@@ -347,15 +486,20 @@ static int scale(void)
     return (int)vh;
 }
 
-/* To the renderer, with round corners; what is above top is left clear. solid: how much of the ground hides the picture,
- * what is written on it always does. */
-static void hand_over(Canvas& c, int top, float solid)
+/* To the renderer: the n boxes at at, with round corners, and what is outside of them left clear. solid: how much of the
+ * ground hides the picture, what is written on it always does. */
+static void hand_over(Canvas& c, const RECT* at, int n, float solid)
 {
     GdiFlush();
     const int w = c.w, ow = c.w / FINE, oh = c.h / FINE;
-    const RECT all = { 0, top / FINE, ow, oh };
     for (int y = 0; y < oh; y++)
         for (int q = 0; q < ow; q++) {
+            float in = 0.0f;
+            for (int i = 0; i < n; i++) {
+                const RECT r = { at[i].left / FINE, at[i].top / FINE, at[i].right / FINE, at[i].bottom / FINE };
+                if (y >= r.top && y < r.bottom && q < r.right) in = fmaxf(in, cover(q, y, r, 12.0f * s_u / FINE));
+            }
+            if (in <= 0.0f) { c.out[(size_t)y * ow + q] = 0; continue; }
             uint32_t sum[3] = { 0, 0, 0 };
             for (int k = 0; k < FINE * FINE; k++) {
                 const uint32_t p = c.px[(size_t)(y * FINE + k / FINE) * w + q * FINE + k % FINE];
@@ -366,11 +510,97 @@ static void hand_over(Canvas& c, int top, float solid)
                 const float d = ((float)sum[s] / (FINE * FINE) - (float)((C_BG >> (16 - 8 * s)) & 255)) / 150.0f;
                 if (d > ink) ink = d < 1.0f ? d : 1.0f;
             }
-            const float a = cover(q, y, all, 12.0f * s_u / FINE) * (solid + (0.94f - solid) * ink), k = a / (FINE * FINE);
+            const float a = in * (solid + (0.94f - solid) * ink), k = a / (FINE * FINE);
             c.out[(size_t)y * ow + q] = (uint32_t)(a * 255.0f + 0.5f) << 24 | (uint32_t)((float)sum[2] * k) << 16 |
                                         (uint32_t)((float)sum[1] * k) << 8 | (uint32_t)((float)sum[0] * k);
         }
     rsx_d3d12_backend_panel(c.out.data(), (u32)ow, (u32)oh);
+}
+
+/* The chat as the painter last read it. */
+struct Line {
+    ChatLine is;
+    std::wstring name, text;    /* as shown */
+    ULONGLONG at;               /* when it came in; 0: before we looked */
+};
+static std::vector<Line> s_lines;
+static int s_readers, s_in_match = -1;
+
+static size_t text_fit(Canvas& c, const wchar_t* p, size_t n, int w)
+{
+    int k = 0;
+    SIZE z;
+    return w > 0 && GetTextExtentExPointW(c.dc, p, (int)n, w, &k, NULL, &z) ? (size_t)k : 0;
+}
+
+/* Who gets what is written now. */
+static std::wstring chat_to(void)
+{
+    wchar_t b[160];
+    if (s_in_match >= 0) swprintf(b, 160, wide(T("Only for your match: %d can read it")).c_str(), s_in_match);
+    else swprintf(b, 160, wide(T("For everyone online: %d can read it")).c_str(), s_readers);
+    return b;
+}
+
+/* A message: "name: " and the text in rows, the first beside the name. */
+struct Rows {
+    const Line* l;
+    std::vector<std::wstring> row;
+    int beside;
+};
+static Rows chat_lay(Canvas& c, HFONT fb, HFONT fr, const Line& l, int width, size_t most)
+{
+    Rows r = { &l, {}, text_w(c, fb, l.name + L": ") };
+    SelectObject(c.dc, fr);
+    const std::vector<size_t> at = chat_rows(l.text, r.beside, width, [&](const wchar_t* p, size_t n, int w) { return text_fit(c, p, n, w); });
+    for (size_t i = 0; i < at.size() && i < most; i++)
+        r.row.push_back(l.text.substr(at[i], (i + 1 < at.size() && i + 1 < most ? at[i + 1] : l.text.size()) - at[i]));
+    return r;
+}
+
+/* The newest of the lines that belong here into rows rows, the oldest at the top; y is where the last one ends. Those
+ * whose time is over (until) are left out. The height taken, 0 when there is none; widest: how far to the right. */
+static int chat_lines(Canvas& c, HFONT fb, HFONT fr, int x, int right, int y, int pitch, int most, ULONGLONG (*until)(const Line&),
+                      ULONGLONG now, int draw, int* widest = NULL)
+{
+    int used = 0;
+    for (size_t i = s_lines.size(); i-- > 0 && used < most;) {
+        const Line& l = s_lines[i];
+        if (l.is.match != (s_in_match >= 0) || (until && until(l) <= now)) continue;
+        const Rows r = chat_lay(c, fb, fr, l, right - x, used ? 99 : (size_t)most);
+        const int n = (int)r.row.size();
+        if (used + n > most) break;
+        used += n;
+        for (int k = 0; widest && k < n; k++) {
+            const int e = x + (k ? 0 : r.beside) + text_w(c, fr, r.row[k]);
+            if (e > *widest) *widest = e;
+        }
+        if (!draw) continue;
+        const uint32_t tone = l.is.mine && !l.is.got ? C_MUTED : C_TEXT;
+        for (int k = 0; k < n; k++) {
+            const int t = y - (used - k) * pitch, x0 = k ? x : x + r.beside;
+            if (!k) text(c, fb, l.name + L":", { x, t, right, t + pitch }, l.is.mine ? C_GOLD : l.is.other ? C_WARN : C_CYAN, DT_SINGLELINE | DT_VCENTER);
+            text(c, fr, r.row[k], { x0, t, right, t + pitch }, tone, DT_SINGLELINE | DT_VCENTER | (k + 1 == n ? DT_END_ELLIPSIS : 0));
+        }
+    }
+    return used * pitch;
+}
+
+/* The menu's tab: what can be said at a press, and under it what was said last. */
+static void paint_chat_tab(Canvas& c, HFONT fr, HFONT fb, HFONT fs, int m, int w)
+{
+    for (int i = 0; i <= N_CHAT_WORDS; i++) {
+        const int y0 = U(94 + 28.0f * (float)i), y1 = y0 + U(26), chosen = i == s_row[M_CHAT];
+        if (chosen) box(c, { m - U(10), y0, w - m + U(10), y1 }, C_ROW, 6.0f * s_u);
+        text(c, i ? fr : fb, wide(T(i ? k_chat_words[i - 1] : "Write a message")), { m, y0, w - m, y1 }, chosen ? C_GOLD : C_TEXT,
+             DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        if (!i) text(c, fb, L"F2", { m, y0, w - m, y1 }, C_DIM, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+    }
+    box(c, { m, U(356), w - m, U(357) }, C_LINE, 0);
+    text(c, fs, chat_to(), { m, U(362), w - m, U(384) }, (s_in_match >= 0 ? s_in_match : s_readers) ? C_MUTED : C_WARN,
+         DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    if (!chat_lines(c, fb, fr, m, w - m, U(572), U(20), 9, NULL, 0, 1))
+        text(c, fs, wide(T("Nothing was written yet. Say hello!")), { m, U(388), w - m, U(410) }, C_DIM, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 }
 
 static void paint(Canvas& c)
@@ -389,8 +619,9 @@ static void paint(Canvas& c)
     text(c, ft, L"Ascension-R", { m, U(14), w - m, U(44) }, C_GOLD, one);
     text(c, fs, L"L1  R1    PgUp  PgDn", { m, U(14), w - m, U(44) }, C_DIM, one | DT_RIGHT);
 
+    if (s_tab == M_CHAT && !chat_here()) s_tab = s_tab_before;
     int x = m;
-    for (int t = 0; t < M_N; t++) {
+    for (int t = 0; t < (chat_here() ? M_N : M_CHAT); t++) {
         const std::wstring s = wide(T(k_tabs[t]));
         const int tw = text_w(c, fb, s);
         text(c, fb, s, { x, U(50), x + tw + 4, U(76) }, t == s_tab ? C_TEXT : C_DIM, DT_SINGLELINE | DT_VCENTER);
@@ -400,8 +631,9 @@ static void paint(Canvas& c)
     box(c, { m, U(84), w - m, U(85) }, C_LINE, 0);
 
     int r[N_ITEMS];
-    const int n = rows(s_tab, r);
-    if (s_row[s_tab] >= n) s_row[s_tab] = n ? n - 1 : 0;
+    const int n = s_tab == M_CHAT ? 0 : rows(s_tab, r);
+    if (s_tab == M_CHAT) paint_chat_tab(c, fr, fb, fs, m, w);
+    else if (s_row[s_tab] >= n) s_row[s_tab] = n ? n - 1 : 0;
     const Item* on = NULL;
     const float pitch = n > 10 ? 362.0f / (float)n : 36.0f;   /* down to the line above the option's text */
     for (int i = 0; i < n; i++) {
@@ -429,7 +661,7 @@ static void paint(Canvas& c)
         text(c, fr, wide(T(o.label)), { m, y0, right - vw - arrow, y1 }, off ? C_DIM : C_TEXT, one);
     }
 
-    box(c, { m, U(460), w - m, U(461) }, C_LINE, 0);
+    if (s_tab != M_CHAT) box(c, { m, U(460), w - m, U(461) }, C_LINE, 0);
     gowa_option_info o;
     if (on && gowa_option(on->section, on->key, &o)) {
         const char* d = locked(*on) ? T("Cheats are off since the game went online for multiplayer. They come back at the next start.")
@@ -441,7 +673,8 @@ static void paint(Canvas& c)
                                                  : T("Changes are kept. F1, Esc or L3 + Select goes back to the game.")), { m, U(580), w - m, U(604) }, C_DIM, one);
     LeaveCriticalSection(&s_lock);
 
-    hand_over(c, 0, 0.94f);
+    const RECT all = { 0, 0, c.w, c.h };
+    hand_over(c, &all, 1, 0.94f);
     SelectObject(c.dc, was);
     DeleteObject(ft); DeleteObject(fr); DeleteObject(fb); DeleteObject(fs);
 }
@@ -459,6 +692,7 @@ struct Search {
 };
 
 struct Online {
+    int mp;                                         /* our game is in its multiplayer */
     int searching, known, online, looking, other;   /* known: the node's first look is over, or it found somebody */
     int ours, n;                                    /* our search has reached the node; the other players' in who */
     Search who[4];
@@ -494,6 +728,7 @@ static Online online_of(const char* p)
         if (f[0] == "me") {
             o.known = f[1] != "?";
             o.searching = f[2] == "searching";
+            o.mp = o.searching || f[2] == "lobby" || f[2] == "playing";
         } else if (f[0] == "search") {
             Search s = { f[1] == "quick", atoi(f[2].c_str()), atoi(f[3].c_str()), atoi(f[4].c_str()), {} };
             snprintf(s.name, sizeof s.name, "%s", f[5].c_str());
@@ -510,12 +745,8 @@ static Online online_of(const char* p)
     return o;
 }
 
-/* At the left edge, under the middle, clear of the game's own menu there and of its line of buttons. */
-static void paint_online(Canvas& c, const Online& o)
+static int note_lines(const Online& o, std::wstring line[9])
 {
-    const int vh = scale();
-    if (!vh) return;
-    std::wstring line[9];
     int n = 0;
     wchar_t b[160];
     const auto add = [&](const char* format, int count) {
@@ -534,58 +765,214 @@ static void paint_online(Canvas& c, const Online& o)
     for (int i = 0; i < o.n && i < 4; i++) row_of(o.who[i].name, o.who[i]);
     if (o.n > 4) add(T("and %d more"), o.n - 4);
     if (o.known && o.other && !o.online) add(T("With other multiplayer data: %d"), o.other);
-    HFONT fb = font(15, FW_SEMIBOLD), fr = font(13.5f, FW_NORMAL);
-    if (!canvas(c, U(100) & ~(FINE - 1), U(100) & ~(FINE - 1))) { DeleteObject(fb); DeleteObject(fr); return; }   /* a dc to measure with */
-    HGDIOBJ was = SelectObject(c.dc, fr);
-    int w = 0;
+    return n;
+}
+
+/* ---------------------------------------------------------------------------
+ * Over the game, at the left edge: the chat's last lines and the box to write in, and under them who is online. The
+ * lobby has its menu above and its hint below that place, a match its weapons at the top.
+ * -----------------------------------------------------------------------*/
+static ULONGLONG shown_until(const Line& l)
+{
+    if (!l.at) return 0;
+    const ULONGLONG ms = 9000 + 40 * (ULONGLONG)l.text.size();
+    return l.at + (ms > 16000 ? 16000 : ms);
+}
+
+/* The picture's middle is the window's (rsx_d3d12_backend_panel), so it goes as far up as down. 0: there is nothing. */
+static int paint_over(Canvas& c, const Online* o, int hint)
+{
+    const int vh = scale();
+    if (!vh) return 0;
+    const ULONGLONG now = GetTickCount64();
+    HFONT fb = font(15, FW_SEMIBOLD), fr = font(13.5f, FW_NORMAL), fn = font(13.5f, FW_SEMIBOLD), fs = font(11.5f, FW_NORMAL);
+    const auto done = [&](int r) { DeleteObject(fb); DeleteObject(fr); DeleteObject(fn); DeleteObject(fs); return r; };
+    if (!c.dc && !canvas(c, U(100) & ~(FINE - 1), U(100) & ~(FINE - 1))) return done(0);     /* a dc to measure with */
+    const HGDIOBJ was = SelectObject(c.dc, fr);
+    const int m = U(14), row = U(21), say = U(19), pad = U(8), full = vh * FINE;
+
+    std::wstring line[9];
+    const int n = o ? note_lines(*o, line) : 0;
+    int nw = 0;
     for (int i = 0; i < n; i++) {
         const int k = text_w(c, i ? fr : fb, line[i]);
-        if (k > w) w = k;
+        if (k > nw) nw = k;
     }
+    const int note = n ? 2 * U(9) + n * row : 0, note_y = full * 2 / 3 - note / 2;     /* from the window's top */
+
+    EnterCriticalSection(&s_lock);
+    const int writing = s_typing;
+    const ChatBox b = s_box;
+    LeaveCriticalSection(&s_lock);
+    int cw = U(300);
+    const int wide_in = cw - 2 * m;
+    std::vector<size_t> at;
+    int first = 0, rows_in = 0, on = 0, box_h = 0;
+    if (writing) {
+        SelectObject(c.dc, fr);
+        at = chat_rows(b.text, 0, wide_in - U(12), [&](const wchar_t* p, size_t k, int w) { return text_fit(c, p, k, w); });
+        while (on + 1 < (int)at.size() && at[on + 1] <= b.caret) on++;
+        first = on > 2 ? on - 2 : 0;
+        rows_in = (int)at.size() - first < 3 ? (int)at.size() - first : 3;
+        box_h = U(18) + rows_in * say + U(8);
+    }
+    int widest = 0;
+    const int lines_h = chat_lines(c, fn, fr, m, cw - m, 0, say, writing ? 4 : 6, writing ? NULL : shown_until, now, 0, &widest);
+    if (!writing && widest + U(3) + m < cw) cw = widest + U(3) + m;      /* as wide as what it holds */
+    const int hint_h = lines_h && !writing && hint ? U(16) : 0;
+    const int chat = lines_h || writing ? 2 * pad + lines_h + box_h + (lines_h && writing ? U(4) : 0) + hint_h : 0;
+    int end = full * 59 / 100;
+    if (note && note_y - U(8) < end) end = note_y - U(8);
+    if (!note && !chat) { SelectObject(c.dc, was); return done(0); }
+
+    /* As far from the middle as the farther edge. */
+    int far_off = 0;
+    const auto reach = [&](int y) { const int d = abs(y - full / 2); if (d > far_off) far_off = d; };
+    if (note) reach(note_y), reach(note_y + note);
+    if (chat) reach(end - chat), reach(end);
     SelectObject(c.dc, was);
-    const int m = U(14), row = U(21), note = 2 * U(9) + n * row;
-    /* The panel's middle is the picture's: a clear part over the note brings that down to two thirds of it. */
-    const int top = (vh * FINE / 3) & ~(FINE - 1);
-    if (canvas(c, (w + 2 * m + FINE) & ~(FINE - 1), (top + note) & ~(FINE - 1))) {
-        for (int i = 0; i < c.w * c.h; i++) c.px[i] = C_BG;
-        was = SelectObject(c.dc, fr);
+    const int h = (2 * far_off + 2 * FINE) & ~(2 * FINE - 1), w = note && nw + 2 * m > (chat ? cw : 0) ? nw + 2 * m : cw;
+    if (!canvas(c, (w + FINE) & ~(FINE - 1), h)) return done(0);
+    for (int i = 0; i < c.w * c.h; i++) c.px[i] = C_BG;
+    const HGDIOBJ old = SelectObject(c.dc, fr);
+    const int up = full / 2 - h / 2;      /* the picture's top */
+    RECT part[2];
+    int parts = 0;
+    const UINT one = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
+    if (note) {
+        const int y = note_y - up;
         for (int i = 0; i < n; i++)
-            text(c, i ? fr : fb, line[i], { m, top + U(9) + i * row, c.w - m / 2, top + U(9) + (i + 1) * row },
+            text(c, i ? fr : fb, line[i], { m, y + U(9) + i * row, nw + 2 * m - m / 2, y + U(9) + (i + 1) * row },
                  i ? C_TEXT : C_GOLD, DT_SINGLELINE | DT_VCENTER);
-        hand_over(c, top, 0.5f);
-        SelectObject(c.dc, was);
+        part[parts++] = { 0, y, nw + 2 * m, y + note };
     }
-    DeleteObject(fb);
-    DeleteObject(fr);
+    if (chat) {
+        const int y = end - chat - up;
+        chat_lines(c, fn, fr, m, cw - m, y + pad + lines_h, say, writing ? 4 : 6, writing ? NULL : shown_until, now, 1);
+        if (hint_h) text(c, fs, wide(T("F2 to write")), { m, y + pad + lines_h, cw - m, y + chat - pad / 2 }, C_DIM, one);
+        if (writing) {
+            int t = y + chat - pad - box_h;
+            const int can = s_in_match >= 0 ? s_in_match : s_readers;
+            text(c, fs, chat_to(), { m, t - U(2), cw - m, t + U(16) }, can ? C_MUTED : C_WARN, one);
+            t += U(18);
+            box(c, { m - U(4), t, cw - m + U(4), t + rows_in * say + U(8) }, C_ROW, 5.0f * s_u);
+            t += U(4);
+            const int x = m + U(4);
+            for (int i = 0; i < rows_in; i++) {
+                const size_t p = at[first + i], q = first + i + 1 < (int)at.size() ? at[first + i + 1] : b.text.size();
+                text(c, fr, b.text.substr(p, q - p), { x, t + i * say, cw - m + U(4), t + (i + 1) * say }, C_TEXT, DT_SINGLELINE | DT_VCENTER);
+            }
+            if (b.text.empty()) text(c, fr, wide(T("Enter sends, Esc closes")), { x + U(4), t, cw - m, t + say }, C_DIM, one);
+            if ((now / 530) & 1) {} else {
+                const int cx = x + text_w(c, fr, b.text.substr(at[on], b.caret - at[on])), cy = t + (on - first) * say;
+                box(c, { cx, cy + U(2), cx + U(1.5f), cy + say - U(2) }, C_GOLD, 0);
+            }
+        }
+        part[parts++] = { 0, y, cw, y + chat };
+    }
+    hand_over(c, part, parts, 0.5f);
+    SelectObject(c.dc, old);
+    return done(chat ? 2 : 1);
+}
+
+/* chat.txt into s_lines. What was there before the game came to its multiplayer is no news. 1: something changed. */
+static int chat_read(void)
+{
+    static char b[1 << 17];
+    static int last = -1;
+    if (!gowa_online_chat_new()) return 0;
+    const size_t n = gowa_online_chat(b, sizeof b);
+    const ChatFile f = chat_file(std::string(b, n));
+    if (!f.on) return 0;
+    std::vector<Line> now;
+    const ULONGLONG t = GetTickCount64();
+    int most = 0;
+    for (const ChatLine& l : f.lines) {
+        Line k = { l, wide(l.name.c_str()), wide(chat_words(l.text.c_str())), last >= 0 && l.n > last ? t : 0 };
+        for (const Line& o : s_lines)
+            if (o.is.n == l.n) k.at = o.at;
+        if (l.n > most) most = l.n;
+        now.push_back(k);
+    }
+    last = most;
+    s_lines.swap(now);
+    s_readers = f.readers;
+    s_in_match = f.match;
+    InterlockedExchange(&s_to_match, f.match >= 0);
+    return 1;
+}
+
+/* Our game came to its multiplayer, or left it: the menu opens on the chat there, for the cheats of its first tab are
+ * off with other players. */
+static void multiplayer(int on)
+{
+    EnterCriticalSection(&s_lock);
+    if (InterlockedExchange(&s_mp, on) != on && !s_open) {
+        if (on && s_tab != M_CHAT) {
+            s_tab_before = s_tab;
+            if (chat_here()) s_tab = M_CHAT;
+        } else if (!on && s_tab == M_CHAT) {
+            s_tab = s_tab_before;
+        }
+    }
+    if (s_typing && !chat_here()) typing(0, 0);
+    LeaveCriticalSection(&s_lock);
 }
 
 static DWORD WINAPI painter(LPVOID)
 {
-    enum { NOTHING, MENU, ONLINE };
+    enum { NOTHING, MENU, OVER };
     Canvas c;
     int shown = NOTHING;
     u32 vh = 0;
     Online was = {};
     const int online = gowa_online_mode() == 3;
+    int lines = 0, blink = 0, hints = 0, hint = 0, wrote = 0;     /* lines: how many were up */
     for (;;) {
-        const DWORD why = WaitForSingleObject(s_wake, s_open || s_dirty ? 300 : online ? 1000 : INFINITE);
+        const DWORD why = WaitForSingleObject(s_wake, s_open || s_dirty || s_typing ? 250 : s_mp ? 250 : online ? 1000 : INFINITE);
         const u32 now_vh = rsx_d3d12_backend_view_height();
         Online now = {};
-        if (online && !s_open) {
+        int news = 0;
+        if (online) {
             char t[8192];
             gowa_online_players(t, sizeof t);
             now = online_of(t);
         }
+        if (s_chat) {
+            multiplayer(now.mp || s_lobby);
+            news = chat_read();
+            std::vector<Say> out;
+            EnterCriticalSection(&s_lock);
+            out.swap(s_say);
+            LeaveCriticalSection(&s_lock);
+            for (const Say& s : out) wrote |= gowa_online_chat_send(s.text.c_str(), s.match);
+        }
         if (s_open) {
-            if (why == WAIT_OBJECT_0 || now_vh != vh || shown != MENU) paint(c);
+            if (why == WAIT_OBJECT_0 || now_vh != vh || shown != MENU || (news && s_tab == M_CHAT)) paint(c);
             shown = MENU;
-        } else if (now.searching) {
-            if (shown != ONLINE || now_vh != vh || memcmp(&now, &was, sizeof now)) paint_online(c, now);
-            shown = ONLINE;
+        } else {
+            const int here = s_chat && chat_here();
+            const ULONGLONG t = GetTickCount64();
+            int up = 0;
+            if (here)
+                for (const Line& l : s_lines) up += l.is.match == (s_in_match >= 0) && shown_until(l) > t;
+            const int beat = s_typing ? (int)((t / 530) & 1) : 0;
+            if (now.searching || (here && (up || s_typing))) {
+                const int first = !lines && up;
+                if (shown != OVER || now_vh != vh || memcmp(&now, &was, sizeof now) || up != lines || beat != blink ||
+                    (here && (news || s_typing)) || why == WAIT_OBJECT_0) {
+                    if (first) hint = hints++ < 3;
+                    if (!paint_over(c, now.searching ? &now : NULL, !wrote && hint) && shown != NOTHING)
+                        rsx_d3d12_backend_panel(NULL, 0, 0);
+                }
+                shown = OVER;
+            } else if (shown != NOTHING) {
+                rsx_d3d12_backend_panel(NULL, 0, 0);
+                shown = NOTHING;
+            }
             was = now;
-        } else if (shown != NOTHING) {
-            rsx_d3d12_backend_panel(NULL, 0, 0);
-            shown = NOTHING;
+            lines = up;
+            blink = beat;
         }
         vh = now_vh;
         EnterCriticalSection(&s_lock);
@@ -604,16 +991,18 @@ extern "C" void gowa_menu_start(void)
     s_enabled = ps3_settings_bool("system", "game_menu", "GOWA_GAME_MENU", 1);
     const char* by = ps3_settings_str("system", "menu_buttons", "GOWA_MENU_BUTTONS", "l3");
     s_buttons = ps3_settings_ieq(by, "l3_select") ? MENU_BY_L3_SELECT : ps3_settings_ieq(by, "off") ? MENU_BY_NONE : MENU_BY_L3;
+    s_chat = gowa_online_mode() == 3 && ps3_settings_bool("online", "chat", NULL, 1);
     ps3_pad_set_filter(pad_filter);
     if (!s_enabled && gowa_online_mode() != 3) return;
     i18n_set(ps3_settings_str("launcher", "language", "GOWA_LAUNCHER_LANG", "auto"));
     InitializeCriticalSection(&s_lock);
     s_wake = CreateEventW(NULL, FALSE, FALSE, NULL);
     HANDLE h = s_wake ? CreateThread(NULL, 0, painter, NULL, 0, NULL) : NULL;
-    if (!h) { s_enabled = 0; return; }
+    if (!h) { s_enabled = s_chat = 0; return; }
     CloseHandle(h);
-    if (!s_enabled) return;       /* the thread is for who is online alone */
-    rsx_d3d12_backend_key_hook(menu_key);
+    if (s_chat) rsx_d3d12_backend_char_hook(chat_char);
+    if (s_enabled || s_chat) rsx_d3d12_backend_key_hook(menu_key);
+    if (!s_enabled) return;       /* the rest is for who is online, and the chat */
     fprintf(stderr, "[gowa] menu over the game: F1%s\n", s_buttons == MENU_BY_L3 ? ", or L3 held" :
             s_buttons == MENU_BY_L3_SELECT ? ", or L3 + Select" : "");
 }

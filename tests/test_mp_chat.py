@@ -108,12 +108,12 @@ class Chat(unittest.TestCase):
         self.assertTrue(self.wait(lambda: all(
             sum(p.spoke for p in n.call(lambda n=n: list(n.node.peers.values()))) == len(nodes) - 1 for n in nodes)))
 
-    def say(self, name, text, n=[0]):
+    def say(self, name, text, match=False, n=[0]):
         out = Path(self.dirs[name].name, "chat-out")
         out.mkdir(exist_ok=True)
         n[0] += 1
         (out / "new").write_bytes(text.encode("utf-8"))
-        os.replace(out / "new", out / ("%016d.txt" % n[0]))
+        os.replace(out / "new", out / ("%016d%s.txt" % (n[0], ".match" if match else "")))
 
     def rows(self, name):
         try:
@@ -142,7 +142,7 @@ class Chat(unittest.TestCase):
         self.assertTrue(self.wait(lambda: self.rows("PlayerA")[0][4] == "2"))       # both have it
         self.assertEqual(self.rows("PlayerA")[0][2], "me")
         self.assertEqual(a.node.chat.out, [])
-        self.assertIn("on\t2\n", Path(self.dirs["PlayerA"].name, "chat.txt").read_text("utf-8"))
+        self.assertIn("on\t2\t\n", Path(self.dirs["PlayerA"].name, "chat.txt").read_text("utf-8"))
         self.say("PlayerB", "yes")
         self.assertTrue(self.wait(lambda: self.texts("PlayerA")[-1:] == ["yes"]))
         self.assertFalse([t for t in self.lines if "Jugamos" in t or "yes" in t])   # nothing of it in a log
@@ -287,6 +287,51 @@ class Chat(unittest.TestCase):
         self.assertTrue(self.wait(lambda: self.texts("PlayerB") == ["one", "two"]))
         self.assertEqual([(r[0], r[6]) for r in self.rows("PlayerA")], [("1", "one"), ("2", "two")])
         self.assertEqual([r[3] for r in self.rows("PlayerB")], ["", ""])
+
+    def head(self, name):
+        try:
+            return Path(self.dirs[name].name, "chat.txt").read_text("utf-8").split("\n")[0]
+        except OSError:
+            return ""
+
+    def test_in_a_match_only_its_players(self):
+        a, b, c = self.node("PlayerA"), self.node("PlayerB"), self.node("PlayerC")
+        self.link(a, b, c)
+        self.say("PlayerA", "nobody", match=True)       # in none: not for the others by mistake
+        self.assertTrue(self.wait(lambda: self.texts("PlayerA") == ["nobody"]))
+
+        def world(n, on):
+            n.node.world = {"wid": 1, "players": [{"id": x.node.id, "name": x.node.name} for x in (a, b)]} if on else None
+            n.node.playing = on
+        for n in (a, b):
+            n.call(world, n, True)
+        self.assertTrue(self.wait(lambda: self.head("PlayerA") == self.head("PlayerB") == "on\t2\t1"))
+        self.assertTrue(self.wait(lambda: self.head("PlayerC") == "on\t2\t"))
+        self.say("PlayerA", "left side", match=True)
+        self.assertTrue(self.wait(lambda: self.texts("PlayerB") == ["left side"]))
+        self.assertEqual(self.rows("PlayerB")[0][3], "match")
+        self.assertTrue(self.wait(lambda: self.rows("PlayerA")[-1][3:5] == ["match", "1"]))
+        self.say("PlayerA", "for all")
+        self.assertTrue(self.wait(lambda: self.texts("PlayerC") == ["for all"]))
+        self.assertTrue(self.wait(lambda: self.texts("PlayerB") == ["left side", "for all"]))
+        self.assertEqual(self.rows("PlayerB")[1][3], "")
+
+        got, real = [], c.node.handle                    # one who says it to somebody who is not in the match
+        c.node.handle = lambda m, *w, **k: (got.append(m.get("t")), real(m, *w, **k))
+        m, to = a.call(lambda: (a.node.chat.say("not yours", time.monotonic(), True),
+                                (a.node.chat.out[-1][0], list(a.node.chat.out[-1][2])))[1])
+        self.assertEqual(to, [b.node.id])
+        a.call(lambda: a.node.send_to(a.node.peers[c.node.id], **m))
+        self.assertTrue(self.wait(lambda: "chat" in got))
+        a.call(lambda: a.node.send_to(a.node.peers[c.node.id], **{k: v for k, v in m.items() if k != "w"}))
+        time.sleep(0.5)
+        self.assertEqual(self.texts("PlayerC"), ["for all"])    # nor with its mark taken off: that is signed too
+
+        b.call(world, b, False)                          # b has left
+        self.say("PlayerA", "still here?", match=True)
+        time.sleep(1.0)
+        self.assertNotIn("still here?", self.texts("PlayerB"))
+        self.assertEqual(self.rows("PlayerA")[-1][4], "0")
 
     def test_one_without_chat_is_not_sent_any(self):
         a, b = self.node("PlayerA"), self.node("PlayerB", chat=False)

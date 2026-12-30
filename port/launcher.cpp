@@ -42,6 +42,7 @@
 #include "ps3emu/ps3_settings.h"
 #include "game_find.h"
 #include "i18n.h"
+#include "chat_words.h"
 #include "game_menu.h"
 #include <stdarg.h>
 #include "game_prepare.h"
@@ -111,7 +112,7 @@ extern "C" void gowa_online_begin(void* notify, unsigned msg);   /* Auto: the no
 extern "C" int  gowa_online_status(char* why, size_t n);         /* 0 none, 1 running, 2 starting, -1 failed */
 extern "C" void gowa_online_players(char* out, size_t n);       /* the node's players.txt */
 extern "C" size_t gowa_online_chat(char* out, size_t n);        /* and its chat.txt */
-extern "C" int  gowa_online_chat_send(const char* text);
+extern "C" int  gowa_online_chat_send(const char* text, int match);
 extern "C" void gowa_online_chat_blocked(char* out, size_t n);
 extern "C" int  gowa_online_chat_block(const char* key, const char* name, int on);
 extern "C" void gowa_online_pick(char* out, size_t n);          /* the community node chosen, address:port or "" */
@@ -462,6 +463,9 @@ static Opt s_opt[] = {
       "the tutorial as done." },
     { T_ONLINE, "online", "chat", "on", "Chat with other players", 1, SW,
       "Auto: messages between all the players online, at the top of this tab. Off: you get none and send none." },
+    { T_ONLINE, "online", "chat_game", "on", "Chat in the game", 1, SW,
+      "In multiplayer the last messages show at the left edge for some seconds. F2 writes one; on a controller, the Chat "
+      "tab of the menu over the game has quick messages. During a match only its players get what you write there." },
     { T_ONLINE, "online", "relay", "off", "Always relayed", 1, SW,
       "Your game's traffic goes by the host's PC (Host, Join) or the players' nodes (Auto) instead of straight to the "
       "other players: for a network where joining works and playing does not." },
@@ -794,7 +798,8 @@ static int mp_refresh(void)
 /* The chat (scripts/mp_chat.py): what was said lately, read on the window's timer, and the sheet over the window that
  * shows it (chat_draw). */
 struct ChatRow {
-    int n, mine, other, got;     /* other: its name had another key before; got: how many have ours */
+    int n, mine, other, match, got;     /* other: its name had another key before; match: said in our match; got: how many
+                                         * have ours */
     long long at;
     char key[36], name[20];
     std::wstring text;
@@ -831,12 +836,13 @@ static void chat_parse(void)
         r.n = atoi(f[1].c_str());
         r.at = atoll(f[2].c_str());
         r.mine = f[3] == "me";
-        r.other = f[4] == "other";
+        r.other = f[4].find("other") != std::string::npos;
+        r.match = f[4].find("match") != std::string::npos;
         r.got = atoi(f[5].c_str());
         snprintf(r.key, sizeof r.key, "%s", f[3].c_str());
         snprintf(r.name, sizeof r.name, "%s", f[6].c_str());
         wchar_t w[400];
-        if (!MultiByteToWideChar(CP_UTF8, 0, f[7].c_str(), -1, w, 400)) continue;
+        if (!MultiByteToWideChar(CP_UTF8, 0, chat_words(f[7].c_str()), -1, w, 400)) continue;
         r.text = w;
         s_chat.push_back(r);
     }
@@ -4770,10 +4776,11 @@ static void chat_draw(void)
     const float view = box.bottom - box.top - 16.0f, nx = box.left + 62.0f, tx = nx + 146.0f, tw = box.right - 22.0f - tx;
     static const wchar_t* const was_other = L"This name was another player's before.";
     static const wchar_t* const nobody = L"Nobody got this message.";
+    static const wchar_t* const in_match = L"In your match only.";
     const auto extra = [&](size_t i) -> const wchar_t* {
         const ChatRow& r = s_chat[i];
         if (r.other && (!i || strcmp(s_chat[i - 1].key, r.key))) return was_other;
-        return r.mine && !r.got && (long long)time(NULL) - r.at > 12 ? nobody : NULL;
+        return r.mine && !r.got && (long long)time(NULL) - r.at > 12 ? nobody : r.match ? in_match : NULL;
     };
     s_as_is = 1;
     std::vector<float> hs(s_chat.size());
@@ -4813,7 +4820,7 @@ static void chat_draw(void)
         const float th = text_h(r.text.c_str(), s_tf_say, tw);
         text(r.text.c_str(), s_tf_say, R(tx, y + 1, tw, th + 2), C_TEXT);
         s_as_is = 0;
-        if (const wchar_t* e = extra(i)) text(e, s_tf_desc, R(tx, y + hs[i] - 21, tw, 18), r.mine ? C_MUTED : C_WARN_T);
+        if (const wchar_t* e = extra(i)) text(e, s_tf_desc, R(tx, y + hs[i] - 21, tw, 18), e == was_other ? C_WARN_T : C_MUTED);
         if (!r.mine) hit(R(nx, y, 140, 22), id);
     }
     s_d->PopAxisAlignedClip();
@@ -6855,7 +6862,7 @@ static void chat_send(void)
     while (k && w[k - 1] == L' ') w[--k] = 0;
     if (!k) return;
     if (s_mp_status != 1) { toast_bad("Your node is not on: the message was not sent"); return; }
-    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, u, sizeof u, NULL, NULL) || !gowa_online_chat_send(u)) {
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, u, sizeof u, NULL, NULL) || !gowa_online_chat_send(u, 0)) {
         toast_bad("The message could not be sent");
         return;
     }
@@ -7544,8 +7551,8 @@ static void shot_state(int what, int on)
                  "msg\t2\t%lld\tbb\t\t0\tDeimos_77\tSí, yo. ¿Cuántos somos?\nmsg\t3\t%lld\tme\t\t3\tSpartanX\tI am in. "
                  "Three so far, we need one more. If nobody else comes we can start with Trial of the Gods and wait for the fourth "
                  "player there.\nmsg\t4\t%lld\tcc\t\t0\tCallisto\t我也来，等我十分钟\nmsg\t5\t%lld\tdd\tother\t0\tKratosFan\tPlay\n"
-                 "msg\t6\t%lld\tme\t\t0\tSpartanX\tПривет!\n", what == S_CHAT_EMPTY ? 0 : 3, now - 700, now - 640, now - 600,
-                 now - 480, now - 120, now - 60);
+                 "msg\t6\t%lld\tme\t\t0\tSpartanX\tПривет!\nmsg\t7\t%lld\taa\tmatch\t0\tKratosFan\tGood game!\n", what == S_CHAT_EMPTY ? 0 : 3, now - 700, now - 640, now - 600,
+                 now - 480, now - 120, now - 60, now - 30);
         s_chat_text = what == S_CHAT_EMPTY ? "on\t0\n" : t;
         chat_parse();
         s_chat_seen = 2;

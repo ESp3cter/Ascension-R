@@ -8,10 +8,14 @@ A node's id is made up anew at each start and a name is only claimed, so a messa
 their own (chat-key.txt, Ed25519), and what is signed names their node, so that nobody else can send it on as theirs.
 The key is what a player blocks. A name seen with another key than before is marked.
 
+A message is for everyone, or for the players of the match its writer is in; what it is for is signed as well.
+
 Files, in the settings' online folder:
-    chat-out\\<n>.txt    the launcher's: a message to send, UTF-8; taken in the order of their names
-    chat.txt            the node's: "on\\t<how many can read>", then a line a message, the oldest first:
-                        "msg\\t<n>\\t<time>\\t<key, or me>\\t<other: the name had another key>\\t<reached>\\t<name>\\t<text>"
+    chat-out\\<n>.txt    the launcher's and the game's: a message to send, UTF-8; taken in the order of their names.
+                        <n>.match.txt: for our match only
+    chat.txt            the node's: "on\\t<how many can read>\\t<how many of our match, "" out of one>", then a line a
+                        message, the oldest first: "msg\\t<n>\\t<time>\\t<key, or me>\\t<marks>\\t<reached>\\t<name>\\t<text>",
+                        marks: "other", the name had another key; "match", said in our match; both with a comma
     chat-blocked.txt    the launcher's: "<key>\\t<name>" of each player blocked
     chat-names.json     the names seen, each with its key
 """
@@ -147,8 +151,9 @@ def clean(text):
     return s if any(unicodedata.category(c)[0] not in "MCZ" for c in s) else ""
 
 
-def signed(node, name, seq, text):
-    return b"\n".join((b"ascension-r chat 1", node.encode(), name.encode(), b"%d" % seq, text.encode("utf-8")))
+def signed(node, name, seq, text, match=False):
+    return b"\n".join((b"ascension-r chat 1", b"match" if match else b"all", node.encode(), name.encode(), b"%d" % seq,
+                       text.encode("utf-8")))
 
 
 class Chat:
@@ -220,7 +225,7 @@ class Chat:
                 for line in f:
                     t = line.rstrip("\n").split("\t")
                     if t[0] == "msg" and len(t) == 8 and time.time() - KEEP_FOR < int(t[2]) < time.time() + 3600:
-                        rows.append({"n": int(t[1]), "at": int(t[2]), "who": t[3], "other": t[4], "got": int(t[5]),
+                        rows.append({"n": int(t[1]), "at": int(t[2]), "who": t[3], "marks": t[4], "got": int(t[5]),
                                      "name": t[6], "text": t[7]})
         except (OSError, ValueError):
             pass
@@ -252,6 +257,13 @@ class Chat:
     def readers(self):
         return [p for p in self.node.peers.values() if p.chat and p.spoke and p.name != "community"]
 
+    def match(self):
+        """The readers who are in our match, or in the lobby with us before the next one; None when we are in none."""
+        node = self.node
+        if not node.world or not (node.playing or any(node.plays_with(p) for p in node.peers.values())):
+            return None
+        return [p for p in self.readers() if node.plays_with(p)]
+
     def tick(self, now):
         self.read_blocked()
         files = self.waiting()
@@ -267,19 +279,21 @@ class Chat:
                 continue                # still being written: the next time
             self.remove(f)
             if text:
-                self.say(text, now)
+                self.say(text, now, f.endswith(".match.txt"))
         for o in list(self.out):
             if now >= o[3]:
                 self.send(o, now)
         self.show()
 
-    def say(self, text, now):
+    def say(self, text, now, match=False):
         self.seq += 1
         name, k = self.node.name, self.key
         m = {"t": "chat", "k": self.node.b64(k.public), "n": name, "s": self.seq, "x": self.node.b64(text.encode("utf-8")),
-             "g": self.node.b64(k.sign(signed(self.node.id, name, self.seq, text)))}
-        row = self.keep("me", "", name, text)
-        o = [m, row, {p.id: 0 for p in self.readers()}, now]
+             "g": self.node.b64(k.sign(signed(self.node.id, name, self.seq, text, match)))}
+        if match:
+            m["w"] = "match"            # and once we have left it, nobody's
+        row = self.keep("me", "match" if match else "", name, text)
+        o = [m, row, {p.id: 0 for p in ((self.match() or []) if match else self.readers())}, now]
         self.out.append(o)
         self.send(o, now)
 
@@ -312,7 +326,9 @@ class Chat:
 
     def hear(self, p, m):
         """A message from node p. Nothing in it is taken before its signature is good."""
-        seq, name = m["s"], m["n"]
+        seq, name, match = m["s"], m["n"], m.get("w") == "match"
+        if match and not self.node.plays_with(p):
+            return                      # not told that we have it: we may still be on our way into that match
         key, sig, raw = (self.node.unb64(m["k"], 32), self.node.unb64(m["g"], 64), self.node.unb64(m["x"]))
         if not isinstance(seq, int) or isinstance(seq, bool) or not 0 <= seq < 1 << 63 or not isinstance(name, str) or \
                 not NAME.fullmatch(name) or None in (key, sig, raw) or len(raw) > BYTES_MAX:
@@ -325,7 +341,7 @@ class Chat:
                 text = raw.decode("utf-8")
             except ValueError:
                 return
-            if not verify(key, signed(p.id, name, seq, text), sig):
+            if not verify(key, signed(p.id, name, seq, text, match), sig):
                 self.log("chat: node %s: a message whose signature is not good" % p.id[:8])
                 return
             self.seen[at] = True
@@ -333,7 +349,7 @@ class Chat:
                 del self.seen[next(iter(self.seen))]
             who, text = key.hex()[:KEY_LEN], clean(text)
             if text and who not in self.blocked:
-                self.keep(who, self.known(name, who), name, text)
+                self.keep(who, ",".join(filter(None, (self.known(name, who), "match" if match else ""))), name, text)
         self.node.send_to(p, t="chatok", s=seq)     # one who is blocked is not told
 
     def known(self, name, who):
@@ -353,17 +369,18 @@ class Chat:
 
     # -- the list ---------------------------------------------------------------------------------------------------
 
-    def keep(self, who, other, name, text):
+    def keep(self, who, marks, name, text):
         self.number += 1
-        row = {"n": self.number, "at": int(time.time()), "who": who, "other": other, "got": 0, "name": name, "text": text}
+        row = {"n": self.number, "at": int(time.time()), "who": who, "marks": marks, "got": 0, "name": name, "text": text}
         self.rows = (self.rows + [row])[-KEEP:]
         return row
 
     def show(self):
         old = time.time() - KEEP_FOR
         self.rows = [r for r in self.rows if r["at"] > old]
-        text = "on\t%d\n" % len(self.readers()) + "".join(
-            "msg\t%(n)d\t%(at)d\t%(who)s\t%(other)s\t%(got)d\t%(name)s\t%(text)s\n" % r for r in self.rows
+        match = self.match()
+        text = "on\t%d\t%s\n" % (len(self.readers()), "" if match is None else len(match)) + "".join(
+            "msg\t%(n)d\t%(at)d\t%(who)s\t%(marks)s\t%(got)d\t%(name)s\t%(text)s\n" % r for r in self.rows
             if r["who"] not in self.blocked)
         if text != self.written and self.write("chat.txt", text):
             self.written = text

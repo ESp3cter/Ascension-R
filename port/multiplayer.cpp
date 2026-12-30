@@ -633,7 +633,7 @@ extern "C" int gowa_online_pick_set(const char* s)
 }
 
 /* The chat with the other players on Auto (scripts/mp_chat.py, whose files these are): its chat.txt, "" while no node
- * runs or online.chat is off: "on\t<how many can read>", then "msg\t<n>\t<time>\t<key, or me>\t<other>\t<reached>\t
+ * runs or online.chat is off: "on\t<how many can read>\t<of our match>", then "msg\t<n>\t<time>\t<key, or me>\t<marks>\t<reached>\t
  * <name>\t<text>" for each message, the oldest first. */
 extern "C" size_t gowa_online_chat(char* out, size_t n)
 {
@@ -663,15 +663,27 @@ static int write_whole(const std::wstring& path, const std::string& s)
     return 0;
 }
 
-/* A message for all of them, UTF-8: the node takes it within a quarter of a second. */
-extern "C" int gowa_online_chat_send(const char* text)
+/* 1 when chat.txt was written since the last call: the game asks four times a second. */
+extern "C" int gowa_online_chat_new(void)
+{
+    static FILETIME last;
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    if (!GetFileAttributesExW((settings_dir() + L"\\online\\chat.txt").c_str(), GetFileExInfoStandard, &d) ||
+        !memcmp(&d.ftLastWriteTime, &last, sizeof last)) return 0;
+    last = d.ftLastWriteTime;
+    return 1;
+}
+
+/* A message for all of them, or for the players of our match, UTF-8: the node takes it within a quarter of a second. */
+extern "C" int gowa_online_chat_send(const char* text, int match)
 {
     static LONG count;
     if (!text || !*text) return 0;
     const std::wstring dir = settings_dir() + L"\\online\\chat-out";
     CreateDirectoryW(dir.c_str(), NULL);
     wchar_t name[60];
-    swprintf(name, 60, L"\\%016llx-%08lx.txt", (unsigned long long)GetTickCount64(), (unsigned long)InterlockedIncrement(&count));
+    swprintf(name, 60, L"\\%016llx-%08lx%ls.txt", (unsigned long long)GetTickCount64(), (unsigned long)InterlockedIncrement(&count),
+             match ? L".match" : L"");
     return write_whole(dir + name, text);
 }
 

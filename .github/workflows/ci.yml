@@ -81,6 +81,8 @@ jobs:
           python tests/test_mp_nat.py
           python tests/test_mp_community.py
           python tests/test_mp_chat.py
+          python tests/test_chat_box.py
+          python tests/test_menu_buttons.py
           python tests/test_mp_match.py
           python tests/test_mp_upnp.py
 

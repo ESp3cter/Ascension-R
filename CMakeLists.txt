@@ -551,7 +551,7 @@ endif()
 
 # Windows system import libraries. dbghelp symbolizes crash-handler addresses
 # against the PDB, user32 and gdi32 are what the backend's window and its GDI
-# present are made of, and winmm is timeBeginPeriod. None of the four names
+# present are made of, imm32 is where an input method writes, and winmm is timeBeginPeriod. None of the five names
 # anything a POSIX linker can find; the D3D12 backend's own imports come in
 # through the #pragma comment(lib) in libs/video/rsx_d3d12_backend.c.
 if(WIN32)
@@ -559,6 +559,7 @@ if(WIN32)
         dbghelp
         user32
         gdi32
+        imm32
         winmm
     )
     # A linker map, so the PS3_SAMPLE profiler's raw RVAs in runtime code can be

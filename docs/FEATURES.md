@@ -535,8 +535,11 @@ Play.
 - **Chat** (`online.chat`, on): **Open the chat** at the top of the Multiplayer tab, on Auto. A message goes to every player
   online whose version has the chat, and a number beside **Multiplayer** counts the new ones. It is public, not checked by
   anybody and not encrypted: the owner of a community node can read what goes through it. A click on a name blocks that
-  player, on this PC. What was written before you came is not shown, and the game itself has no chat yet
+  player, on this PC. What was written before you came is not shown
   ([note](notes/2026-12-30-chat.md)).
+- **Chat in the game** (`online.chat_game`, on): in multiplayer the last messages show small at the left edge for some
+  seconds, and **F2** writes one. On a controller, the menu over the game has a **Chat** tab with quick messages, which
+  each player reads in their own language. During a match only its players get what is written there.
 - **Marks** (tattoos): Champion, Appearance has the game's own Marks and Mark Tints rows, which its server used to switch
   on. Every god has three marks and the plain skin, all free; the six add-on marks are among the add-on items below
   ([note](notes/2026-12-30-marks.md)).

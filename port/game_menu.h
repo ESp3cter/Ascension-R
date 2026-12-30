@@ -11,6 +11,8 @@ extern "C" {
 void gowa_menu_start(void);
 /* It is up. */
 int gowa_menu_open(void);
+/* The game is in its multiplayer, lobby or match; or back in the main menu. Any thread. */
+void gowa_menu_multiplayer(int on);
 
 /* An option as the launcher has it (launcher.cpp); names is NULL for a switch. */
 typedef struct {

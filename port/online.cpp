@@ -32,6 +32,7 @@
 extern "C" void gowa_cheats_off(const char* why);   /* cheats.cpp */
 extern "C" void gowa_unlock_fps_off(const char* why);   /* main.cpp */
 extern "C" void rsx_d3d12_backend_overlay_low(int on);
+extern "C" void gowa_menu_multiplayer(int on);   /* game_menu.cpp */
 
 static int env_on(const char* name)
 {
@@ -197,13 +198,22 @@ static int game_log_on(void)
 }
 
 /* func_001C2784, the game's log: r3 the level, r4 the format. Three of its lines, by their formats' addresses, say when
- * the multiplayer lobby is there: its list of players is top right, where the frame rate panel is otherwise. */
+ * the multiplayer lobby is there: its list of players is top right, where the frame rate panel is otherwise. The chat is
+ * there from the lobby on until the main menu (game_menu.cpp). */
 extern "C" void gowa_game_log(ppu_context* ctx, uint32_t)
 {
     switch ((uint32_t)ctx->gpr[4]) {
-    case 0x0066D4C8: rsx_d3d12_backend_overlay_low(1); break;   /* "enter lobby: skipLobby = %s, tearDown = %s" */
-    case 0x0066D5B0:                                            /* "exit lobby, reason: %s" */
-    case 0x0066B1C4: rsx_d3d12_backend_overlay_low(0); break;   /* "switch to shell game mode": the main menu */
+    case 0x0066D4C8:            /* "enter lobby: skipLobby = %s, tearDown = %s" */
+        rsx_d3d12_backend_overlay_low(1);
+        gowa_menu_multiplayer(1);
+        break;
+    case 0x0066B1C4:            /* "switch to shell game mode": the main menu */
+        gowa_menu_multiplayer(0);
+        rsx_d3d12_backend_overlay_low(0);
+        break;
+    case 0x0066D5B0:            /* "exit lobby, reason: %s" */
+        rsx_d3d12_backend_overlay_low(0);
+        break;
     }
     if (!game_log_on()) return;
     char fmt[512], line[1024];
