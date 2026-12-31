@@ -405,8 +405,8 @@ class Choice(unittest.TestCase):
         self.assertFalse(n.looking(now + 1))
 
     def test_with_real_sockets(self):
-        """Two players behind routers that map by destination, two community nodes: A chooses the one not in use, both
-        go through it, and through the other once it ends."""
+        """Two players behind routers that map by destination, two community nodes: A chooses the one it does not use,
+        both go through it, and through the other once it ends."""
         async def run():
             lines, nodes, real, until = [], [], [], nat_t.Routers.until
             for title in ("One", "Two"):
@@ -425,10 +425,13 @@ class Choice(unittest.TestCase):
             both = lambda c: (b.id in a.peers and a.id in b.peers and a.peers[b.id].via is a.peers.get(c.id) and
                               b.peers[a.id].via is b.peers.get(c.id) and c.id in a.peers and c.id in b.peers)
             try:
-                ok = await until(self, lambda: (both(one) or both(two)) and
+                # At first each may go through a node of its own: equally near, neither is worth a change.
+                between = lambda x, y: next((c for c in (one, two) if y.id in x.peers and c.id in x.peers and
+                                             x.peers[y.id].via is x.peers[c.id]), None)
+                ok = await until(self, lambda: between(a, b) and between(b, a) and
                                  all(x.id in c.peers for c in (one, two) for x in (a, b)), 25)
                 self.assertTrue(ok, "\n".join(lines))
-                other = two if both(one) else one
+                other = two if between(a, b) is one else one
                 (self.dir / "PlayerA").write_text("127.0.0.1:%d" % other.port, encoding="ascii")
                 self.assertTrue(await until(self, lambda: both(other), 15), "\n".join(lines))
                 other.to_all(t="bye")
