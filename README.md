@@ -66,7 +66,8 @@ problems further in.
   debanding, CAS sharpening, colour vibrance and contrast, camera shake from off to the game's own, and NVIDIA Reflex in
   beta.
 - **Display:** windowed or borderless, ultrawide with its window sizes, HDR10 with its peak brightness and paper white,
-  VSync, a frame rate cap (20 or 30, or past 60: 120, 144 or Unlocked, experimental), and the frame rate on screen. The
+  VSync, a frame rate cap (20 or 30, or past 60: 120, 144 or Unlocked, experimental), parts of the HUD hidden, and the
+  frame rate on screen. The
   game goes straight to its opening movie, without the logos and notices before it.
 - **Menu over the game:** F1 or L3 held opens the cheats and the settings that can change while you play.
 - **Photo camera (experimental):** stops the world and flies around it, with F8 or R3 held. Off at first.
@@ -86,7 +87,8 @@ problems further in.
   reach each other play through a third player's PC or a [community node](docs/COMMUNITY_NODE.md), which anyone whose PC or server the
   internet reaches can run, from the launcher too. While the game looks for a match it shows how
   many players are online and what others look for. The EU, US and Asian discs play together. The cheats are
-  off in multiplayer. The
+  off in multiplayer. A chat in the launcher and in the game reaches the players online, with encrypted private messages
+  between two of them. The
   badge above and the website show about how many players are online on Auto, counted a few times a day; its
   [Multiplayer page](https://rigaz29.github.io/Ascension-R/multiplayer.html) has how to start, the busiest hours and what to
   do when players do not meet.
