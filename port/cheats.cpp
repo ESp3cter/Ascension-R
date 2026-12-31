@@ -120,8 +120,9 @@ static int position_line(char* out, int max)
 
 /* The items won for beating the game each have a byte from 0x8DD3E0 on, set by func_0009EE58 from the ones that are
  * on. This one is Archimedes' Treatise's, "wins all Context Sensitive Attacks": SCR_TimedPress and SCR_RepeatPress
- * read it as they wait for the button, SCR_MashModifier through func_002A1660. The game clears it at a level's start
- * and whenever that item is not on, so gowa_cheats_frame puts it back. */
+ * read it as they wait for the button, SCR_MashModifier through func_002A1660. The game clears it at a level's start,
+ * so gowa_cheats_frame puts it back. Once the Treatise is won, func_0009EE58 also writes it every frame, as off in a
+ * plain New Game: gowa_cheat_unlock keeps it from that one (issue #134). */
 static const uint32_t AUTO_QTE = 0x008DD3F6;
 
 /* Once a vblank, from the main loop. */
@@ -247,6 +248,10 @@ extern "C" void gowa_cheat_jump(ppu_context* ctx, uint32_t addr)
  * it was beaten before. */
 extern "C" void gowa_cheat_unlock(ppu_context* ctx, uint32_t addr)
 {
+    if (s_auto_qte && addr == 0x0009EECCu) {   /* not had, so its byte is left as gowa_cheats_frame sets it */
+        ctx->gpr[5] = (ctx->gpr[5] | (s_unlock_all ? 0x7FFu : 0u)) & ~0x80ull;
+        return;
+    }
     if (!s_unlock_all) return;
     switch (addr) {
     case 0x0022A668u: ctx->gpr[4] |= 0xF; break;      /* the scripts' "treasure": the difficulties beaten */
