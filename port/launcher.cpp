@@ -207,6 +207,8 @@ static const char* const k_fxres[] = { "game", "internal" };
 static const char* const k_fxres_n[] = { "As the game draws them", "The internal resolution" };
 static const char* const k_fxres_s[] = { "Game's", "Internal" };
 /* graphics.fov (ultrawide.cpp): the play camera's view, a factor of the game's. */
+static const char* const k_hud[] = { "on", "no_orbs", "off" };
+static const char* const k_hud_n[] = { "Shown", "Without the red orbs", "Hidden" };
 static const char* const k_shake[] = { "0", "scenery", "25", "50", "75", "100" };
 static const char* const k_shake_n[] = { "Off", "Surroundings only", "25%", "50%", "75%", "100%" };
 static const char* const k_fov[] = { "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4" };
@@ -296,6 +298,14 @@ static Opt s_opt[] = {
       "frames' times, in the top right corner." },
     { T_DISPLAY, "display", "ultrawide", "off", "Ultrawide", 1, SW,
       "Draws the game to the full width of a wider screen. The HUD, menus and movies stay 16:9. Takes effect at the next start." },
+    { T_DISPLAY, "display", "hud_health", "on", "HUD: health, magic, orbs", 0, LIST(k_hud, k_hud_n), NULL,
+      "The bars and the count of red orbs in the top left corner. Hidden, they are never on screen in play: health and "
+      "magic still run out, unless a cheat keeps them full." },
+    { T_DISPLAY, "display", "hud_rage", "on", "HUD: rage meter", 1, SW,
+      "The meter in the bottom right corner, with its flames. Off, rage still fills and works as before: useful with the "
+      "Infinite rage cheat, which keeps it burning." },
+    { T_DISPLAY, "display", "hud_combo", "on", "HUD: hit counter", 1, SW,
+      "The number of hits in a row, on the right, and the words that come with it." },
     { T_DISPLAY, "display", "shader_hint", "on", "Shader build indicator", 1, SW,
       "A spinner in the bottom left corner while the game's new shaders are built, as RPCS3 shows." },
     { T_DISPLAY, "display", "hdr", "off", "HDR", 1, SW,

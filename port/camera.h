@@ -21,6 +21,8 @@ int gowa_hero_position(float at[3]);
 
 /* graphics.camera_shake read (camera_shake.cpp). */
 void gowa_shake_start(void);
+/* display.hud_health, hud_rage and hud_combo read (hud.cpp). */
+void gowa_hud_start(void);
 
 /* The photo camera (photo_camera.cpp): its settings read, never again until the next start, and its field of view over
  * the title's. */

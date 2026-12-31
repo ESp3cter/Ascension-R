@@ -156,7 +156,7 @@ takes **L3 + Select** (`l3_select`, L3 first) or none (`off`, only F1) instead. 
 |---|---|
 | Cheats | all of them but Unlock all |
 | Graphics | field of view, photo camera, camera shake, scaling (bilinear, sharp bilinear, FSR 1), FSR sharpening, CAS, SMAA, anisotropic filtering, vibrance, contrast, debanding |
-| Display | frame rate display, frame rate cap (off, 20, 30), VSync, shader build indicator, trophy notices, mute in the background |
+| Display | frame rate display, frame rate cap (off, 20, 30), the parts of the HUD, VSync, shader build indicator, trophy notices, mute in the background |
 | Controls | vibration, stick dead zone |
 
 The D-pad, the left stick or the arrow keys choose and change, Cross or Enter takes the next value, L1 and R1 or Page Up
@@ -241,6 +241,20 @@ the camera in play:
 
 The pad's vibration, the slow drift of the game's hand-held camera and the in-engine cinematics stay as they are. It
 changes at once from the menu over the game. The [note](notes/2026-12-30-camera-shake.md) has how it works.
+
+## Parts of the HUD
+
+Three settings on the launcher's Display tab leave parts of the game's HUD out:
+
+| | |
+|---|---|
+| **HUD: health, magic, orbs** (`display.hud_health`) | `on`; `no_orbs`, without the count of red orbs; `off`, none of what is in the top left corner, the weapon and its magic too |
+| **HUD: rage meter** (`display.hud_rage`) | `on`; `off`, with its flames and the buttons it shows |
+| **HUD: hit counter** (`display.hud_combo`) | `on`; `off`, with its words |
+
+Only the picture changes: health and magic run out as before, and rage fills and can be used. The hints, notes, subtitles
+and button prompts stay. A change from the menu over the game shows at once. The HUD of the multiplayer was not tried. The
+[note](notes/2026-12-31-hud-parts.md) has how it works.
 
 ## Photo camera
 

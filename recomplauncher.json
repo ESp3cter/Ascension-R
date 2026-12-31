@@ -96,6 +96,34 @@
       "defaults": { "display/show_fps": "title" }
     },
     {
+      "id": "hud_health", "label": "HUD: health, magic, orbs", "group": "Display",
+      "help": "The bars and the count of red orbs in the top left corner.",
+      "choices": [
+        { "label": "Shown", "set": { "display/hud_health": "on" } },
+        { "label": "Without the red orbs", "set": { "display/hud_health": "no_orbs" } },
+        { "label": "Hidden", "set": { "display/hud_health": "off" } }
+      ],
+      "defaults": { "display/hud_health": "on" }
+    },
+    {
+      "id": "hud_rage", "label": "HUD: rage meter", "group": "Display",
+      "help": "The meter in the bottom right corner, with its flames. Hidden, rage still fills and works as before.",
+      "choices": [
+        { "label": "Shown", "set": { "display/hud_rage": "on" } },
+        { "label": "Hidden", "set": { "display/hud_rage": "off" } }
+      ],
+      "defaults": { "display/hud_rage": "on" }
+    },
+    {
+      "id": "hud_combo", "label": "HUD: hit counter", "group": "Display",
+      "help": "The number of hits in a row, on the right, and the words that come with it.",
+      "choices": [
+        { "label": "Shown", "set": { "display/hud_combo": "on" } },
+        { "label": "Hidden", "set": { "display/hud_combo": "off" } }
+      ],
+      "defaults": { "display/hud_combo": "on" }
+    },
+    {
       "id": "ultrawide", "label": "Ultrawide", "group": "Display",
       "help": "Draws the game to the full width of a wider screen. The HUD, menus and movies stay 16:9.",
       "choices": [

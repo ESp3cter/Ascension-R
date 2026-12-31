@@ -21,6 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern "C" void gowa_hud_frame(ppu_context* ctx);   /* hud.cpp */
+
 static const uint32_t SHAKE = 0x0083A360;
 static const uint32_t MATRIX = 0x70;
 static const uint32_t KIND_SHAKE = 12;   /* of an effect, at its +4; the rumble is 13 */
@@ -31,8 +33,9 @@ static volatile int s_scenery;           /* full, but none of the fights' */
 static float read_f(uint32_t a) { const uint32_t u = vm_read32(a); float f; memcpy(&f, &u, 4); return f; }
 static void write_f(uint32_t a, float f) { uint32_t u; memcpy(&u, &f, 4); vm_write32(a, u); }
 
-extern "C" void gowa_camera_shake(ppu_context*, uint32_t)
+extern "C" void gowa_camera_shake(ppu_context* ctx, uint32_t)
 {
+    gowa_hud_frame(ctx);
     const float k = s_amount;
     if (k >= 1.0f || !gowa_in_play()) return;
     const uint32_t shake = vm_read32(SHAKE);
