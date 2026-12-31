@@ -233,6 +233,13 @@ extern "C" { volatile LONG g_gowa_level_loading = 0; }
  * come back to one left there, its count of bytes to come being 0 by then, and the load never ends: the game's own
  * mistake, whenever the flag is set at such an item. So there the texture is made with the flag read as 0.
  *
+ * The flag also says that the room is free to write in. The moves are the RSX's: queued in the pass, sent at the end of
+ * its frame, after label 0x4E. The game's packer never clears the flag in a pass that moved a block, so the loader, which
+ * writes a texture with the CPU at once, comes a frame after the copies. With several runs in a pass (gowa_vram_pack) the
+ * last move and the clearing come in one pass, and the loader wrote textures over blocks still to be copied: the copies
+ * took the new texture's data along, and the HUD or a wall was striped from then on (issue #131, 0.7.5). So while a move
+ * whose source lies in the room is not known to be done, the loader is told to come back (moves_in_room).
+ *
  * GOWA_VRAM_PACK=0 leaves all of it as the game has it. GOWA_VRAM_PACK_ROOM=<MB> is the room under which it is short
  * (32), larger for a test. */
 static const uint32_t HAS_HOLES = 0x009B26A4, LOADER = 0x009DDEA0, LOADER_ASKS = 0x009E02E8;
@@ -248,7 +255,36 @@ static struct {
     uint32_t in_parts;          /* textures in state 3 with the flag set */
     uint32_t given_up;          /* requests the packer never came to */
     uint32_t more;              /* runs packed past the first of a frame (gowa_vram_pack) */
+    int hold;                   /* the loader was sent back for the copies alone: no packing for it */
+    ULONGLONG hold_since;       /* since when, 0 = it is not */
+    uint32_t held, held_out;    /* times sent back for them; textures made all the same */
+    uint32_t not_grown, grown_over;   /* the same of the textures that grow (gowa_vram_pack) */
 } s_pack;
+
+/* The moves sent to the RSX, by the manager's pass they came after: the lowest source of each pass's, as an offset in the
+ * pool. Pass N+1 waits for the label sent just before pass N's moves, pass N+2 for one sent after them: they are done. */
+static uint32_t s_passes;
+static struct { uint32_t pass, low; } s_sent[4];   /* low is odd, 0 = none: offsets are of 128 bytes */
+
+static void move_sent(uint32_t src)
+{
+    const uint32_t off = (src + vm_read32(0x00A23500) - vm_read32(0x0083CD30)) | 1u;
+    auto& e = s_sent[s_passes & 3];
+    if (e.pass != s_passes || !e.low || off < e.low) e.low = off;
+    e.pass = s_passes;
+}
+
+/* Whether a move that may not be done yet reads from the pool's room, where the next texture goes. */
+static int moves_in_room(void)
+{
+    static const uint32_t MOVE_LIST = 0x009B2838;
+    const uint32_t top = vm_read32(POOL_TOP), n = vm_read32(MOVES);
+    for (uint32_t i = 0; i < n && i < 128; i++)
+        if (vm_read32(MOVE_LIST + 12 * i) < top) return 1;
+    for (const auto& e : s_sent)
+        if (e.low && s_passes - e.pass < 2 && e.low < top) return 1;
+    return 0;
+}
 
 static int pack_on(void)
 {
@@ -284,8 +320,10 @@ static uint32_t pool_holes(void)
 
 extern "C" void gowa_vram_loader(ppu_context* ctx, uint32_t)
 {
+    const int moving = pack_on() && pool_there() && moves_in_room();
     if (pack_on() && vm_read32(LOADER) == LOADER_IN_PARTS) {
         if ((uint32_t)ctx->gpr[3]) s_pack.in_parts++;
+        if (moving) s_pack.held_out++;
         ctx->gpr[3] = 0;
         return;
     }
@@ -293,8 +331,22 @@ extern "C" void gowa_vram_loader(ppu_context* ctx, uint32_t)
         vm_write32(HAS_HOLES, 0);
         ctx->gpr[3] = 0;
         s_pack.waiting = 0;
-            s_pack.left = pool_holes();
+        s_pack.left = pool_holes();
         s_pack.given_up++;
+        return;
+    }
+    if (!moving) {
+        s_pack.hold_since = 0;
+    } else if (!(uint32_t)ctx->gpr[3]) {
+        const ULONGLONG now = GetTickCount64();
+        if (!s_pack.hold_since) s_pack.hold_since = now;
+        if (now - s_pack.hold_since > PACK_WAIT) {   /* no frames are made: nothing is moving any more */
+            s_pack.held_out++;
+            return;
+        }
+        ctx->gpr[3] = 1;
+        s_pack.hold = 1;
+        s_pack.held++;
         return;
     }
     if (!pack_on() || (uint32_t)ctx->gpr[3] || !pool_there() || vm_read32(POOL_TOP) >= pack_room()) return;
@@ -331,9 +383,8 @@ extern "C" void gowa_vram_hole(ppu_context* ctx, uint32_t)
 static const uint32_t PACKER = 0x0039F3C4, MOVES_MOST = 96;
 extern "C" void ps3_indirect_call_to(ppu_context* ctx, uint32_t target);
 
-extern "C" void gowa_vram_pack(ppu_context* ctx, uint32_t)
+static void pack_more(ppu_context* ctx)
 {
-    if (!pack_on() || !pool_there()) return;
     if (vm_read32(LOADER) && vm_read32(LOADER_ASKS) != 1) return;
     for (int n = 0; n < 32; n++) {
         if (!vm_read32(HAS_HOLES) || vm_read32(POOL_TOP) >= pack_room()) return;
@@ -345,9 +396,39 @@ extern "C" void gowa_vram_pack(ppu_context* ctx, uint32_t)
     }
 }
 
+/* After the packing r29 says whether a texture may grow in this pass, with others trimmed for it. func_0039F7C8 takes its
+ * block from the pool's room and has the disc's data read straight into it: into what the run just moved up has left,
+ * whose copy is yet to be made. The console's RSX made it before the disc came; here the copies wait for the draws before
+ * them, 40 ms and more, and the disc is faster. So r29 is made 0, as the game makes it in a pass that finishes a grown
+ * texture, while a move still reads from the room. After PACK_WAIT they may, so that packing without end cannot keep the
+ * textures small. */
+extern "C" void gowa_vram_pack(ppu_context* ctx, uint32_t)
+{
+    if (!pack_on() || !pool_there()) return;
+    pack_more(ctx);
+    static ULONGLONG since;
+    if (!(uint32_t)ctx->gpr[29]) return;
+    if (!moves_in_room()) {
+        since = 0;
+        return;
+    }
+    const ULONGLONG now = GetTickCount64();
+    if (!since) since = now;
+    if (now - since > PACK_WAIT) {
+        s_pack.grown_over++;
+        return;
+    }
+    ctx->gpr[29] = 0;
+    s_pack.not_grown++;
+}
+
 /* Once a frame, at the manager's call. */
 static void pack_frame(void)
 {
+    if (s_pack.hold) {
+        s_pack.hold = 0;
+        if (!vm_read32(HAS_HOLES) && vm_read32(LOADER_ASKS) == 1) vm_write32(LOADER_ASKS, 0);
+    }
     if (!s_pack.waiting) {
         if (s_pack.left && vm_read32(POOL_TOP) >= 2 * pack_room()) s_pack.left = 0;
         return;
@@ -377,20 +458,23 @@ static void load_say(void)
         snprintf(part[i], sizeof part[i], "%s %.1f MB, %.1f MB in %u blocks, %.1f MB of holes",
                  i == 1 ? "room left" : "room", (i == 1 ? (double)s_load.low_left : (double)st[i]->top) / 1048576.0,
                  st[i]->live / 1048576.0, st[i]->blocks, st[i]->holes / 1048576.0);
-    char more[32] = "", counts[256], packed[160] = "";
+    char more[32] = "", counts[256], packed[160] = "", held[160] = "";
     if (s_pack.asked != s_load.asked0)
         snprintf(packed, sizeof packed, "; packed for the loader %u times, %u frames, %u given up and %u kept "
                  "from a wait without end so far",
                  s_pack.asked - s_load.asked0, s_pack.frames - s_load.pack0, s_pack.given_up, s_pack.in_parts);
+    if (s_pack.held || s_pack.held_out || s_pack.not_grown)
+        snprintf(held, sizeof held, "; so far the copies held the loader %u times (%u not) and textures' growth in %u "
+                 "frames (%u not)", s_pack.held, s_pack.held_out, s_pack.not_grown, s_pack.grown_over);
     if (s_load.files > 1) snprintf(more, sizeof more, " and %d more", s_load.files - 1);
     const PoolCounts d = counts_since(s_load.at0);
     counts_say(counts, sizeof counts, d);
     fprintf(stderr, "[vram] load of %s.WAD%s, %.1f s, %llu frames: the pool before it %s; at its lowest (frame %d) %s; "
                     "after it %s; %s; at most %.1f MB moved in a frame, %d at its %.0f MB budget; textures old after %u "
-                    "frames; textures %.1f MB of their %.1f MB, the level's own %.1f MB%s\n", s_load.name, more,
+                    "frames; textures %.1f MB of their %.1f MB, the level's own %.1f MB%s%s\n", s_load.name, more,
             (GetTickCount64() - s_load.t0) / 1000.0, (unsigned long long)d.frames, part[0], s_load.low_frame, part[1],
             part[2], counts, s_load.moved_max / 1048576.0, s_load.at_budget, vm_read32(BUDGET) / 1048576.0, s_old_age,
-            vm_read32(TEX_IN_USE) / 1048576.0, vm_read32(TEX_BUDGET) / 1048576.0, vm_read32(LEVEL_OWN) / 1048576.0, packed);
+            vm_read32(TEX_IN_USE) / 1048576.0, vm_read32(TEX_BUDGET) / 1048576.0, vm_read32(LEVEL_OWN) / 1048576.0, packed, held);
     fflush(stderr);
 }
 
@@ -632,6 +716,7 @@ extern "C" void gowa_vram_manager_works(ppu_context*, uint32_t)
 {
     s_mgr_works++;
     s_mgr_passed = 1;
+    s_passes++;
 }
 
 /* A reserve in the pool for the levels' loads (issues #39 and #42). The streamed textures get a budget ([0x9B1DE0]):
@@ -915,7 +1000,10 @@ extern "C" void gowa_vram_move(ppu_context* ctx, uint32_t)
 {
     const uint64_t dst = (uint32_t)ctx->gpr[3], src = (uint32_t)ctx->gpr[4], size = (uint32_t)ctx->gpr[5];
     const uint64_t local = vm_read32(GCM_STATE + 0x8);
-    if (size < 0x20000000u && src + size <= local && dst + size <= local) return;
+    if (size < 0x20000000u && src + size <= local && dst + size <= local) {
+        if (size && pool_there()) move_sent((uint32_t)src);
+        return;
+    }
     static volatile LONG said;
     if (InterlockedIncrement(&said) <= 8) {
         fprintf(stderr, "[vram] a move of 0x%08llX bytes from 0x%08llX to 0x%08llX runs past local memory (0x%llX), "

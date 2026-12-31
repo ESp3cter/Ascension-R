@@ -47,8 +47,8 @@ texture is now always made.
 | Longest frame in the level | 61-64 ms | 63-70 ms |
 
 Tried harder, with every hole packed from the start (`GOWA_VRAM_PACK_ROOM=190`) and every seventh texture made to ask:
-the bench's level and the Cyrene save, about 400 waits of the loader and 6,000 more runs in each. All levels loaded, the
-pictures are whole, and the least room was 24 MB.
+the bench's level and the Cyrene save, about 400 waits of the loader and 6,000 more runs in each. All levels loaded, and
+the least room was 24 MB. The screenshots looked whole, but textures were not: 2026-12-31-pool-moves-under-writes.md.
 
 The report's state, made on purpose: a test build whose packer passes every hole over while the loader is idle, on the
 Cyrene save, so that CYN900 loads with 0.1 MB of room, 108 MB of holes and the flag not set:
