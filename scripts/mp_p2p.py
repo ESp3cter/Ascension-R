@@ -75,10 +75,14 @@ KEY_COMMUNITY = mp_dht.key("ascension-r/community/%d" % PROTOCOL)     # and a co
 NODE_PORT = 36102
 LAN_GROUP, LAN_PORT = "239.255.65.82", 36103                 # the nodes on this PC's network
 PING_EVERY, PEER_TIMEOUT = 15.0, 60.0
+TICK = 0.25
 # In a match (#80): the game gives a player up after some seconds without data (MatchConfig.json). With none for
 # SILENT_AFTER its node is asked for an answer the way we go to it; none in ANSWER_IN, and every other way is asked,
 # again each WAYS_EVERY. A way just taken stays for WAY_STAYS: the answers over the others come in after it.
 SILENT_AFTER, ANSWER_IN, WAYS_EVERY, WAY_STAYS, WAYS_MAX = 1.5, 1.0, 1.0, 2.0, 6
+# How the line to each player of the match is, for the log: asked each LINE_ASK, written each LINE_SAY. An answer later
+# than LINE_LATE counts as none, and the hour of a gap is told from LINE_GAP on.
+LINE_ASK, LINE_SAY, LINE_LATE, LINE_GAP = 2.0, 60.0, 5.0, 0.5
 SEARCH_EVERY, SEARCH_TIMEOUT = 2.0, 7.0
 PROPOSE_TIMEOUT, LOCK_TIMEOUT, BUSY = 2.5, 4.0, 5.0
 LAN_EVERY, CONTACT_AGAIN = 5.0, 30.0
@@ -239,6 +243,7 @@ class Peer:
         self.last = self.pinged = self.gossiped = time.monotonic()
         self.rtt = None             # ms there and back, when we reach it ourselves
         self.asked = None           # (mark, when) of the ping whose answer says so
+        self.numbers = False        # its answers say which ping they are to (0.7.4 on)
         self.froms = {}             # the addresses its own messages came straight from -> when the last one did
         self.spoke = False          # it said hello itself: not only heard of, or taken to be behind another node
         self.doubted = -1e9         # when another node came with its player's name: it may be what is left of that one
@@ -262,6 +267,81 @@ class Peer:
         return self.spoke and self.last >= self.doubted
 
 
+class Line:
+    """The line to one player of our match since the log last told of it: how long an answer of its node takes, the
+    game datagrams both ways, the longest time without one, and how many of its never came in (its node says how many it
+    sent). A report said who was in a match and not how it went (issue #80)."""
+
+    def __init__(self):
+        self.since = None               # when this stretch began; None while the games are not connected
+        self.asked, self.next = {}, 0.0         # number of a question -> when; when the next is due
+        self.last = {}                  # "in", "out" -> when the last datagram was
+        self.theirs = None              # [what its node had sent, what had come in] at the start, and now
+        self.fresh(None)
+
+    def fresh(self, now):
+        self.since = now
+        self.ms, self.silent = [], 0
+        self.count = {"in": 0, "out": 0}
+        self.gap = {"in": (0.0, ""), "out": (0.0, "")}
+        if self.theirs is not None:
+            self.theirs[0] = self.theirs[1]
+
+    def stop(self):
+        self.asked.clear()
+        self.last.clear()
+        self.theirs = None
+        self.fresh(None)
+
+    def passed(self, way, now):
+        if self.since is not None:
+            self.count[way] += 1
+            self.waited(way, now)
+            self.last[way] = now
+
+    def waited(self, way, now):
+        gap = now - self.last.get(way, now)
+        if gap > self.gap[way][0]:
+            self.gap[way] = (gap, time.strftime("%H:%M:%S"))
+
+    def answered(self, n, now):
+        t = self.asked.pop(n, None)
+        if t is not None:
+            if now - t <= LINE_LATE:
+                self.ms.append((now - t) * 1e3)
+            else:
+                self.silent += 1
+
+    def told(self, sent, got):
+        """Its node has sent so many of its game's datagrams, and so many are here."""
+        if self.theirs is None or sent < self.theirs[1][0]:
+            self.theirs = [(sent, got), (sent, got)]
+        self.theirs[1] = (sent, got)
+
+    def text(self, now):
+        for n in [n for n, t in self.asked.items() if now - t > LINE_LATE]:
+            del self.asked[n]
+            self.silent += 1
+        long = max(now - self.since, 0.001)
+        part = []
+        if self.ms:
+            ms = sorted(self.ms)
+            part.append("%.0f ms there and back, at most %.0f" % (ms[len(ms) // 2], ms[-1]))
+        if self.silent:
+            part.append("%d of %d questions not answered" % (self.silent, self.silent + len(self.ms)))
+        if not self.count["in"] and not self.count["out"] and not self.last:
+            part.append("no game data through this node: the games reach each other themselves, or send nothing")
+        for way in ("in", "out") if self.last else ():
+            self.waited(way, now)
+            gap, at = self.gap[way]
+            part.append("%.0f/s %s, longest gap %.0f ms%s" % (
+                self.count[way] / long, way, gap * 1e3, " at " + at if gap >= LINE_GAP else ""))
+        if self.theirs is not None and self.theirs[1][0] > self.theirs[0][0]:
+            sent, got = (b - a for a, b in zip(*self.theirs))
+            part.append("%d of %d lost on the way in" % (max(sent - got, 0), sent))
+        return "; ".join(part)
+
+
 class RemotePlayer:
     """A player of the signaling server whose game is behind another node: its messages and the datagrams relayed to
     it go to that node, which hands them on."""
@@ -282,6 +362,7 @@ class RemotePlayer:
         self.ways_at = 0.0            # and when every way to it was last asked
         self.answers = False          # said once in the log: its node answers, its game sends nothing
         self.said = None              # our player's activation of it, said again for a while: [payload, since, times]
+        self.line = Line()
 
     @property
     def peer(self):
@@ -315,6 +396,7 @@ class RemotePlayer:
 
     def relayed_from(self, sender, payload, transport):
         self.sent += 1
+        self.line.passed("out", time.perf_counter())
         self.node.relay_out(self.peer, sender.name, self.name, payload)
 
 
@@ -477,6 +559,7 @@ class Node:
         self.contacted = {}             # address -> when we last said hello there
         self.punching = {}              # node id -> {addrs, until, next, via, name}
         self.intro_asked = {}           # node id -> when we last asked for it
+        self.ticked, self.late, self.lines_at = None, 0.0, None     # the match's lines in the log: see lines()
         self.carrying = {}              # (id, id) -> when we last carried a message between the two
         self.carrying_games = {}        # the same for their games' datagrams
         self.refused_at = -1e9
@@ -1090,6 +1173,57 @@ class Node:
         else:
             self.send_to(p, t="ping", state=self.state())
 
+    def remote_of(self, p):
+        """The players behind p's node."""
+        return [r for r in self.srv.players.values() if isinstance(r, RemotePlayer) and r.known.id == p.id]
+
+    def lines(self, now):
+        """How the match goes, for the log and so for a problem report: a line each LINE_SAY while games are connected."""
+        ours, late = self.ours(), now - self.ticked if self.ticked else 0.0
+        self.ticked = now
+        self.late = max(self.late, late - TICK)
+        playing, ended = [], []
+        for r in self.srv.players.values():
+            if not isinstance(r, RemotePlayer):
+                continue
+            if self.world is None or ours is None or r not in ours.activated or ours not in r.activated:
+                if r.line.since is not None:
+                    ended.append(r)
+                continue
+            if r.line.since is None:
+                r.line.fresh(now)
+            playing.append(r)
+            if now >= r.line.next and r.peer.numbers:
+                r.line.next = now + LINE_ASK
+                n = random.getrandbits(32)
+                r.line.asked[n] = now
+                self.send_to(r.peer, t="ping", state=self.state(), n=n, game=[self.world["wid"], r.sent])
+        self.say_rest(ended, now)
+        for r in ended:
+            r.line.stop()
+        if not playing:
+            self.lines_at, self.late = None, 0.0
+        elif self.lines_at is None:
+            self.lines_at, self.late = now + LINE_SAY, 0.0
+        elif now >= self.lines_at:
+            self.say_lines(playing, now)
+            self.lines_at = now + LINE_SAY
+
+    def say_rest(self, players, now):
+        """What came after the last whole minute."""
+        rest = [r for r in players if r.line.since is not None and now - r.line.since >= LINE_LATE]
+        if rest:
+            self.say_lines(rest, now)
+
+    def say_lines(self, playing, now):
+        self.log("the match, %.0f s: %s; this node at most %.0f ms late" % (
+            now - min(r.line.since for r in playing),
+            " | ".join("%s, %s: %s" % (r.name, "through node " + r.peer.via.id[:8] if r.peer.via is not None else
+                                       "straight", r.line.text(now)) for r in playing), self.late * 1e3))
+        self.late = 0.0
+        for r in playing:
+            r.line.fresh(now)
+
     def watch(self, r, now):
         """A player whose game data stopped in the match. Its node may still answer (its game stands still, or is
         gone), or the way to it is lost: the node between ended or has no place for another game, a router changed. Then
@@ -1256,6 +1390,12 @@ class Node:
             self.ways_looked = 0.0
         self.about_in(p, m)
         self.send_to(p, t="pong", n=m.get("n"))
+        g = m.get("game")               # the world, and what its node has sent us of its game there
+        if (isinstance(g, list) and len(g) == 2 and all(type(x) is int and 0 <= x < 1 << 40 for x in g) and
+                self.world and g[0] == self.world["wid"]):
+            for r in self.remote_of(p):
+                if r.line.since is not None:
+                    r.line.told(g[1], r.got)
 
     def on_chat(self, p, m):
         if self.chat is not None:
@@ -1279,6 +1419,11 @@ class Node:
 
     def on_pong(self, p, m):
         """How long it took. A node up to 0.7.3 does not say which ping it answers: the last one, then."""
+        n = m.get("n")
+        if type(n) is int:
+            p.numbers = True
+            for r in self.remote_of(p):
+                r.line.answered(n, time.perf_counter())
         if p.asked is None or p.via is not None or m.get("n") not in (None, p.asked[0]):
             return
         ms, p.asked = (time.perf_counter() - p.asked[1]) * 1e3, None
@@ -1456,7 +1601,7 @@ class Node:
 
     async def ticker(self):
         while True:
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(TICK)
             try:
                 self.tick()
             except Exception as e:   # the node goes on: one bad message must not stop the game's matchmaking
@@ -1520,6 +1665,7 @@ class Node:
             if isinstance(r, RemotePlayer):
                 r.say_again(now)
                 self.watch(r, now)
+        self.lines(time.perf_counter())
         self.match()
         self.presence()
         self.write_status()
@@ -2008,6 +2154,7 @@ class Node:
             return
         rows = [self.srv.players.get(str(x["name"])[:16].lower()) for x in self.world["players"] if x["id"] != self.id]
         rows = [r for r in rows if isinstance(r, RemotePlayer) and (r.sent or r.got)]
+        self.say_rest(rows, time.perf_counter())
         if rows:
             self.world["said"] = True
             self.log("world %d, game data relayed: %s" % (self.world["wid"], "; ".join(
@@ -2093,6 +2240,7 @@ class Node:
             self.log("game data of %s comes in, %s" % (sender.name, how))
         sender.got += 1
         sender.got_at = time.monotonic()
+        sender.line.passed("in", time.perf_counter())
         self.sig_udp.sendto(nss.UDP_MAGIC + bytes([nss.U_RELAYED]) + nss.oid(sender.name) + data[32:], to.udp)
 
 

@@ -66,6 +66,24 @@ With 0.7.1 on one side, the first and the fourth come back too; the others do no
 "no game data of X for 1.5 s: asking its node", then either "the node of X answers, its game sends nothing" (X's game stands
 still or is gone) or "does not answer", and "now through node Y, in the match" when another way was found.
 
+Since 2026-12-31 also how the line to each player is, once a minute while the games are connected and once more at the
+end (`Line` and `lines()` in `scripts/mp_p2p.py`):
+
+    the match, 60 s: Roland, straight: 94 ms there and back, at most 310; 60/s in, longest gap 744 ms at 02:41:07; 35/s
+    out, longest gap 60 ms; 12 of 3600 lost on the way in; this node at most 16 ms late
+
+- "there and back": the middle of the answers to a question every 2 s, and the slowest. An answer after 5 s is none.
+- "in" and "out": the game's datagrams, one a frame, so also how many frames a second each game makes. A gap out is our
+  own game standing still; a gap in with none out at the other side is the line.
+- "lost": the other node says with its question how many it has sent. Both need this version for it; the delay is there
+  with 0.7.4 and 0.7.5 at the other side too.
+- Two games that reach each other themselves, as on one PC, do not send through the nodes: the line says so and has only the
+  delay.
+- "late": how long the node itself had to wait for the processor.
+
+A game that makes few frames is not behind because of it: with one of two games here held to 20 frames a second, it read
+all 38 to 60 datagrams a second of the other as they came, in the lobby and in the arena.
+
 ## Open
 
 - Why the reporter's player went silent: only that player's log can say.

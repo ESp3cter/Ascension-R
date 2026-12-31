@@ -16,12 +16,14 @@ Usage:
     python tests/test_mp_nat.py
 """
 import asyncio
+import re
 import socket
 import struct
 import sys
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -335,6 +337,69 @@ class Routers(unittest.TestCase):
                     u.close()
                 self.close(*nodes)
         asyncio.run(run())
+
+    def test_the_log_tells_how_the_line_to_a_player_is(self):
+        """The delay, the longest gap and the losses of a match, in the log of each side (issue #80)."""
+        async def run():
+            class Local:
+                def __init__(self, name, udp):
+                    self.name, self.udp, self.activated = name, udp, set()
+
+                def send(self, kind, payload=b""):
+                    pass
+
+            r, a, b = await self.three(symmetric=False)
+            boxes = []
+            try:
+                self.assertTrue(await self.until(lambda: b.id in a.peers and a.id in b.peers and
+                                                 a.peers[b.id].via is None and b.peers[a.id].via is None, 10), self.lines)
+                for me, other in ((a, b), (b, a)):
+                    u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                    u.bind(("127.0.0.1", 0))
+                    boxes.append(u)
+                    us = me.srv.players[me.name.lower()] = Local(me.name, u.getsockname())
+                    me.enter_world(7, b"", [{"id": other.id, "name": other.name, "p2p": 3658}], 4)
+                    them = me.srv.players[other.name.lower()]
+                    them.activated.add(us)
+                    us.activated.add(them)
+                    me.peers[other.id].numbers = True       # said by the first answer, up to 15 s from now
+                # A's own way out: every fourth datagram of its game is lost, and what its node says is 80 ms late.
+                out, n, loop = a.t.sendto, [0], asyncio.get_running_loop()
+
+                def sendto(data, addr):
+                    if data[4] == mp_p2p.V_RELAY:
+                        n[0] += 1
+                        if n[0] % 4 == 0:
+                            return
+                        out(data, addr)
+                    else:
+                        loop.call_later(0.08, out, data, addr)
+
+                a.t.sendto = sendto
+                game = {x.name: x.srv.players[y.name.lower()] for x, y in ((a, b), (b, a))}
+                for i in range(100):
+                    if i == 60:
+                        await asyncio.sleep(0.7)            # A's game stands still, and B's with it
+                    for x in (a, b):
+                        game[x.name].relayed_from(x.srv.players[x.name.lower()], b"game", None)
+                    await asyncio.sleep(0.02)
+                self.assertTrue(await self.until(lambda: any(" lost on the way in" in x for x in self.lines), 5),
+                                "\n".join(self.lines))
+                told = {k: next(x for x in self.lines if x.startswith(k + " the match, ")) for k in game}
+                for k, x in told.items():
+                    ms = [int(v) for v in re.search(r"straight: (\d+) ms there and back, at most (\d+);", x).groups()]
+                    self.assertTrue(75 <= ms[0] <= ms[1] < 1000, x)
+                    gap = re.search(r"/s in, longest gap (\d+) ms at \d\d:\d\d:\d\d; \d+/s out, longest gap (\d+) ms at", x)
+                    self.assertTrue(gap and all(650 <= int(v) < 1500 for v in gap.groups()), x)
+                lost, sent = (int(v) for v in re.search(r"(\d+) of (\d+) lost on the way in", told["PlayerB"]).groups())
+                self.assertAlmostEqual(lost / sent, 0.25, delta=0.06, msg=told["PlayerB"])
+                self.assertIn("; 0 of ", told["PlayerA"])
+            finally:
+                for u in boxes:
+                    u.close()
+                self.close(r, a, b)
+        with mock.patch.object(mp_p2p, "LINE_SAY", 3.5), mock.patch.object(mp_p2p, "LINE_ASK", 0.3):
+            asyncio.run(run())
 
     def test_a_forwarded_port_given_out_lets_a_symmetric_router_in(self):
         async def run():
